@@ -217,6 +217,20 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-11-29 · POS ประเภทใบที่ 3 "ใบเสร็จรับเงิน (ไม่ใช่ใบกำกับภาษี)" เลขชุด `RCPT-` (BE-36, `feat/be-36-pos-plain-receipt` จาก main `cd3721b`) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง sales-bc · finance-bc · report-bc (smoke ใหม่ 3 ไฟล์ผ่าน) · `npx tsc -p tsconfig.json --noEmit` = 0 · `seed --dry-run` 15/15 · ยังไม่ commit**
+
+| เรื่อง | รายละเอียด |
+|---|---|
+| ทำอะไร | `PosSaleDocumentType.RECEIPT` (ชื่อตรง finance-bc ข้าม RPC ไม่ต้อง map) · VAT = 0 เสมอ · เลขรันจาก counter `(year, document_type)` เดิม → แยกชุดกับ ABB-/INV- เอง · ลูกค้าไม่บังคับ · กติกาเต็ม `srs-p4.html#p4-pos-plain-receipt` + `srs-p5.html#p5-pos-plain-receipt` |
+| ผู้ใช้ตัดสิน (2026-11-29) | ① ส่วนหัวใบ (โลโก้ · ชื่อร้าน · ที่อยู่+เลขผู้เสียภาษี · ลูกค้า) **ให้ผู้ใช้ตั้งเอง** ใน sales-settings 4 สวิตช์ `should_show_*_on_plain_receipt` ค่าเริ่มต้นปิดทั้งหมด ② รับคืนใช้ใบคืนเงิน `RFD-` อ้างใบ RCPT ตรง (ไม่สร้างเอกสารลดยอดชนิดใหม่) ③ `is_vat_included: true` บน RECEIPT = 400 `POS_PLAIN_RECEIPT_VAT_INCLUDED` (ไม่แก้ค่าเงียบ ๆ) + แจ้ง FE ให้ครบว่ารวม/ไม่รวมภาษีเปลี่ยนอะไร ④ แก้บิล RECEIPT ที่ปิดแล้ว (BE-18a) ได้ภายใต้สวิตช์เดิม ⑤ บิลพัก RECEIPT ที่ปิดตอนสวิตช์ปิด = 422 |
+| sales-bc | สวิตช์ `pos_allow_plain_receipt` (ค่าเริ่มต้นเปิด) ตรวจตอนสร้าง · เปลี่ยนชนิดใบของบิลพัก · ปิดบิลพัก → 422 `POS_PLAIN_RECEIPT_DISABLED` · แปลงเป็นใบเต็มรูป → 409 `POS_SALE_NOT_ABB_TAX_INVOICE` ที่ sales-bc ก่อนยิง RPC · ขายเชื่อ → 400 `CREDIT_SALE_REQUIRES_FULL_TAX_INVOICE` (มีอยู่แล้ว เพิ่มเทสต์) · ยอดชั่วคราวของบิลพัก RECEIPT ถือเป็นยอดจริง (`pos-provisional-total.util.ts`) · `/sales-reports/summary` เพิ่ม `by_document_type[]` · รับคืนบิล RECEIPT: `credit_note_id` = null พิมพ์ใบรับคืนด้วยแม่แบบใหม่ |
+| finance-bc | `receipts.is_counter_sale` (RecordSale ตั้ง) · `isAllocatableReceipt()` แทนชุดค่าคงที่ใน payment-entries · receipts ×3 · credit-applications (ใบวางบิลคงเดิม) · GL RECEIPT หน้าร้าน = Dr ลูกหนี้ / Cr รายได้ ไม่มี VAT · `CustomerRefundsService.refundPlainReceiptReturn()` ออก RFD- ลง Dr รายได้ / Cr เงินสด idempotent ด้วย `customer_refunds.pos_return_id` (unique partial) · print params `*_display_class` ตามสวิตช์ที่ sales-bc ส่งมากับ `FindPaymentsByReceipt` |
+| report-bc | `receipt-slip.html` / `receipt-non-tax.html` ซ่อนแถว VAT ทุกแถวบน RECEIPT + ส่วนหัวตามสวิตช์ · แม่แบบใหม่ `pos-return-receipt.html` (A4) / `pos-return-receipt-slip.html` (document type `pos_return_receipt` / `pos_return_receipt_slip`) |
+| migration | `erp_sales` `1795944462007-AddPosPlainReceipt` (5 คอลัมน์ sales_settings + ขยาย enum `pos_sales.document_type` / `pos_returns.sale_document_type` แบบ rename-create-drop type) · `erp_finance` `1795944477126-AddCounterSalePlainReceipt` (`receipts.is_counter_sale` · `customer_refunds.pos_return_id` + unique index) · ตัด drift เดิมของ local (`customers_branch_type`, enum ของ `pos_sale_revisions`) ออกจากไฟล์ที่ generate แล้ว |
+| ตรวจ | unit ใหม่ใน `pos-sales` · `pos-returns` · `sales-report` · `receipts` · `receipt-gl-posting` · `customer-refunds` · `pos-sale-operations-return` · `allocatable-receipt.util` · smoke ใหม่ `sales-bc/pos-plain-receipt` (ขายสลับ 3 ชนิดเลขแยก · VAT 0 · ขายเชื่อ/แปลงถูกปฏิเสธ · คืนของ · void · ปิดสวิตช์ 422 แล้วเปิดคืนใน `finally`) · `finance-bc/pos-plain-receipt-ledger` (GL · allocation · journal คืนเงิน) · `report-bc/pos-plain-receipt-print` · render ใบ RECEIPT ผ่าน Gotenberg local ด้วย params จริงจาก `document_prints` (session ก่อนหน้า ก่อนติด limit) |
+| หลัง deploy | migrate `erp_sales` + `erp_finance` (enum ของ `pos_sales` ถูก recreate = ล็อกตารางชั่วครู่ ทำนอกเวลาขาย) · **อัปโหลดแม่แบบ** receipt slip/A4 ที่แก้ และลงทะเบียน document type ใหม่ 2 ตัว + แม่แบบ ต่อ env (BE-27) ไม่งั้นพิมพ์ใบรับคืนบิล RECEIPT ไม่ได้ · ไม่มี `@RequirePermission` ใหม่ → ไม่ต้อง `permissions:sync` · deploy sales-bc + finance-bc พร้อมกัน (finance เก่าไม่รู้จัก RECEIPT จาก POS) |
+| ไม่ทำ | แปลง RECEIPT → ใบเต็มรูป (งานรอ BE-90 ถ้าผู้ใช้ต้องการ) · ขายเชื่อด้วย RECEIPT |
+
 ### 2026-11-29 · รับคืนบิลที่ขายติดลบได้โดยไม่ติดเงื่อนไขสต็อก (BE-43, `fix/be-43-return-oversold-line` จาก main `cd3721b`) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง inventory-bc (smoke 24/24) · finance-bc · sales-bc · `tsc -p tsconfig.json` 0 · ยังไม่ commit**
 
 | เรื่อง | รายละเอียด |
@@ -3148,6 +3162,12 @@ curl -s -X POST https://erp-api.<domain>/auth/v1/auth/login \
     (ล็อก `cogs_entries` ของบรรทัด แล้วเช็กแถว SALE ก่อนเขียน) — เขียน `profit_loss_records` จากทางใหม่โดยไม่ล็อกจะชน
     `uq_profit_loss_records_cogs_entry` เมื่อ RPC / cron / ปุ่ม reconcile มาพร้อมกัน · jobs controller ที่ใช้ service ซึ่งพึ่ง
     `MicroserviceClientService` ต้อง resolve ผ่าน `ModuleRef` ไม่งั้น `@Cron` ไม่ถูกลงทะเบียนเลย (มีแค่ warning ตอน start)
+32. **(จาก 2026-11-29, BE-36) `ReceiptDocumentType.RECEIPT` มีอยู่แล้วใน finance-bc ไม่ได้แปลว่า POS ส่งค่านี้ได้ทันที** —
+    RECEIPT เดิมคือ "หลักฐานรับชำระหนี้" ที่ไม่ลง GL (`RECEIPT_GL_POSTING_SKIPPED`) และไม่อยู่ใน `ALLOCATABLE_RECEIPT_DOCUMENT_TYPES`
+    → ถ้าแค่เพิ่ม enum ฝั่ง sales-bc บิลแรกจะได้ 400 ตอนตัดเงิน และถ้าแก้แค่ allocation รายได้จะไม่ลงบัญชีแต่ AR ติดลบค้าง ·
+    ใบที่มาจาก POS จึงติด `receipts.is_counter_sale` แล้วตัดสินผ่าน `isAllocatableReceipt()` ทุกจุด (อย่ากลับไปใช้ชุดค่าคงที่ตรง ๆ) ·
+    อีกข้อ: sales-bc เคยถือ `is_vat_included` ไม่ส่ง = true แต่ finance ถือ RECEIPT = false → ทุก `switch` บน `PosSaleDocumentType` ต้องครบทุกค่า
+    ไม่มี `default` (เพิ่มชนิดใบครั้งหน้า tsc จะชี้ทุกจุดให้เอง)
 
 ---
 
