@@ -217,6 +217,14 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-11-29 · ใบพิมพ์สีดำ + font TH Sarabun New ฝังในระบบ (BE-39, `fix/be-39-print-black-text`) ✅ erp-api PR #62 + plan-erp PR #38 รอ merge
+
+- แม่แบบ 19 ไฟล์: ตัวอักษร/เส้น `#000` · slip ตัวหนาทั้งใบ · `font-family` ขึ้นต้น `TH Sarabun New` (ฝังโดย `GotenbergService` จาก `print/assets/fonts/` · `size-adjust: 135%` · ผู้ใช้เลือก 2026-11-29 แทน Sarabun ของ Google)
+- ✅ `pnpm verify report-bc` ครบ 6 ขั้น (รวม smoke `print-fonts` ใหม่) · ดู PDF จาก Gotenberg ในเครื่องด้วยแม่แบบใหม่ + ข้อมูลสมมติ: slip 1 หน้า, ใบกำกับ A4 40 รายการ 4 หน้า ฝัง TH Sarabun New · แม่แบบไฟล์อื่นตรวจด้วย unit test เท่านั้น ยังไม่ได้ดูด้วยตา
+- หลัง deploy: อัปโหลดแม่แบบใหม่ทั้งชุด (วิธีเดียวกับ BE-27) แล้วพิมพ์ทดสอบบนเครื่องพิมพ์ความร้อนจริง
+- FE-45 (หน้าจอ ปัจจุบันเป็น IBM Plex Sans Thai) ต้องใช้ TH Sarabun New ตัวเดียวกัน
+- กับดัก: เครื่อง dev เป็น pnpm 11 แต่ CI เป็น pnpm 10 — เพิ่ม package ด้วย `npx pnpm@10 add --lockfile-only` ไม่อย่างนั้น lockfile ถูกเขียนใหม่เกือบทั้งไฟล์
+
 ### 2026-11-28 · เลขใบเพิ่มหนี้ชนใบส่งของ + สิทธิ์สะกดผิด (BE-35, `fix/be-35-document-number-series`)
 
 - ใบเพิ่มหนี้ (finance-bc) เปลี่ยน prefix `DN` → `DBN` · ใบส่งของคง `DN` · ไม่แก้เลขเก่า counter เดินต่อ
