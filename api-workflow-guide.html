@@ -2270,7 +2270,7 @@ sequenceDiagram
             <thead><tr><th>Endpoint</th><th>สิทธิ์</th><th>ใช้ทำอะไร</th></tr></thead>
             <tbody>
               <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/stock-balances</td><td class="mono text-[11px]">stock_balance:view</td><td>ยอดคงเหลือ + มูลค่าคงคลัง · <span class="mono">group_by=product|product_warehouse|lot</span> · <b>ติดลบได้</b> เมื่อขายเกินคงเหลือ (BE-15) — แถวที่ยอดรวมเป็น 0 เท่านั้นที่ถูกซ่อน</td></tr>
-              <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/stock-ledger-entries</td><td class="mono text-[11px]">stock_ledger:view</td><td>ไล่การเคลื่อนไหวพร้อมยอดสะสม · <b>ต้องส่ง <span class="mono">product_id</span></b> · แต่ละแถวมี <span class="mono">source_doc_type</span> + <span class="mono">source_doc_number</span> (เลข GRN/DN/POS — 2026-10-23)</td></tr>
+              <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/stock-ledger-entries</td><td class="mono text-[11px]">stock_ledger:view</td><td>ไล่การเคลื่อนไหวพร้อมยอดสะสม · <b>ต้องส่ง <span class="mono">product_id</span></b> · แต่ละแถวมี <span class="mono">source_doc_type</span> + <span class="mono">source_doc_number</span> (เลข GRN/DN/POS — 2026-10-23) · แถว <span class="mono">POS_SALE</span> (และ <span class="mono">DELIVERY_REVERSAL</span> ของบิลนั้นตอน void/แก้บิล) มี <span class="mono">source_receipt_number</span> (เลขบนสลิป ABB/INV/RCPT) + <span class="mono">source_previous_receipt_number</span> (ใบย่อเดิมก่อนแปลง) อ่านสดจาก sales-bc — <span class="mono">null</span> เมื่อไม่ใช่บิล POS / ไม่มีเลข / sales-bc ไม่ตอบ (BE-45)</td></tr>
               <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/expiry-alerts</td><td class="mono text-[11px]">expiry_alert:view</td><td>ล็อตใกล้/เลยหมดอายุ · <span class="mono">within_days</span> ปรับได้</td></tr>
               <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/reorder-alerts</td><td class="mono text-[11px]">reorder_alert:view</td><td>สินค้าที่ต่ำกว่าจุดสั่งซื้อ · เรียงจากขาดมากไปน้อย</td></tr>
               <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/lots</td><td class="mono text-[11px]">lot:view</td><td>ล็อตดิบ ไม่รวมยอด · <span class="mono">is_backorder: true</span> = ล็อตค้างตัด (BE-15): <span class="mono">lot_number = BACKORDER</span>, ยอด ≤ 0, ต้นทุน 0, ปรับยอด/โอน/คืนผู้ขายไม่ได้</td></tr>
@@ -2322,7 +2322,9 @@ sequenceDiagram
 <span class="c">// balance_before/after = ยอดสะสมของ "ขอบเขต" ที่ถาม (สินค้า×คลัง×ล็อต)</span>
 <span class="c">// lot_balance_after  = ยอดของ "ล็อตนั้น" — ต่างกันเมื่อขอบเขตกินหลายล็อต</span>
 <span class="c">// source_doc_type    = GOODS_RECEIPT | DELIVERY | POS_SALE | STOCK_ENTRY | STOCK_ADJUSTMENT | PURCHASE_RETURN | …</span>
-<span class="c">// source_doc_number  = เลขเอกสารแม่ (GRN-… / DN-… / POS-…) · null = movement ที่เกิดก่อนมีคอลัมน์นี้ (DN/POS เก่า)</span></pre>
+<span class="c">// source_doc_number  = เลขเอกสารแม่ (GRN-… / DN-… / POS-…) · null = movement ที่เกิดก่อนมีคอลัมน์นี้ (DN/POS เก่า)</span>
+<span class="c">// source_receipt_number = เลขใบเสร็จบนสลิปของบิล POS (ABB-… / INV-… / RCPT-…) อ่านสดจาก sales-bc จึงเป็นเลขปัจจุบันหลังแปลงเป็นใบเต็มรูป · source_doc_number ยังเป็น POS-… (BE-45)</span>
+<span class="c">// source_previous_receipt_number = ใบกำกับอย่างย่อเดิมก่อนแปลง · null ถ้าไม่เคยแปลง</span></pre>
         </div>
         <div class="rulebox mb-4">
           <div class="rc mb-1">จุดสั่งซื้อมีคนเฝ้าให้แล้ว (2026-08-31)</div>
