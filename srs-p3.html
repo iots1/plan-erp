@@ -1160,6 +1160,21 @@ sequenceDiagram
               <p class="text-[13.5px]">คอลัมน์ที่สืบทอดมาแต่ไม่ใช้: <span class="mono text-[12px]">sent_by/at</span> · <span class="mono text-[12px]">approved_by/at</span> · <span class="mono text-[12px]">is_vat_included</span> — ใบนี้ไม่มีขั้นส่ง/อนุมัติ และไม่มีภาษี (เหตุผลเดียวกับ <span class="mono text-[12px]">GoodsReceipt</span>)</p>
             </div>
           </div>
+          <!-- ===== Product report (BE-33) ===== -->
+          <div class="card p-6 mb-9" id="p3-product-report">
+            <div class="mono text-[11px] mb-3" style="color:var(--signal)">รายงานสินค้า — <span class="mono text-[12px]">GET /product-reports</span> · BE-33 · 2026-11-29</div>
+            <p class="text-[13.5px] mb-3">หนึ่งแถวต่อสินค้า: คงเหลือ มูลค่า ต้นทุน ราคาขาย แยกแท็บ ทั้งหมด / เสียภาษี / ไม่เสียภาษี · สิทธิ์ <span class="mono text-[12px]">product_report:view</span> · อ่านอย่างเดียว ไม่เปลี่ยน schema</p>
+            <ul class="text-[13.5px] list-disc pl-5 mb-3 space-y-1">
+              <li><b>ยอดต้องเท่ากับ</b> <span class="mono text-[12px]">/stock-balances?group_by=product</span> ในตัวกรองเดียวกัน: กติกาล็อตเดียวกัน สินค้า/template ที่ถูกลบแต่ยังมีล็อตยังแสดง · <span class="mono text-[12px]">include_zero_qty=true</span> แสดงสินค้าที่ไม่เคยมีล็อตด้วย</li>
+              <li><b>แท็บ (กติกา BE-20):</b> เสียภาษี = <span class="mono text-[12px]">standard</span> รวมสินค้าที่ไม่ระบุประเภทภาษี · ไม่เสียภาษี = <span class="mono text-[12px]">zero_rated</span> + <span class="mono text-[12px]">exempt</span></li>
+              <li><span class="mono text-[12px]">avg_cost</span> = มูลค่า ÷ จำนวนใน<b>ล็อตจริง</b> (ไม่เอาล็อตค้างตัดที่ติดลบต้นทุน 0 มาหาร) · <span class="mono text-[12px]">null</span> เมื่อไม่มีของในล็อตจริง</li>
+              <li><span class="mono text-[12px]">last_receipt_cost</span> / <span class="mono text-[12px]">last_receipt_at</span> = รายการ <span class="mono text-[12px]">RECEIPT</span> ล่าสุดที่ไม่ถูกยกเลิก (ใบรับสินค้าหรือ stock entry) ตาม <span class="mono text-[12px]">warehouse_id</span> ถ้าส่งมา</li>
+              <li><span class="mono text-[12px]">selling_price</span> = ราคาหน่วยฐานที่มีผลวันนี้ (กฎเลือกราคาของ BE-29: ไม่ผูก batch/ผู้ขาย) จากรายการราคาที่เลือก ไม่ส่ง = รายการขายที่เปิดอยู่รายการเดียว มีหลายรายการ = <span class="mono text-[12px]">null</span></li>
+              <li>ต้นทุนรับเข้าล่าสุดและราคาขายดึงเฉพาะสินค้าในหน้านั้น (อย่างละ 1 query) จึงใช้เรียงลำดับไม่ได้</li>
+            </ul>
+            <p class="text-[13.5px]">ประวัติรับเข้า: <span class="mono text-[12px]">stock-ledger-entries?type=RECEIPT</span> (กรองหลังคำนวณยอดสะสม) และ <span class="mono text-[12px]">goods-receipts/lines?product_id=</span> (สิทธิ์ <span class="mono text-[12px]">goods_receipt:view</span>) · การรับเข้าจาก stock entry เก็บ <span class="mono text-[12px]">source_doc_number</span> = เลขใบ (ของเก่าเติมด้วย migration <span class="mono text-[12px]">BackfillStockEntryReceiptNumbers</span>)</p>
+          </div>
+
           <!-- ===== D10 · Negative stock (BE-15) ===== -->
           <div class="part-label mb-4"><span class="mono text-[12px]" style="color:var(--signal)">D10</span><h4 class="font-semibold text-[16px]">ขายติดลบ — ล็อตค้างตัด (backorder lot) ต่อสินค้า×คลัง <span class="mono text-[12px]" style="color:var(--muted)">BE-15 · 2026-11-18</span></h4></div>
           <div class="card p-6 mb-4">
