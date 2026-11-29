@@ -125,7 +125,7 @@
             <thead><tr><th>ส่วน</th><th>รันที่ไหน</th><th>ทำอะไร</th></tr></thead>
             <tbody>
               <tr><td class="mono text-[12px]">scripts/build-release.mjs</td><td>CI / เครื่อง dev</td><td>export สอง repo ด้วย <span class="mono text-[12px]">git archive</span> → build → compile migration → ติดตั้ง <span class="mono text-[12px]">--prod</span> + บูตจริง → แพ็ก <span class="mono text-[12px]">.tar.gz</span></td></tr>
-              <tr><td class="mono text-[12px]">.github/workflows/release.yml</td><td>GitHub Actions (self-hosted Linux)</td><td>เรียก build-release แล้ว publish เป็น GitHub Release · เก็บ 10 ตัวล่าสุด</td></tr>
+              <tr><td class="mono text-[12px]">.github/workflows/release.yml</td><td>GitHub Actions (self-hosted Linux)</td><td>เรียก build-release แล้ว publish เป็น GitHub Release ของ repo <span class="mono text-[12px]">erp-releases</span> (§03) · เก็บ 10 ตัวล่าสุด</td></tr>
               <tr><td class="mono text-[12px]">bin/erp.mjs + lib/</td><td>เครื่องลูกค้า</td><td>CLI <span class="mono text-[12px]">erp</span> — install, update, rollback, start, status, migrate, finish, set-db-password, … (Node ล้วน ไม่มี dependency)</td></tr>
               <tr><td class="mono text-[12px]">lib/console.mjs + console-ui/</td><td>เครื่องลูกค้า (PM2: erp-console)</td><td>ERP Console — API + หน้าเว็บ React ที่ <span class="mono text-[12px]">http://127.0.0.1:3399</span></td></tr>
               <tr><td class="mono text-[12px]">infra/docker/compose.yaml</td><td>เครื่องลูกค้า (WSL2 / Docker)</td><td>Redis · RabbitMQ · RustFS · Gotenberg — image ตรึงเวอร์ชัน, พอร์ตผูก 127.0.0.1, healthcheck, จำกัด RAM / CPU / log</td></tr>
@@ -147,7 +147,7 @@
         <div class="eyebrow text-[var(--accent)] mb-3">03 — Workflow ภาพรวม</div>
         <h2 class="display text-3xl mb-6">ทีม dev → GitHub → เครื่องลูกค้า</h2>
         <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
-          ทุกอย่างวิ่งผ่าน GitHub Release ของ repo <span class="mono text-[12px]">erp-installer</span> — เป็นจุดเดียวที่เครื่องลูกค้าดึงของไป
+          ทุกอย่างวิ่งผ่าน GitHub Release ของ repo <span class="mono text-[12px]">erp-releases</span> (repo ที่เก็บแค่ไฟล์ release ไม่มีโค้ด — <span class="mono text-[12px]">erp-installer</span> build แล้วส่งไปไว้ที่นั่น) — เป็นจุดเดียวที่เครื่องลูกค้าดึงของไป
           ทีม dev ไม่ต้องเข้าเครื่องลูกค้า และคนหน้างานไม่ต้อง build อะไรเอง
         </p>
 
@@ -157,7 +157,7 @@ sequenceDiagram
   actor Dev as ทีม dev
   participant Src as erp-api / erp-frontend
   participant Rel as erp-installer · Release workflow
-  participant GH as GitHub Releases
+  participant GH as erp-releases · GitHub Releases
   actor Ops as คนดูแลหน้างาน
   participant Con as ERP Console (เครื่องลูกค้า)
   Dev->>Src: push main
@@ -193,9 +193,38 @@ sequenceDiagram
           <div class="rc mb-1">secret ที่ต้องตั้งครั้งเดียว (ชื่อเท่านั้น — ค่าอยู่ใน GitHub)</div>
           <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
             <span class="mono text-[12px]">erp-installer</span>: <span class="mono text-[12px]">ERP_SOURCE_TOKEN</span> — อ่าน erp-api + erp-frontend (Contents: read) ·
+            <span class="mono text-[12px]">erp-installer</span>: <span class="mono text-[12px]">ERP_RELEASES_TOKEN</span> — เฉพาะ repo erp-releases (Contents: read &amp; write — สร้าง / ลบ release) ·
             <span class="mono text-[12px]">erp-api</span> และ <span class="mono text-[12px]">erp-frontend</span>: <span class="mono text-[12px]">ERP_INSTALLER_DISPATCH_TOKEN</span> — เฉพาะ repo erp-installer (Contents: read &amp; write, มีวันหมดอายุ — ต่อก่อนหมด ไม่งั้นไม่มี release ใหม่) ·
-            เครื่องลูกค้า: <span class="mono text-[12px]">UPDATE_GITHUB_TOKEN</span> ใน <span class="mono text-[12px]">config/erp.env</span> — fine-grained, เฉพาะ erp-installer, Contents: read-only, แยกต่อลูกค้า ·
+            เครื่องลูกค้า: <span class="mono text-[12px]">UPDATE_GITHUB_TOKEN</span> ใน <span class="mono text-[12px]">config/erp.env</span> — fine-grained, <b>เฉพาะ erp-releases</b>, Contents: read-only, แยกต่อลูกค้า ·
             Settings → Secrets and variables → <b>Actions</b> ของแต่ละ repo (org secret ใช้กับ private repo บน plan ปัจจุบันไม่ได้)
+          </p>
+        </div>
+
+        <h3 class="font-semibold text-[16px] mt-8 mb-2">ทำไม release อยู่คนละ repo กับโค้ด</h3>
+        <p class="text-[var(--ink-soft)] text-[15px] max-w-3xl mb-4 leading-[1.85]">
+          เครื่องลูกค้าต้องมี token ไว้ดาวน์โหลด release (ปุ่ม Sync / Update ERP…) และ token นี้<b>อยู่บนเครื่องลูกค้าเป็นข้อความธรรมดา</b>
+          ใน <span class="mono text-[12px]">config\erp.env</span> — ใครเข้าเครื่องได้ หรือได้ไฟล์ backup ของ config ไป ก็ได้ token ไปด้วย ·
+          สิทธิ์ของ GitHub แยก "อ่าน release" กับ "อ่านโค้ด" ไม่ได้ (ทั้งคู่คือ <b>Contents: read</b>)
+        </p>
+        <div class="card overflow-hidden mb-4">
+          <table class="d">
+            <thead><tr><th></th><th>release อยู่ใน erp-installer (แบบเดิม)</th><th>release อยู่ใน erp-releases (ปัจจุบัน)</th></tr></thead>
+            <tbody>
+              <tr><td>token หลุด ได้อะไรไป</td><td style="white-space:normal">source ทั้งหมดของ erp-installer + ประวัติ git</td><td style="white-space:normal">ไฟล์ release — ซึ่งอยู่บนเครื่องลูกค้าอยู่แล้ว</td></tr>
+              <tr><td>ยกเลิกสิทธิ์</td><td style="white-space:normal">revoke token ของลูกค้ารายนั้น</td><td style="white-space:normal">เหมือนกัน — token แยกต่อลูกค้า</td></tr>
+              <tr><td>รายการที่เห็นตอน Sync</td><td style="white-space:normal">ทุก release / tag ของ repo โค้ด</td><td style="white-space:normal">เฉพาะ ERP release</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="edge mb-4">
+          <div class="tag mb-1">ที่ต้องทำ / ต้องรู้</div>
+          <p class="text-[13px]">
+            <b>ตั้งครั้งเดียว:</b> สร้าง repo <b>private</b> <span class="mono text-[12px]">iotechsoft-company/erp-releases</span> แบบ <i>Add a README</i> (ต้องมี commit อย่างน้อยหนึ่งอัน) →
+            ตั้ง secret <span class="mono text-[12px]">ERP_RELEASES_TOKEN</span> ที่ erp-installer → Actions → Release → Run workflow ครั้งแรก ·
+            ใช้ชื่ออื่นได้ด้วย repo variable <span class="mono text-[12px]">RELEASE_REPO</span> ของ erp-installer ·
+            <b>เครื่องที่ติดตั้งไว้ก่อนย้าย:</b> <span class="mono text-[12px]">UPDATE_REPO</span> ยังชี้ erp-installer → แก้ที่ Console → ตั้งค่า เป็น <span class="mono text-[12px]">iotechsoft-company/erp-releases</span> + token ใหม่ แล้ว <b>revoke token เก่า</b>
+            (ไม่แก้ = ERP ทำงานปกติ แค่ Sync ไม่เห็น release ใหม่ · Console เตือนตอนบันทึกค่า) ·
+            <b>token มีวันหมดอายุ</b> (fine-grained ปกติไม่เกิน 1 ปี) — หมดแล้วปุ่ม Sync / Update ใช้ไม่ได้จนกว่าจะใส่ token ใหม่ จดวันหมดอายุของแต่ละลูกค้าไว้
           </p>
         </div>
       </section>
@@ -233,7 +262,7 @@ node scripts/build-release.mjs --api ../erp-api --web ../erp-frontend
 <span class="c"># → release/erp-&lt;version&gt;.tar.gz + .sha256   (~5 นาที)</span>
 <span class="c"># ตัวเลือก: --api-ref / --web-ref (branch·tag·commit), --out DIR, --skip-smoke, --help</span></pre></div>
         <p class="text-sm mb-4" style="color:var(--ink-soft)">
-          ขั้นตอนเดียวกันอยู่ในปุ่ม <b>“วิธีสร้างไฟล์ .tar.gz”</b> ในหน้า Release ของ ERP Console
+          ขั้นตอนเดียวกันอยู่ในปุ่ม <b>How to build a .tar.gz</b> ในหน้า Release ของ ERP Console — แสดงเฉพาะ <b>Developer mode</b> (§08) ลูกค้าไม่เห็น
         </p>
       </section>
 
@@ -265,9 +294,9 @@ node scripts/build-release.mjs --api ../erp-api --web ../erp-frontend
           <table class="d">
             <thead><tr><th>ของ</th><th>เอามาจากไหน / ทำไม</th></tr></thead>
             <tbody>
-              <tr><td style="white-space:normal">ไฟล์ release <span class="mono text-[12px]">erp-&lt;version&gt;.tar.gz</span> + <span class="mono text-[12px]">.sha256</span></td><td style="white-space:normal">GitHub → <span class="mono text-[12px]">iotechsoft-company/erp-installer</span> → Releases → ตัวล่าสุด · หรือ <span class="mono text-[12px]">gh release download -R iotechsoft-company/erp-installer -p "erp-*.tar.gz*"</span> · ~15–20 MB</td></tr>
+              <tr><td style="white-space:normal">ไฟล์ release <span class="mono text-[12px]">erp-&lt;version&gt;.tar.gz</span> + <span class="mono text-[12px]">.sha256</span></td><td style="white-space:normal">GitHub → <span class="mono text-[12px]">iotechsoft-company/erp-releases</span> → Releases → ตัวล่าสุด · หรือ <span class="mono text-[12px]">gh release download -R iotechsoft-company/erp-releases -p "erp-*.tar.gz*"</span> · ~15–20 MB</td></tr>
               <tr><td style="white-space:normal">ตัวติดตั้งแอป ERP Console (<span class="mono text-[12px]">*-setup.exe</span> หรือ <span class="mono text-[12px]">.msi</span>)</td><td style="white-space:normal">GitHub Actions → workflow <b>Desktop app</b> → run ล่าสุดที่ผ่าน → Artifacts · แอป desktop สำหรับคนดูแลหน้างาน (ขั้น 12) — ไม่บังคับ แต่แนะนำ</td></tr>
-              <tr><td style="white-space:normal">GitHub token อ่านอย่างเดียว</td><td style="white-space:normal">fine-grained token เฉพาะ repo <span class="mono text-[12px]">erp-installer</span>, Contents: <b>read</b> — ใส่ใน <span class="mono text-[12px]">UPDATE_GITHUB_TOKEN</span> ให้ปุ่ม Sync / Update ERP… ดาวน์โหลด release ใหม่เองได้ (ไม่มี = อัปเดตด้วยการ copy ไฟล์ไปเอง)</td></tr>
+              <tr><td style="white-space:normal">GitHub token อ่านอย่างเดียว</td><td style="white-space:normal">fine-grained token เฉพาะ repo <span class="mono text-[12px]">erp-releases</span> (ไม่ใช่ erp-installer — §03), Contents: <b>read</b>, จดวันหมดอายุไว้ — ใส่ใน <span class="mono text-[12px]">UPDATE_GITHUB_TOKEN</span> ให้ปุ่ม Sync / Update ERP… ดาวน์โหลด release ใหม่เองได้ (ไม่มี = อัปเดตด้วยการ copy ไฟล์ไปเอง)</td></tr>
               <tr><td style="white-space:normal">ข้อมูลที่ต้องตัดสินใจ / จด</td><td style="white-space:normal">IP คงที่ของ server (จองใน router) · ชื่อเว็บ (ค่าเริ่มต้น <span class="mono text-[12px]">erp.internal</span> / <span class="mono text-[12px]">erp-api.internal</span>) · รหัส PostgreSQL ที่จะตั้ง · รหัสใหม่ของ <span class="mono text-[12px]">superadmin</span> · รหัส Windows ของ user ที่ติดตั้ง (ใช้กับ autostart)</td></tr>
               <tr><td style="white-space:normal">เครื่อง server</td><td style="white-space:normal">Windows 10 / 11 / Server 2019+ · RAM <b>8 GB ขึ้นไป</b> (ทดสอบจริงที่ 8 GB ใช้ราว 90% ตอนทุกอย่างรัน) · CPU รองรับ virtualization · บัญชีที่เป็น Administrator · ต่ออินเทอร์เน็ตได้ระหว่างติดตั้ง</td></tr>
             </tbody>
@@ -462,14 +491,15 @@ Get-ChildItem \\localhost\erp-client       <span class="c"># เห็น erp-cl
           <h3 class="font-semibold text-[16px] mb-2">ติดตั้งแอป ERP Console (desktop) สำหรับคนดูแลหน้างาน</h3>
           <p class="text-sm mb-2" style="color:var(--ink-soft)">
             ดับเบิลคลิกตัวติดตั้ง (<span class="mono text-[12px]">*-setup.exe</span>) บน server ด้วย <b>user ที่ใช้ดูแลเครื่อง</b> → เปิดแอป ·
-            แอปหา <span class="mono text-[12px]">C:\erp</span> และ node เอง (ถ้าติดตั้งที่อื่น: Settings → <b>Browse…</b>) แล้วเปิดหน้า ERP Console แบบปลดล็อกผู้ดูแลให้เลย ไม่ต้องใส่ token
+            แอปหา <span class="mono text-[12px]">C:\erp</span> → <span class="mono text-[12px]">\erp</span> ของดิสก์อื่นในเครื่อง (<span class="mono text-[12px]">D:\erp</span> …) และ node เอง (ถ้าติดตั้งที่อื่น: Settings → <b>Browse…</b>) แล้วเปิดหน้า ERP Console แบบปลดล็อกผู้ดูแลให้เลย ไม่ต้องใส่ token
           </p>
           <div class="card overflow-hidden mb-2">
             <table class="d">
               <thead><tr><th>แอปทำอะไรให้</th><th>รายละเอียด</th></tr></thead>
               <tbody>
                 <tr><td>เปิดเองตอน login</td><td style="white-space:normal">เปิดให้ตั้งแต่ครั้งแรก · ถ้า ERP ยังไม่รัน แอปสั่ง start ให้และแสดง % ความคืบหน้า</td></tr>
-                <tr><td>ไอคอนที่ tray</td><td style="white-space:normal">Open ERP Console · Start / Restart / Stop ERP · <b>Update ERP…</b> (ดาวน์โหลด release ล่าสุด → migration → restart, ไม่ผ่านย้อนให้เอง) · Developer mode</td></tr>
+                <tr><td>ไอคอนที่ tray</td><td style="white-space:normal">Open ERP Console · Start / Restart / Stop ERP · <b>Update ERP…</b> (ดาวน์โหลด release ล่าสุด → migration → restart, ไม่ผ่านย้อนให้เอง) · Developer mode (§08)</td></tr>
+                <tr><td>ลิงก์ / ดาวน์โหลด</td><td style="white-space:normal">ลิงก์ frontend / backend เปิดใน Chrome (ไม่มีใช้ Edge — สองตัวนี้เชื่อ CA ของเครื่อง, Firefox ไม่เชื่อ) · ปุ่มดาวน์โหลดถามที่บันทึก (Save as)</td></tr>
                 <tr><td>ปิดหน้าต่าง</td><td style="white-space:normal">ซ่อนไปที่ tray — ERP ยังทำงานต่อ</td></tr>
               </tbody>
             </table>
@@ -654,7 +684,7 @@ C:\erp-infra\             <span class="c"># install-infra.ps1</span>
             <tbody>
               <tr><td>ภาพรวม</td><td>สถานะทุก service + DB / Redis / RabbitMQ / S3 / Gotenberg · security (บัญชีรหัส mock, สิทธิ์ไฟล์) · โปรแกรมที่ต้องใช้ (node, pnpm, pm2, caddy) + ปุ่มติดตั้ง pm2 / pnpm · Start / Stop / Restart · การ์ด <b>Web access</b> ทดสอบจากเบราว์เซอร์ที่เปิดอยู่ว่าขาดชื่อ / CA / พอร์ต + ปุ่มดาวน์โหลด / บันทึกลงโฟลเดอร์แชร์ของไฟล์ client <span class="mono text-[12px]">erp-client-setup.cmd</span></td></tr>
               <tr><td>ตั้งค่า</td><td>แก้ <span class="mono text-[12px]">erp.env</span> / <span class="mono text-[12px]">api.env</span> (ตรวจค่า, ซ่อน secret — ทั้ง key ชื่อแบบรหัส และ URL ที่มี <span class="mono text-[12px]">user:pass@</span>, backup อัตโนมัติ) แล้ว apply</td></tr>
-              <tr><td>Release</td><td>Sync จาก GitHub · ติดตั้ง · อัปโหลดไฟล์เอง · ย้อนกลับ · คู่มือสร้าง <span class="mono text-[12px]">.tar.gz</span></td></tr>
+              <tr><td>Release</td><td>Sync จาก GitHub · ติดตั้ง · อัปโหลดไฟล์เอง · ย้อนกลับ · คู่มือสร้าง <span class="mono text-[12px]">.tar.gz</span> (Developer mode)</td></tr>
               <tr><td>Migration</td><td>ต่อ DB: ไฟล์ใน release เทียบตาราง <span class="mono text-[12px]">migrations</span> → รันแล้ว / <b>ยังไม่รัน</b> / <b>DB ใหม่กว่าโค้ด</b> · ปุ่มรัน migrate</td></tr>
               <tr><td>งาน</td><td>log สดของ install / update / rollback / migrate — ไม่หายแม้ console restart ระหว่างงาน · มีงานค้าง = ปุ่มอื่นถูกปิด (409)</td></tr>
             </tbody>
@@ -666,6 +696,26 @@ C:\erp-infra\             <span class="c"># install-infra.ps1</span>
           เปิดจากเครื่องอื่นในออฟฟิศต้องตั้ง <span class="mono text-[12px]">CONSOLE_HOST=0.0.0.0</span> + <span class="mono text-[12px]">CONSOLE_PASSWORD</span> —
           <b>รหัสวิ่งเป็น HTTP ธรรมดา</b> (ยังไม่ผ่าน Caddy / TLS) ใช้เฉพาะ LAN ที่ไว้ใจได้ หรือเปิดชั่วคราว
         </p>
+
+        <h3 class="font-semibold text-[16px] mt-8 mb-2">Developer mode</h3>
+        <p class="text-[var(--ink-soft)] text-[15px] max-w-3xl mb-4 leading-[1.85]">
+          ทำงานได้เหมือนกันทุกอย่าง ต่างกันแค่<b>สิ่งที่แสดง</b> — ปกติลูกค้าเห็นแค่ข้อความที่เข้าใจง่าย ทีม ERP เปิดตอนไปดูแลเครื่อง ·
+          <b>ไม่ได้ให้สิทธิ์เพิ่ม</b> (สิทธิ์ผู้ดูแลยังมาจาก admin token) ·
+          เปิด / ปิด: แอป desktop → tray → Developer mode หรือหน้าสำรอง → Settings (แอปจำค่าไว้ และส่งให้หน้า Console เอง) ·
+          เปิด Console ใน browser: เติม <span class="mono text-[12px]">?dev=1</span> ท้าย URL (<span class="mono text-[12px]">dev=0</span> ปิด, จำเฉพาะแท็บนั้น)
+        </p>
+        <div class="card overflow-hidden mb-6">
+          <table class="d">
+            <thead><tr><th>ตรงไหน</th><th>ปกติ (ลูกค้า)</th><th>Developer mode</th></tr></thead>
+            <tbody>
+              <tr><td>หน้าสำรองของแอป: สถานะ</td><td style="white-space:normal">หัวข้อ + ประโยคเดียว</td><td style="white-space:normal">+ โฟลเดอร์ ERP, address ของ Console, path ของ node, ป้าย Developer mode</td></tr>
+              <tr><td>หน้าสำรองของแอป: PM2 / pnpm</td><td style="white-space:normal">โผล่เมื่อขาด</td><td style="white-space:normal">แสดงตลอด พร้อม path</td></tr>
+              <tr><td>หน้าสำรองของแอป: Settings</td><td style="white-space:normal">ช่องโฟลเดอร์ / node โผล่เมื่อหาไม่เจอ</td><td style="white-space:normal">แสดงตลอด</td></tr>
+              <tr><td>กล่อง log (Show details)</td><td style="white-space:normal">ปิดไว้ กดเปิดได้</td><td style="white-space:normal">เปิดไว้ให้เลย — หน้าสำรองและหน้าต่างความคืบหน้า</td></tr>
+              <tr><td>Console → Release</td><td style="white-space:normal">—</td><td style="white-space:normal">ปุ่ม How to build a .tar.gz (§04)</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <div class="rule my-14"></div>
@@ -747,6 +797,7 @@ C:\erp-infra\             <span class="c"># install-infra.ps1</span>
               <tr><td style="white-space:normal;width:38%">PM2 เก็บ env ทั้งหมดของ shell คนสั่ง (token ส่วนตัว, PATH) ลง <span class="mono text-[12px]">.pm2\dump.pm2</span> และส่งให้ทุก process</td><td>คำสั่ง pm2 ได้ env แบบ allowlist (เฉพาะของ OS) · ครั้งแรกหลังอัปเดต <span class="mono text-[12px]">pm2 kill</span> หนึ่งครั้งเพื่อล้าง env เก่า (ERP หยุด ~30 วินาที)</td></tr>
               <tr><td style="white-space:normal;width:38%">Gotenberg รัน JavaScript ของ template — เดิม deny-list เทียบข้อความ URL จึงหลุดไป <span class="mono text-[12px]">http://rustfs:9000</span>, <span class="mono text-[12px]">localhost</span>, <span class="mono text-[12px]">[::1]</span></td><td>Gotenberg อยู่ docker network ของตัวเอง (มองไม่เห็น Redis / RabbitMQ / RustFS) + deny-list ใหม่ (ชื่อไม่มีจุด, IPv6, private range, <span class="mono text-[12px]">.internal</span>, <span class="mono text-[12px]">file:</span>) · ทดสอบแล้ว: ภายในทั้งหมด 403, เว็บภายนอกผ่าน · template ที่ใช้รูปจาก LAN ต้องฝังเป็น data URI</td></tr>
               <tr><td style="white-space:normal;width:38%">Redis แบบ native บน Windows ไม่มีรหัส</td><td><b>ถอดออกแล้ว</b> — Redis เป็น container ที่มี <span class="mono text-[12px]">requirepass</span> เสมอ (รวม <span class="mono text-[12px]">-Mode native</span>)</td></tr>
+              <tr><td style="white-space:normal;width:38%"><span class="mono text-[12px]">UPDATE_GITHUB_TOKEN</span> ใน <span class="mono text-[12px]">erp.env</span> หลุด — สิทธิ์ Contents: read ของ GitHub อ่านได้ทั้ง release และ source</td><td>release ย้ายไป repo <span class="mono text-[12px]">erp-releases</span> ที่ไม่มีโค้ด → token หลุดได้แค่ไฟล์ที่อยู่บนเครื่องลูกค้าอยู่แล้ว · token แยกต่อลูกค้า revoke ได้ทีละราย · Console เตือนถ้า <span class="mono text-[12px]">UPDATE_REPO</span> ยังชี้ erp-installer (§03)</td></tr>
               <tr><td style="white-space:normal;width:38%">หน้าเว็บภายนอกชี้ชื่อของตัวเองมาที่ 127.0.0.1 (DNS rebinding) แล้วอ่าน Console</td><td>Console ที่ฟัง loopback ตอบเฉพาะ Host <span class="mono text-[12px]">127.0.0.1</span> / <span class="mono text-[12px]">localhost</span> / <span class="mono text-[12px]">[::1]</span></td></tr>
             </tbody>
           </table>
