@@ -217,6 +217,17 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-11-29 · รายงานจัดซื้อปนฐานรวม/ไม่รวม VAT (BE-46, `fix/be-46-purchase-report-vat-basis`) ✅ **`pnpm verify supplier-bc` ครบ 6 ขั้นบน local (smoke 13/13) · เปิด PR แล้ว ยังไม่ merge/deploy**
+
+| เรื่อง | รายละเอียด |
+|---|---|
+| สาเหตุ | `purchase_orders.total` เป็นยอดตามราคาที่คีย์ (ใบ `is_vat_included` = รวม VAT แล้ว) แต่รายงานรวมคอลัมน์นี้ข้ามใบ · `received/returned/outstanding` และ `/products` คิดจาก `line_total` ปนฐานเหมือนกัน และไม่หักส่วนลดท้ายบิล |
+| แก้ | ทุกยอดของ `/purchase-reports/*` เป็นฐานรวม VAT (`total_incl_vat` / `line_total_incl_vat`) · `total_discount` คงตามที่คีย์ · บรรทัดที่ยังไม่ backfill กระจายส่วนลดท้ายบิลใน SQL · ไม่มี schema / endpoint / สิทธิ์ใหม่ · ดู `srs-p6.html#p6-purchase-report` |
+| กับดัก | อย่า `SUM(total)` ของใบสั่งซื้อข้ามใบ · smoke BE-18b ที่เทียบ `total_amount` กับยอดก่อน VAT ต้องแก้เป็นเทียบ `net_amount` |
+| ตรวจ | smoke ใหม่ `purchase-report-vat-basis` (fail ก่อนแก้) · สูตรใหม่กับใบทั้งหมดในเครื่อง 335 ใบ: หัวใบและบรรทัดลงตัว 0 ใบผิด (รวมใบยังไม่ backfill ที่มีส่วนลดท้ายบิล 4 ใบ) |
+| หลัง deploy | deploy supplier-bc อย่างเดียว ไม่มี migration / `permissions:sync` · FE ไม่ต้องแก้ |
+| ยังไม่แก้ | description ของคอลัมน์และ Swagger ใบสั่งซื้อ `total_incl_vat` ยังเขียนว่า "total ยังเป็นยอดก่อน VAT" (แก้ comment คอลัมน์ต้องมี migration) |
+
 ### 2026-11-29 · ค้นบิล POS ด้วยเลขใบกำกับอย่างย่อเดิมหลังแปลงเป็นใบเต็มรูป (BE-44, `fix/be-44-search-replaced-receipt-number`) ✅ **`pnpm verify sales-bc` ครบ 6 ขั้นบน local (smoke 39/39) · เปิด PR แล้ว ยังไม่ merge/deploy**
 
 | เรื่อง | รายละเอียด |
