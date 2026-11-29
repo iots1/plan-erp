@@ -303,8 +303,12 @@ C:\erp\erp.cmd install C:\erp\releases\&lt;version&gt;   <span class="c"># ร�
           <span class="sn">5</span>
           <h3 class="font-semibold text-[16px] mb-2">เครื่อง client ทุกเครื่อง — ไฟล์เดียว</h3>
           <p class="text-sm mb-2" style="color:var(--ink-soft)">
-            copy <span class="mono text-[12px]">erp-client-setup.ps1</span> (จาก <span class="mono text-[12px]">C:\erp\</span> หรือปุ่มดาวน์โหลดในการ์ด Web access ของ Console)
-            → คลิกขวา <b>Run with PowerShell</b> — ติดตั้ง CA ของ Caddy เป็น Trusted Root, ใส่บรรทัด hosts ชี้ IP ของ server, แล้วทดสอบ HTTPS ให้เอง
+            บน server แชร์โฟลเดอร์ <span class="mono text-[12px]">C:\erp\client-setup</span> ครั้งเดียวแบบอ่านอย่างเดียว
+            (<span class="mono text-[12px]">New-SmbShare -Name erp-client -Path "C:\erp\client-setup" -ReadAccess Everyone</span> — <span class="mono text-[12px]">erp finish</span> สร้างไฟล์ในโฟลเดอร์นี้ให้)
+            → ที่ client เปิด <span class="mono text-[12px]">\\&lt;server&gt;\erp-client</span> แล้ว<b>ดับเบิลคลิก erp-client-setup.cmd</b> → กด Yes
+            (หรือปุ่ม Download ในการ์ด Web access ของ Console แล้ว copy ไปด้วย USB)
+            — ติดตั้ง CA ของ Caddy เป็น Trusted Root, ใส่บรรทัด hosts ชี้ IP ของ server, แล้วทดสอบ HTTPS ให้เอง ·
+            ไม่ใช้คลิกขวา Run with PowerShell เพราะ Windows บล็อกสคริปต์ที่มาจาก share / ดาวน์โหลด (รายละเอียด: <a href="lan-setup-guide.html#client" class="underline" style="color:var(--accent)">LAN Setup Guide §05</a>)
           </p>
           <div class="edge">
             <div class="tag mb-1">ทำไมทุกเครื่องต้องเชื่อ CA</div>
@@ -439,7 +443,7 @@ C:\erp-infra\             <span class="c"># install-infra.ps1</span>
           <table class="d">
             <thead><tr><th>หน้า</th><th>ทำอะไรได้</th></tr></thead>
             <tbody>
-              <tr><td>ภาพรวม</td><td>สถานะทุก service + DB / Redis / RabbitMQ / S3 / Gotenberg · security (บัญชีรหัส mock, สิทธิ์ไฟล์) · โปรแกรมที่ต้องใช้ (node, pnpm, pm2, caddy) + ปุ่มติดตั้ง pm2 / pnpm · Start / Stop / Restart · การ์ด <b>Web access</b> ทดสอบจากเบราว์เซอร์ที่เปิดอยู่ว่าขาดชื่อ / CA / พอร์ต + ปุ่มดาวน์โหลดสคริปต์ client</td></tr>
+              <tr><td>ภาพรวม</td><td>สถานะทุก service + DB / Redis / RabbitMQ / S3 / Gotenberg · security (บัญชีรหัส mock, สิทธิ์ไฟล์) · โปรแกรมที่ต้องใช้ (node, pnpm, pm2, caddy) + ปุ่มติดตั้ง pm2 / pnpm · Start / Stop / Restart · การ์ด <b>Web access</b> ทดสอบจากเบราว์เซอร์ที่เปิดอยู่ว่าขาดชื่อ / CA / พอร์ต + ปุ่มดาวน์โหลด / บันทึกลงโฟลเดอร์แชร์ของไฟล์ client <span class="mono text-[12px]">erp-client-setup.cmd</span></td></tr>
               <tr><td>ตั้งค่า</td><td>แก้ <span class="mono text-[12px]">erp.env</span> / <span class="mono text-[12px]">api.env</span> (ตรวจค่า, ซ่อน secret — ทั้ง key ชื่อแบบรหัส และ URL ที่มี <span class="mono text-[12px]">user:pass@</span>, backup อัตโนมัติ) แล้ว apply</td></tr>
               <tr><td>Release</td><td>Sync จาก GitHub · ติดตั้ง · อัปโหลดไฟล์เอง · ย้อนกลับ · คู่มือสร้าง <span class="mono text-[12px]">.tar.gz</span></td></tr>
               <tr><td>Migration</td><td>ต่อ DB: ไฟล์ใน release เทียบตาราง <span class="mono text-[12px]">migrations</span> → รันแล้ว / <b>ยังไม่รัน</b> / <b>DB ใหม่กว่าโค้ด</b> · ปุ่มรัน migrate</td></tr>
@@ -504,7 +508,7 @@ C:\erp-infra\             <span class="c"># install-infra.ps1</span>
               <tr><td style="white-space:normal;width:38%">WSL2 ขึ้นไม่ได้หลังรีสตาร์ท</td><td>Windows Update ค้าง — รีสตาร์ทธรรมดาไม่ติดตั้ง ต้อง “Update and restart” · หรือ BIOS ปิด virtualization</td></tr>
               <tr><td style="white-space:normal;width:38%">migration แรกพังบน Postgres ใหม่</td><td>ต้องมี <span class="mono text-[12px]">uuid-ossp</span> → install / migrate สร้าง extension ให้ทุก DB</td></tr>
               <tr><td style="white-space:normal;width:38%">สิทธิ์ API หายหมดหลังกด Sync Permissions</td><td>scan ไม่เจอ source → permission snapshot (§04)</td></tr>
-              <tr><td style="white-space:normal;width:38%">เปิดเว็บแล้วเตือน certificate / ชื่อไม่รู้จัก</td><td>เครื่องนั้นยังไม่เชื่อ CA / ไม่มี hosts → สคริปต์ client (§05 ข้อ 5) · การ์ด Web access บอกว่าขาดข้อไหน</td></tr>
+              <tr><td style="white-space:normal;width:38%">เปิดเว็บแล้วเตือน certificate / ชื่อไม่รู้จัก</td><td>เครื่องนั้นยังไม่เชื่อ CA / ไม่มี hosts → ดับเบิลคลิก erp-client-setup.cmd (§05 ข้อ 5) · การ์ด Web access บอกว่าขาดข้อไหน</td></tr>
             </tbody>
           </table>
         </div>

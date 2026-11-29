@@ -66,7 +66,7 @@
         </p>
         <div class="mt-9 flex flex-wrap gap-2.5">
           <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#22C55E"></span>Server: <span class="mono">erp finish</span></span>
-          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#22C55E"></span>Client: <span class="mono">erp-client-setup.ps1</span></span>
+          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#22C55E"></span>Client: ดับเบิลคลิก <span class="mono">erp-client-setup.cmd</span></span>
           <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#F59E0B"></span>ยังไม่ทดสอบบนเครื่องจริง: <span class="mono">erp finish</span> แบบไม่ dry-run · สคริปต์ client</span>
         </div>
       </div>
@@ -78,8 +78,9 @@
         <div class="rc mb-1" style="color:var(--signal)">สรุปใน 30 วินาที</div>
         <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
           <b class="text-[var(--ink)]">Server:</b> PowerShell แบบ Run as Administrator → <span class="mono text-[12px]">C:\erp\erp.cmd finish</span>
-          (เปิด firewall <b class="text-[var(--ink)]">80 / 443 / 9443</b> และสร้าง <span class="mono text-[12px]">C:\erp\erp-client-setup.ps1</span>) ·
-          <b class="text-[var(--ink)]">Client:</b> copy <span class="mono text-[12px]">erp-client-setup.ps1</span> ไปเครื่อง client แล้วคลิกขวา → <b class="text-[var(--ink)]">Run with PowerShell</b>
+          (เปิด firewall <b class="text-[var(--ink)]">80 / 443 / 9443</b> และสร้าง <span class="mono text-[12px]">C:\erp\client-setup\erp-client-setup.cmd</span>)
+          → แชร์โฟลเดอร์ <span class="mono text-[12px]">C:\erp\client-setup</span> แบบอ่านอย่างเดียว (§04 ขั้น 5) ·
+          <b class="text-[var(--ink)]">Client:</b> เปิด <span class="mono text-[12px]">\\&lt;server&gt;\erp-client</span> → <b class="text-[var(--ink)]">ดับเบิลคลิก erp-client-setup.cmd</b> → กด Yes
           → ปิดแล้วเปิด Chrome / Edge ใหม่ → เปิด <span class="mono text-[12px]">https://erp.internal</span> ·
           ตั้ง IP ของ server ให้<b class="text-[var(--ink)]">คงที่</b>ก่อนเริ่ม ไม่อย่างนั้น hosts ของทุกเครื่องจะชี้ผิดเมื่อ IP เปลี่ยน
         </p>
@@ -223,7 +224,7 @@ C:\erp\erp.cmd finish --no-hosts          <span class="c"># ออฟฟิศ�
               <tr><td>autostart</td><td style="white-space:normal">Scheduled Task <span class="mono text-[12px]">ERP (PM2 resurrect)</span> — ถามรหัส Windows ของ user นี้ (<span class="mono text-[12px]">--system</span> = รันเป็น SYSTEM)</td></tr>
               <tr><td><b>firewall</b></td><td style="white-space:normal">ลบแล้วสร้าง rule <span class="mono text-[12px]">ERP (Caddy)</span> ใหม่ — Inbound TCP <span class="mono text-[12px]">ERP_HTTP_PORT, ERP_HTTPS_PORT, FILES_PUBLIC_PORT</span> (ค่าเริ่มต้น 80, 443, 9443)</td></tr>
               <tr><td><b>HTTPS บนเครื่องนี้</b></td><td style="white-space:normal">= <span class="mono text-[12px]">erp caddy-run --hosts</span>: start Caddy, ให้ Windows เชื่อ CA, ใส่ <span class="mono text-[12px]">127.0.0.1 erp.internal erp-api.internal</span> ลง hosts ของ server</td></tr>
-              <tr><td><b>client setup script</b></td><td style="white-space:normal">เขียน <span class="mono text-[12px]">C:\erp\erp-client-setup.ps1</span> ฝัง IP ของ server (IP LAN ตัวแรก หรือ <span class="mono text-[12px]">--ip</span>), ชื่อ domain, พอร์ต HTTPS และ CA — ถ้า server มีหลาย IP จะบอก IP อื่นไว้ในบรรทัดสรุป</td></tr>
+              <tr><td><b>client setup script</b></td><td style="white-space:normal">เขียน <span class="mono text-[12px]">C:\erp\client-setup\erp-client-setup.cmd</span> (โฟลเดอร์สำหรับแชร์ให้ client — บรรทัดสรุปบอกคำสั่งแชร์ให้ด้วย) ฝัง IP ของ server (IP LAN ตัวแรก หรือ <span class="mono text-[12px]">--ip</span>), ชื่อ domain, พอร์ต HTTPS และ CA — ถ้า server มีหลาย IP จะบอก IP อื่นไว้ในบรรทัดสรุป</td></tr>
               <tr><td>status</td><td style="white-space:normal">จบด้วยตารางสรุป ✓ / ⚠ / ✗ — มี ✗ ให้แก้แล้วรัน <span class="mono text-[12px]">finish</span> ซ้ำ</td></tr>
             </tbody>
           </table>
@@ -289,11 +290,18 @@ Set-NetConnectionProfile -InterfaceAlias 'Ethernet' -NetworkCategory Private</pr
 
         <div class="step">
           <span class="sn">5</span>
-          <h3 class="font-semibold text-[16px] mb-2">ส่งออก CA + สร้างสคริปต์ client</h3>
+          <h3 class="font-semibold text-[16px] mb-2">ส่งออก CA + สร้างไฟล์ client + แชร์โฟลเดอร์</h3>
           <div class="code p-4 mb-2"><pre>C:\erp\erp.cmd ca                              <span class="c"># C:\erp\erp-local-ca.crt + วิธีติดตั้งของแต่ละ OS</span>
-C:\erp\erp.cmd client-setup --ip 192.168.1.10   <span class="c"># C:\erp\erp-client-setup.ps1</span>
-C:\erp\erp.cmd client-setup --no-hosts          <span class="c"># เมื่อใช้ DNS ของออฟฟิศ (§07)</span></pre></div>
+C:\erp\erp.cmd client-setup --ip 192.168.1.10   <span class="c"># C:\erp\client-setup\erp-client-setup.cmd</span>
+C:\erp\erp.cmd client-setup --no-hosts          <span class="c"># เมื่อใช้ DNS ของออฟฟิศ (§07)</span>
+
+<span class="c"># แนะนำ: แชร์โฟลเดอร์ครั้งเดียว (อ่านอย่างเดียว) — client เปิด \\&lt;server&gt;\erp-client\erp-client-setup.cmd</span>
+New-SmbShare -Name erp-client -Path "C:\erp\client-setup" -ReadAccess Everyone
+Get-SmbShareAccess -Name erp-client       <span class="c"># Everyone · Read</span></pre></div>
           <p class="text-sm" style="color:var(--ink-soft)">
+            ไม่ต้องแชร์ใหม่เมื่อสร้างไฟล์ใหม่ (IP เปลี่ยน ฯลฯ) — <span class="mono text-[12px]">client-setup</span> เขียนทับไฟล์ในโฟลเดอร์เดิม ·
+            ERP Console → Overview → การ์ด <b>Web access</b> → <b>Save to shared folder</b> ทำแบบเดียวกัน ·
+            แชร์แบบ <b>อ่านอย่างเดียว</b> เท่านั้น — ไฟล์นี้รันด้วยสิทธิ์ Administrator ใครเขียนไฟล์ได้ก็แทรกคำสั่งได้ (§11) ·
             ไฟล์ <span class="mono text-[12px]">.crt</span> เป็น certificate สาธารณะ แจกได้ — <b>แต่ห้ามแจกโฟลเดอร์ <span class="mono text-[12px]">C:\erp\caddy-data</span></b> ซึ่งมี private key ของ CA (§11)
           </p>
         </div>
@@ -312,26 +320,26 @@ Test-NetConnection 192.168.1.10 -Port 443                                       
       <!-- ========== 05 CLIENT ========== -->
       <section id="client" class="section pt-14 pb-4">
         <div class="eyebrow text-[var(--accent)] mb-3">05 — เครื่อง Client</div>
-        <h2 class="display text-3xl mb-6">ทางลัด: <span class="mono">erp-client-setup.ps1</span></h2>
+        <h2 class="display text-3xl mb-6">ทางลัด: ดับเบิลคลิก <span class="mono">erp-client-setup.cmd</span></h2>
         <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
           ทำทุกเครื่องที่จะเปิด ERP ใน browser · ไฟล์เดียว ไม่ต้องติดตั้งอะไรเพิ่ม · ใช้ได้กับ Windows 10 / 11
         </p>
 
         <div class="step">
           <span class="sn">1</span>
-          <h3 class="font-semibold text-[16px] mb-2">เอาไฟล์มาที่เครื่อง client</h3>
+          <h3 class="font-semibold text-[16px] mb-2">เปิดไฟล์จากโฟลเดอร์แชร์ของ server</h3>
           <p class="text-sm" style="color:var(--ink-soft)">
-            ทางใดทางหนึ่ง: copy <span class="mono text-[12px]">C:\erp\erp-client-setup.ps1</span> จาก server ด้วย USB / shared folder ·
-            หรือเปิด ERP Console (<span class="mono text-[12px]">http://127.0.0.1:3399</span> บน server) → Overview → การ์ด <b>Web access</b> → <b>Download erp-client-setup.ps1</b>
-            แล้วส่งต่อให้เครื่อง client
+            <b>แนะนำ:</b> เปิด File Explorer ที่เครื่อง client → พิมพ์ <span class="mono text-[12px]">\\&lt;server&gt;\erp-client</span> ที่ช่อง address
+            (ชื่อเครื่องหรือ IP ของ server เช่น <span class="mono text-[12px]">\\192.168.1.10\erp-client</span> — แชร์ไว้ตาม §04 ขั้น 5) · รันจาก share ได้เลย ไม่ต้อง copy ·
+            ทางอื่น: ERP Console → Overview → การ์ด <b>Web access</b> → <b>Download erp-client-setup.cmd</b> แล้ว copy ไปด้วย USB
           </p>
         </div>
 
         <div class="step">
           <span class="sn">2</span>
-          <h3 class="font-semibold text-[16px] mb-2">คลิกขวา → Run with PowerShell</h3>
+          <h3 class="font-semibold text-[16px] mb-2">ดับเบิลคลิก erp-client-setup.cmd → กด Yes</h3>
           <p class="text-sm mb-2" style="color:var(--ink-soft)">
-            สคริปต์ขอสิทธิ์ Administrator เอง (กด Yes ที่ UAC) แล้วทำ 3 อย่าง:
+            ไฟล์ขอสิทธิ์ Administrator เอง (กด Yes ที่ UAC — ถ้า user ไม่ใช่ admin ให้ใส่รหัสของ admin) แล้วเปิดหน้าต่างใหม่ทำ 3 อย่าง:
           </p>
           <div class="card overflow-hidden mb-2">
             <table class="d">
@@ -346,11 +354,15 @@ Test-NetConnection 192.168.1.10 -Port 443                                       
           <div class="code p-4 mb-2"><pre><span class="c"># ผลที่ถูกต้อง</span>
   OK    certificate: added to Trusted Root (all users of this PC)
   OK    hosts: 192.168.1.10 erp.internal erp-api.internal
+  OK    erp.internal -> 192.168.1.10
+  OK    erp-api.internal -> 192.168.1.10
   OK    https://erp.internal/ answers and the certificate is trusted
 Done. Close and reopen Chrome / Edge, then open https://erp.internal/</pre></div>
           <p class="text-sm" style="color:var(--ink-soft)">
-            ถ้าคลิกขวาไม่มี “Run with PowerShell” หรือหน้าต่างปิดทันที ให้เปิด PowerShell แบบ Administrator แล้วสั่ง
-            <span class="mono text-[12px]">powershell -ExecutionPolicy Bypass -File C:\Users\&lt;user&gt;\Downloads\erp-client-setup.ps1</span>
+            ทำไมเป็น <span class="mono text-[12px]">.cmd</span> ไม่ใช่คลิกขวา Run with PowerShell: Windows บล็อกสคริปต์ <span class="mono text-[12px]">.ps1</span> ที่มาจาก share / ดาวน์โหลด
+            (execution policy + Mark of the Web) และหน้าต่างปิดทันทีโดยไม่บอกเหตุผล — ไฟล์ <span class="mono text-[12px]">.cmd</span> มีสคริปต์ PowerShell ฝังอยู่ข้างใน
+            แตกไว้ที่ <span class="mono text-[12px]">C:\Users\Public</span> แล้วรันแบบ Administrator ให้เอง (ลบทิ้งเมื่อจบ) ·
+            กด No ที่ UAC → หน้าต่างค้างไว้บอกว่ายังไม่ได้เปลี่ยนอะไร
           </p>
         </div>
 
@@ -367,8 +379,8 @@ Done. Close and reopen Chrome / Edge, then open https://erp.internal/</pre></div
         <div class="edge">
           <div class="tag mb-1">รันซ้ำได้เสมอ</div>
           <p class="text-[13px]">
-            สคริปต์ idempotent — server เปลี่ยน IP, เปลี่ยนชื่อ domain หรือ CA เปลี่ยน ให้สร้างสคริปต์ใหม่บน server แล้วรันซ้ำบน client ได้เลย ·
-            ถอนออก: <span class="mono text-[12px]">powershell -ExecutionPolicy Bypass -File erp-client-setup.ps1 -Remove</span> (ลบบรรทัด hosts ของตัวเอง + ลบ CA)
+            ไฟล์ idempotent — server เปลี่ยน IP, เปลี่ยนชื่อ domain หรือ CA เปลี่ยน ให้สร้างไฟล์ใหม่บน server (ทับในโฟลเดอร์แชร์เดิม) แล้วดับเบิลคลิกซ้ำบน client ได้เลย ·
+            ถอนออก: เปิด Command Prompt แล้วสั่ง <span class="mono text-[12px]">\\&lt;server&gt;\erp-client\erp-client-setup.cmd /remove</span> (ลบบรรทัด hosts ของตัวเอง + ลบ CA)
           </p>
         </div>
       </section>
@@ -450,7 +462,7 @@ curl.exe -sS -o NUL -w "%{http_code}`n" --ssl-no-revoke https://erp.internal/.er
             </tbody>
           </table>
         </div>
-        <div class="code p-5 mb-4"><pre><span class="c"># บน server: สร้างสคริปต์ client ที่ไม่แตะ hosts (ติดตั้งแค่ CA + ทดสอบ)</span>
+        <div class="code p-5 mb-4"><pre><span class="c"># บน server: สร้างไฟล์ client ที่ไม่แตะ hosts (ติดตั้งแค่ CA + ทดสอบ)</span>
 C:\erp\erp.cmd client-setup --no-hosts
 
 <span class="c"># บน client: ตรวจว่าได้คำตอบจาก DNS</span>
@@ -484,7 +496,7 @@ Resolve-DnsName erp.internal</pre></div>
         </div>
         <p class="text-sm" style="color:var(--ink-soft)">
           การ์ด Web access ทดสอบจาก <b>browser ของเครื่องที่เปิดหน้านั้น</b> — เปิด Console บน server จะทดสอบได้แค่ฝั่ง server ·
-          ฝั่ง client ใช้ผลของ <span class="mono text-[12px]">erp-client-setup.ps1</span> หรือคำสั่งใน §06 ขั้น 3
+          ฝั่ง client ใช้ผลของ <span class="mono text-[12px]">erp-client-setup.cmd</span> หรือคำสั่งใน §06 ขั้น 3
         </p>
       </section>
 
@@ -513,15 +525,15 @@ flowchart TD
           <table class="d">
             <thead><tr><th>อาการ</th><th>สาเหตุที่พบบ่อย</th><th>แก้</th></tr></thead>
             <tbody>
-              <tr><td style="white-space:normal"><span class="mono text-[12px]">DNS_PROBE_FINISHED_NXDOMAIN</span> / “This site can’t be reached”</td><td style="white-space:normal">client ไม่รู้จักชื่อ · Chrome เปิด Secure DNS · hosts ถูก antivirus คืนค่า</td><td style="white-space:normal">§06 ขั้น 1 · ปิด Secure DNS · รันสคริปต์ client ซ้ำ</td></tr>
+              <tr><td style="white-space:normal"><span class="mono text-[12px]">DNS_PROBE_FINISHED_NXDOMAIN</span> / “This site can’t be reached”</td><td style="white-space:normal">ยังไม่ได้รันไฟล์ client จริง (คลิกขวา Run with PowerShell บน <span class="mono text-[12px]">.ps1</span> แล้วหน้าต่างปิดทันที = ไม่ได้ทำอะไร) · Chrome เปิด Secure DNS · hosts ถูก antivirus คืนค่า</td><td style="white-space:normal">ดับเบิลคลิก <span class="mono text-[12px]">erp-client-setup.cmd</span> ดูบรรทัด <span class="mono text-[12px]">erp.internal -&gt; IP</span> · §06 ขั้น 1 · ปิด Secure DNS</td></tr>
               <tr><td style="white-space:normal"><span class="mono text-[12px]">ERR_CONNECTION_TIMED_OUT</span></td><td style="white-space:normal">firewall บน server บล็อก · client อยู่คนละ subnet / VLAN / Wi-Fi guest · server ปิด / sleep</td><td style="white-space:normal">§04 ขั้น 2 · ต่อวงเดียวกัน · Sleep = Never</td></tr>
               <tr><td style="white-space:normal"><span class="mono text-[12px]">ERR_CONNECTION_REFUSED</span></td><td style="white-space:normal">ถึงเครื่องแล้วแต่ Caddy ไม่ฟัง — Caddy ไม่รัน หรือพอร์ตชน (IIS)</td><td style="white-space:normal"><span class="mono text-[12px]">erp status</span> · <span class="mono text-[12px]">erp caddy-run</span> · §02 ขั้น 3</td></tr>
               <tr><td style="white-space:normal"><span class="mono text-[12px]">NET::ERR_CERT_AUTHORITY_INVALID</span></td><td style="white-space:normal">client ยังไม่เชื่อ CA · ติดตั้งผิด store · browser ยังไม่ปิดเปิดใหม่ · Firefox</td><td style="white-space:normal">§06 ขั้น 2 · §05 ขั้น 3</td></tr>
               <tr><td style="white-space:normal"><span class="mono text-[12px]">ERR_CERT_COMMON_NAME_INVALID</span></td><td style="white-space:normal">เปิดด้วย IP หรือชื่อที่ไม่ได้อยู่ใน <span class="mono text-[12px]">ERP_DOMAIN</span></td><td style="white-space:normal">เปิดด้วย <span class="mono text-[12px]">https://erp.internal</span> เท่านั้น</td></tr>
-              <tr><td style="white-space:normal">เคยใช้ได้ แล้วขึ้น certificate error ทุกเครื่องพร้อมกัน</td><td style="white-space:normal">CA ของ Caddy ถูกสร้างใหม่ (ลบ <span class="mono text-[12px]">caddy-data</span>, ย้ายเครื่อง server, ติดตั้งใหม่)</td><td style="white-space:normal">§10 — สร้างสคริปต์ใหม่แล้วรันซ้ำทุก client</td></tr>
+              <tr><td style="white-space:normal">เคยใช้ได้ แล้วขึ้น certificate error ทุกเครื่องพร้อมกัน</td><td style="white-space:normal">CA ของ Caddy ถูกสร้างใหม่ (ลบ <span class="mono text-[12px]">caddy-data</span>, ย้ายเครื่อง server, ติดตั้งใหม่)</td><td style="white-space:normal">§10 — สร้างไฟล์ client ใหม่แล้วรันซ้ำทุก client</td></tr>
               <tr><td style="white-space:normal">หน้าเว็บขึ้น แต่รูป / ไฟล์แนบไม่ขึ้น</td><td style="white-space:normal">ไม่ได้เปิด 9443 · <span class="mono text-[12px]">STORAGE_S3_PUBLIC_ENDPOINT</span> ไม่ตรงกับชื่อที่ browser ใช้ · client ยังไม่เชื่อ CA (รูปโหลดเงียบๆ ไม่มีคำเตือน)</td><td style="white-space:normal">§04 ขั้น 2 · §02 ขั้น 2 แล้ว <span class="mono text-[12px]">erp restart</span> · เปิด <span class="mono text-[12px]">https://erp.internal:9443</span> ตรงๆ ดูว่ามีคำเตือนไหม</td></tr>
               <tr><td style="white-space:normal">login สำเร็จแต่เด้งกลับหน้า login</td><td style="white-space:normal">เปิดผ่าน http หรือ IP — cookie <span class="mono text-[12px]">Secure</span> ไม่ถูกเก็บ</td><td style="white-space:normal">เข้าทาง <span class="mono text-[12px]">https://erp.internal</span></td></tr>
-              <tr><td style="white-space:normal">ใช้ได้บางเครื่อง</td><td style="white-space:normal">เครื่องที่ไม่ได้ใช้ยังไม่ได้รันสคริปต์ · hosts ชี้ IP เก่า · ต่อ Wi-Fi คนละวง</td><td style="white-space:normal">รันสคริปต์ client ล่าสุดบนเครื่องนั้น</td></tr>
+              <tr><td style="white-space:normal">ใช้ได้บางเครื่อง</td><td style="white-space:normal">เครื่องที่ไม่ได้ใช้ยังไม่ได้รันไฟล์ client · hosts ชี้ IP เก่า · ต่อ Wi-Fi คนละวง</td><td style="white-space:normal">ดับเบิลคลิก <span class="mono text-[12px]">erp-client-setup.cmd</span> ล่าสุดบนเครื่องนั้น</td></tr>
               <tr><td style="white-space:normal">ใช้ได้ทุกเครื่องยกเว้นตัว server</td><td style="white-space:normal">hosts ของ server ไม่มีบรรทัด <span class="mono text-[12px]">127.0.0.1 erp.internal</span></td><td style="white-space:normal"><span class="mono text-[12px]">erp caddy-run --hosts</span></td></tr>
             </tbody>
           </table>
@@ -538,11 +550,11 @@ flowchart TD
           <table class="d">
             <thead><tr><th>เหตุการณ์</th><th>Server</th><th>Client</th></tr></thead>
             <tbody>
-              <tr><td>IP ของ server เปลี่ยน</td><td class="mono text-[12px]" style="white-space:normal">erp client-setup --ip &lt;IP ใหม่&gt;</td><td style="white-space:normal">รันสคริปต์ใหม่ทุกเครื่อง (แทนบรรทัดเดิมให้เอง) · ใช้ DNS → แก้ที่ router ที่เดียว</td></tr>
-              <tr><td>เปลี่ยนชื่อ domain</td><td class="mono text-[12px]" style="white-space:normal">แก้ ERP_DOMAIN / ERP_API_DOMAIN / STORAGE_S3_PUBLIC_ENDPOINT → erp caddy → erp restart → erp caddy-run --hosts → erp client-setup</td><td style="white-space:normal">รันสคริปต์ใหม่ · ลบบรรทัดชื่อเก่าใน hosts เอง (สคริปต์แทนเฉพาะบรรทัดของตัวเองและชื่อใหม่)</td></tr>
-              <tr><td>เปลี่ยนพอร์ต</td><td class="mono text-[12px]" style="white-space:normal">แก้ erp.env (+ STORAGE_S3_PUBLIC_ENDPOINT ถ้าเป็น 9443) → erp caddy → erp finish (สร้าง firewall rule ใหม่)</td><td style="white-space:normal">รันสคริปต์ใหม่ (URL ที่ทดสอบเปลี่ยน)</td></tr>
-              <tr><td>ย้าย / ติดตั้ง server ใหม่</td><td style="white-space:normal">CA ใหม่ถูกสร้าง → <span class="mono text-[12px]">erp finish</span> บนเครื่องใหม่</td><td style="white-space:normal">รันสคริปต์ <b>เก่า</b> ด้วย <span class="mono text-[12px]">-Remove</span> (ถอน CA เก่า) แล้วรันสคริปต์ใหม่</td></tr>
-              <tr><td>เลิกใช้เครื่อง client</td><td>—</td><td class="mono text-[12px]" style="white-space:normal">powershell -ExecutionPolicy Bypass -File erp-client-setup.ps1 -Remove</td></tr>
+              <tr><td>IP ของ server เปลี่ยน</td><td class="mono text-[12px]" style="white-space:normal">erp client-setup --ip &lt;IP ใหม่&gt;</td><td style="white-space:normal">ดับเบิลคลิกไฟล์ใหม่ทุกเครื่อง (แทนบรรทัดเดิมให้เอง) — เปิด share ด้วย <b>IP ใหม่</b> หรือชื่อเครื่อง · ใช้ DNS → แก้ที่ router ที่เดียว</td></tr>
+              <tr><td>เปลี่ยนชื่อ domain</td><td class="mono text-[12px]" style="white-space:normal">แก้ ERP_DOMAIN / ERP_API_DOMAIN / STORAGE_S3_PUBLIC_ENDPOINT → erp caddy → erp restart → erp caddy-run --hosts → erp client-setup</td><td style="white-space:normal">ดับเบิลคลิกไฟล์ใหม่ · ลบบรรทัดชื่อเก่าใน hosts เอง (ไฟล์แทนเฉพาะบรรทัดของตัวเองและชื่อใหม่)</td></tr>
+              <tr><td>เปลี่ยนพอร์ต</td><td class="mono text-[12px]" style="white-space:normal">แก้ erp.env (+ STORAGE_S3_PUBLIC_ENDPOINT ถ้าเป็น 9443) → erp caddy → erp finish (สร้าง firewall rule ใหม่)</td><td style="white-space:normal">ดับเบิลคลิกไฟล์ใหม่ (URL ที่ทดสอบเปลี่ยน)</td></tr>
+              <tr><td>ย้าย / ติดตั้ง server ใหม่</td><td style="white-space:normal">CA ใหม่ถูกสร้าง → <span class="mono text-[12px]">erp finish</span> บนเครื่องใหม่</td><td style="white-space:normal">รันไฟล์ <b>เก่า</b> ด้วย <span class="mono text-[12px]">/remove</span> (ถอน CA เก่า) แล้วดับเบิลคลิกไฟล์ใหม่ · แชร์โฟลเดอร์บนเครื่องใหม่ด้วย (§04 ขั้น 5)</td></tr>
+              <tr><td>เลิกใช้เครื่อง client</td><td>—</td><td class="mono text-[12px]" style="white-space:normal">erp-client-setup.cmd /remove</td></tr>
               <tr><td>ปิดการเข้าจาก LAN</td><td class="mono text-[12px]" style="white-space:normal">Get-NetFirewallRule -DisplayName 'ERP (Caddy)' | Remove-NetFirewallRule</td><td>—</td></tr>
             </tbody>
           </table>
@@ -573,7 +585,7 @@ flowchart TD
               <tr><td style="white-space:normal">port-forward 80 / 443 / 9443 ที่ router ออกอินเทอร์เน็ต</td><td style="white-space:normal">ระบบตั้งใจให้ใช้ใน LAN เท่านั้น — ถ้าต้องเข้าจากนอกออฟฟิศให้ใช้ VPN (ดู <a href="deployment-guide.html" class="underline" style="color:var(--accent)">Deployment Guide</a> สำหรับแบบ public)</td></tr>
               <tr><td style="white-space:normal">ปิด Windows Firewall ทั้งเครื่องเพื่อ “ให้มันใช้ได้ก่อน”</td><td style="white-space:normal">เปิดทุกพอร์ตข้างบนให้ทั้งวง — ใช้ rule เฉพาะพอร์ตตาม §04</td></tr>
               <tr><td style="white-space:normal">ให้ผู้ใช้กด “Proceed anyway” ผ่านคำเตือน certificate</td><td style="white-space:normal">login ไม่ติดอยู่ดี และสอนให้ผู้ใช้กดผ่านคำเตือนของเว็บปลอม — ติดตั้ง CA ให้ถูกแทน</td></tr>
-              <tr><td style="white-space:normal">ส่ง <span class="mono text-[12px]">erp-client-setup.ps1</span> ผ่านช่องทางสาธารณะ</td><td style="white-space:normal">สคริปต์รันด้วยสิทธิ์ Administrator — คนที่แก้ไฟล์ระหว่างทางได้ก็ติดตั้ง CA ของตัวเองได้ ใช้ USB / shared folder ภายใน</td></tr>
+              <tr><td style="white-space:normal">ส่ง <span class="mono text-[12px]">erp-client-setup.cmd</span> ผ่านช่องทางสาธารณะ · แชร์โฟลเดอร์ <span class="mono text-[12px]">client-setup</span> แบบให้คนอื่นเขียนได้</td><td style="white-space:normal">ไฟล์รันด้วยสิทธิ์ Administrator — คนที่แก้ไฟล์ได้ก็ติดตั้ง CA ของตัวเองหรือแทรกคำสั่งได้ ใช้ USB / share ภายในแบบ <span class="mono text-[12px]">-ReadAccess Everyone</span> เท่านั้น</td></tr>
             </tbody>
           </table>
         </div>
@@ -582,7 +594,7 @@ flowchart TD
       <!-- FOOTER -->
       <erp-footer
         line1="ERP SYSTEM · LAN SETUP GUIDE · WINDOWS"
-        line2="Caddy tls internal · Windows Firewall · hosts / DNS · erp-client-setup.ps1">
+        line2="Caddy tls internal · Windows Firewall · hosts / DNS · erp-client-setup.cmd">
       </erp-footer>
 
     </div>
