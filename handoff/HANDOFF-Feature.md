@@ -217,6 +217,19 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-11-29 · สต็อก ledger ส่งเลขใบเสร็จของบิล POS (BE-45, `fix/be-45-ledger-pos-receipt-number`) ✅ **`pnpm verify inventory-bc` + `pnpm verify sales-bc` ครบ 6 ขั้นบน local · เปิด PR แล้ว ยังไม่ merge/deploy**
+
+| เรื่อง | รายละเอียด |
+|---|---|
+| ปัญหา | `GET /stock-ledger-entries` ส่ง `source_doc_number` ของแถว `POS_SALE` เป็น `POS-…` เสมอ ไม่ใช่เลขบนสลิป (`ABB-…`/`INV-…`) |
+| ทางเลือก | **อ่านสดจาก sales-bc** (เลือก) · คัดลอกลง `stock_movements` ใช้ไม่ได้: สต็อกถูกตัด**ก่อน** finance-bc ออกเลข (ตอนตัดเป็น null) และเลขเปลี่ยนตอนแปลงเป็นใบเต็มรูป (BE-06) ต้องซิงก์ทุกเส้นทาง + backfill ข้ามฐานข้อมูล · ให้ FE จับคู่เองก็ได้ แต่ FE-43 เลือกให้ BE ส่งมา |
+| แก้ | RPC ใหม่ `PosSaleResources.FindReceiptNumbersByItemIds` (sales-bc) · ledger ถามครั้งเดียวต่อหน้าด้วย `source_doc_id` (= `pos_sale_items.id`) ของแถว `POS_SALE` **และ `DELIVERY_REVERSAL`** (รายการคืนสต็อกตอน void/แก้บิล id เดียวกับตอนตัดแต่ไม่มีเลขเอกสาร) · ฟิลด์ใหม่ `source_receipt_number` + `source_previous_receipt_number` (BE-44) · `source_doc_number` **ยังเป็น `POS-…`** เพราะหน้าพิมพ์ค้นบิลด้วย `pos_number` |
+| กับดัก | แก้บิล (BE-18a) ตั้ง `is_deleted` + `deleted_at` ให้บรรทัดเดิม แต่ movement ของมันยังอยู่ใน ledger → query ฝั่ง sales-bc ต้อง `.withDeleted()` แล้วใส่ `sale.deleted_at IS NULL` เอง ไม่งั้นแถวเก่าไม่มีเลข |
+| sales-bc ล่ม | ledger ไม่ล้มตาม: คืนครบ สองฟิลด์เป็น `null` + log warn (ledger คือรายงานตรวจสอบ เลขเป็นแค่ป้าย) |
+| ตรวจ | smoke ใหม่ `stock-ledger-pos-receipt-number` (inventory-bc · ขายจริง → แปลงเป็นใบเต็มรูป → เลขใน ledger ตามไปเป็น `INV-…` + เลขเดิมเป็น previous) |
+| ไม่ทำ | แถวรับคืน (`SALES_RETURN` — `source_doc_id` เป็น id บรรทัดใบรับคืน ไม่ใช่บรรทัดบิล) ยังไม่ได้เลขใบเสร็จ · ไม่มี search ฝั่ง server (ledger ไม่เคยมี · FE กรองแถวที่โหลดเอง) · ไม่มี schema / migration / สิทธิ์ใหม่ |
+| หลัง deploy | deploy **sales-bc ก่อน inventory-bc** (ถ้ากลับกัน ledger ถาม pattern ที่ยังไม่มี → ได้ null ชั่วคราว ไม่พัง) · ไม่ต้อง `permissions:sync` · FE-43 แท็บ ledger ใช้ `source_receipt_number ?? source_doc_number` ได้ทันที |
+
 ### 2026-11-29 · รายงานจัดซื้อปนฐานรวม/ไม่รวม VAT (BE-46, `fix/be-46-purchase-report-vat-basis`) ✅ **`pnpm verify supplier-bc` ครบ 6 ขั้นบน local (smoke 13/13) · เปิด PR แล้ว ยังไม่ merge/deploy**
 
 | เรื่อง | รายละเอียด |
