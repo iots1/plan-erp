@@ -227,6 +227,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 | finance-bc | `receipts.is_counter_sale` (RecordSale ตั้ง) · `isAllocatableReceipt()` แทนชุดค่าคงที่ใน payment-entries · receipts ×3 · credit-applications (ใบวางบิลคงเดิม) · GL RECEIPT หน้าร้าน = Dr ลูกหนี้ / Cr รายได้ ไม่มี VAT · `CustomerRefundsService.refundPlainReceiptReturn()` ออก RFD- ลง Dr รายได้ / Cr เงินสด idempotent ด้วย `customer_refunds.pos_return_id` (unique partial) · print params `*_display_class` ตามสวิตช์ที่ sales-bc ส่งมากับ `FindPaymentsByReceipt` |
 | report-bc | `receipt-slip.html` / `receipt-non-tax.html` ซ่อนแถว VAT ทุกแถวบน RECEIPT + ส่วนหัวตามสวิตช์ · แม่แบบใหม่ `pos-return-receipt.html` (A4) / `pos-return-receipt-slip.html` (document type `pos_return_receipt` / `pos_return_receipt_slip`) |
 | migration | `erp_sales` `1795944462007-AddPosPlainReceipt` (5 คอลัมน์ sales_settings + ขยาย enum `pos_sales.document_type` / `pos_returns.sale_document_type` แบบ rename-create-drop type) · `erp_finance` `1795944477126-AddCounterSalePlainReceipt` (`receipts.is_counter_sale` · `customer_refunds.pos_return_id` + unique index) · ตัด drift เดิมของ local (`customers_branch_type`, enum ของ `pos_sale_revisions`) ออกจากไฟล์ที่ generate แล้ว |
+| แก้นอกขอบเขต (ผู้ใช้สั่ง) | `RmqAckInterceptor` ack ซ้ำเมื่อ event เดียวมีสอง handler → report-bc ปิด channel แล้ว smoke พิมพ์ของ sales-bc ล้มแทบทุกรอบ · แก้ให้ ack ครั้งเดียวต่อข้อความ + spec `libs/common/src/utils/rmq-ack-interceptor.util.spec.ts` · commit `fix(common)` แยก · กับดักข้อ 33 |
 | ตรวจ | unit ใหม่ใน `pos-sales` · `pos-returns` · `sales-report` · `receipts` · `receipt-gl-posting` · `customer-refunds` · `pos-sale-operations-return` · `allocatable-receipt.util` · smoke ใหม่ `sales-bc/pos-plain-receipt` (ขายสลับ 3 ชนิดเลขแยก · VAT 0 · ขายเชื่อ/แปลงถูกปฏิเสธ · คืนของ · void · ปิดสวิตช์ 422 แล้วเปิดคืนใน `finally`) · `finance-bc/pos-plain-receipt-ledger` (GL · allocation · journal คืนเงิน) · `report-bc/pos-plain-receipt-print` · render ใบ RECEIPT ผ่าน Gotenberg local ด้วย params จริงจาก `document_prints` (session ก่อนหน้า ก่อนติด limit) |
 | หลัง deploy | migrate `erp_sales` + `erp_finance` (enum ของ `pos_sales` ถูก recreate = ล็อกตารางชั่วครู่ ทำนอกเวลาขาย) · **อัปโหลดแม่แบบ** receipt slip/A4 ที่แก้ และลงทะเบียน document type ใหม่ 2 ตัว + แม่แบบ ต่อ env (BE-27) ไม่งั้นพิมพ์ใบรับคืนบิล RECEIPT ไม่ได้ · ไม่มี `@RequirePermission` ใหม่ → ไม่ต้อง `permissions:sync` · deploy sales-bc + finance-bc พร้อมกัน (finance เก่าไม่รู้จัก RECEIPT จาก POS) |
 | ไม่ทำ | แปลง RECEIPT → ใบเต็มรูป (งานรอ BE-90 ถ้าผู้ใช้ต้องการ) · ขายเชื่อด้วย RECEIPT |
@@ -3168,6 +3169,12 @@ curl -s -X POST https://erp-api.<domain>/auth/v1/auth/login \
     ใบที่มาจาก POS จึงติด `receipts.is_counter_sale` แล้วตัดสินผ่าน `isAllocatableReceipt()` ทุกจุด (อย่ากลับไปใช้ชุดค่าคงที่ตรง ๆ) ·
     อีกข้อ: sales-bc เคยถือ `is_vat_included` ไม่ส่ง = true แต่ finance ถือ RECEIPT = false → ทุก `switch` บน `PosSaleDocumentType` ต้องครบทุกค่า
     ไม่มี `default` (เพิ่มชนิดใบครั้งหน้า tsc จะชี้ทุกจุดให้เอง)
+33. **(จาก 2026-11-29, BE-36) smoke ที่พิมพ์ผ่าน report-bc ล้มแบบสุ่มด้วย `500 Channel closed` = ack ซ้ำ ไม่ใช่ flake** —
+    `profit.calculated` มี `@EventPattern` สองตัวใน report-bc (`ProfitByLot` + `SalesSummary`) Nest เรียกต่อกันด้วย `RmqContext` เดียวกัน
+    `RmqAckInterceptor` ของทั้งคู่จึง ack delivery tag เดิมสองครั้ง → RabbitMQ `406 PRECONDITION_FAILED - unknown delivery tag` ปิด channel
+    → RPC พิมพ์ที่ค้างอยู่ได้ 500 · เดิมจดไว้ว่า "ปัญหาเดิม รันซ้ำแล้วผ่าน" (BE-17, BE-29) แต่พอ smoke ขายบิลมากขึ้น (BE-36 + BE-43)
+    `pos-print-split-payment` ล้ม 4 ใน 5 รอบ · แก้ที่ interceptor ให้ ack ครั้งเดียวต่อข้อความ (`WeakSet`) — **อย่า ack เองข้าง interceptor**
+    และถ้าเจอ `unknown delivery tag` ใน `logs/verify/*.run.log` ให้หา pattern ที่มี handler มากกว่าหนึ่งตัวก่อนสรุปว่า flake
 
 ---
 
