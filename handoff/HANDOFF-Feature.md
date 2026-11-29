@@ -217,6 +217,19 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-11-29 · รายงานสินค้า + ประวัติขาย/รับเข้ารายสินค้า (BE-33, `feat/be-33-product-report` จาก main `54d86616`) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง inventory-bc · sales-bc · iam · `npx tsc -p tsconfig.json --noEmit` = 0 · commit + push แล้ว เปิด PR แล้ว · ยังไม่ merge/deploy**
+
+| เรื่อง | รายละเอียด |
+|---|---|
+| ของใหม่ | `GET /inventory-bc/v1/product-reports` · `GET /inventory-bc/v1/goods-receipts/lines` · `GET /sales-bc/v1/sales-reports/product-lines` · `stock-ledger-entries?type=` — สัญญาเต็มที่ api-workflow-guide `#e1-product-report` · กติกาที่ srs-p3 `#p3-product-report` |
+| ผู้ใช้ตัดสิน | ส่งต้นทุนทั้งเฉลี่ยและรับเข้าล่าสุด (FE แสดงเฉลี่ย) · ให้เลือกรายการราคาเอง (ระบบไม่มีรายการค่าเริ่มต้น) · แท็บภาษีตาม BE-20 · ประวัติรับเข้าทำทั้ง ledger และรายบรรทัด GRN · `product-lines` ค่าเริ่มต้น `channel=all` |
+| สิทธิ์ | ใหม่ `product_report:view` + `page:view_product_report` · grant migration `GrantProductReportPermissionsToSalesReportHolders` ให้ผู้ถือ `sales_report:view` ได้ `product_report:view` `stock_balance:view` `stock_ledger:view` `price_list:view` + หน้า · **ไม่แจก** `goods_receipt:view` |
+| ⚠️ deploy 2 รอบ | รอบ 1 = โค้ด + manifest (+ migration `erp_inventory` `BackfillStockEntryReceiptNumbers`) → `permissions:sync` · รอบ 2 (PR แยก) = grant migration `erp_iam` · รวมรอบเดียวแล้ว presync ล้ม จะ grant 0 แถวโดยไม่มี error |
+| ⚠️ ตรวจก่อนรอบ 2 | api grant ลง statement เดียวกับที่ถือ `sales_report:view` จึงรับ target เดิม — ถ้า env จริงมี statement ที่ target เฉพาะ sales-bc/report-bc สิทธิ์ inventory-bc จะไม่ถึง (ยังไม่ได้ตรวจ env จริง) |
+| หลัง deploy รอบ 1 | ไม่ต้องยิง backfill endpoint · แถว stock entry เก่าได้เลขจาก migration |
+| กับดัก | `permissions:sync` บน DB local ที่ใช้ร่วมกับ worktree อื่น จะ soft-delete สิทธิ์ที่มีแค่ใน branch อื่น (โดน `report_export:pdf` ของ BE-34 — คืนค่าแล้ว) |
+| ค้าง/ข้อจำกัด | `returned_stock_qty` คือยอดคืนทั้งหมดถึงปัจจุบัน ไม่ตัดตามช่วงวัน · ยอดขายของ `product-lines` ทำ roll-up ในหน่วยความจำแบบเดียวกับรายงานขาย · ยังไม่เพิ่ม index (local 5 ms) — `stock_movements` ยังไม่มี index บน `type` |
+
 ### 2026-11-29 · ตาราง routing ของ outbox ชี้ report-bc ที่ไม่มี handler → nack ทิ้งทุกบิล (BE-49, `fix/be-49-report-bc-event-routing` จาก main `ad5e0e58`) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง inventory-bc · finance-bc · sales-bc · report-bc · `npx tsc -p tsconfig.json --noEmit` = 0 · commit + push แล้ว เปิด PR แล้ว · ยังไม่ merge/deploy**
 
 | เรื่อง | รายละเอียด |
