@@ -290,7 +290,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 | ทำอะไร | `pos_sales.previous_receipt_number` (migration `erp_sales` `AddPosSalePreviousReceiptNumber`) เก็บตอนแปลง · `/customers/{id}/bills` ค้นและตอบฟิลด์นี้ · `/pos-sales` ตอบและกรองด้วย `?s=` ได้ · finance-bc ไม่แก้ |
 | backfill | `POST /sales-bc/v1/pos-sale-previous-receipt-number-backfills` สิทธิ์ใหม่ `pos_sale:backfill_previous_receipt_number` (ผู้ใช้เลือก 2026-11-29) อ่านเลขผ่าน RPC `FindRecordedSale` ที่มีอยู่ · local เติม 171/171 ใบ · super admin ได้สิทธิ์จาก `permissions:sync` ไม่มี grant migration |
 | หลัง deploy | 1) migration `erp_sales` → โค้ด sales-bc → `permissions:sync` 2) super admin เรียก backfill ซ้ำจน `remaining = 0` · ดู `skipped` ที่เป็น `NO_DOCUMENT_NUMBER` ด้วยคน |
-| ที่เจอระหว่าง verify | smoke สองรอบแรกตกรอบละ 1 ชุด (คนละชุด) จาก report-bc `500 Channel closed` (`PRECONDITION_FAILED unknown delivery tag` — ack ซ้ำ ปัญหาเดิม ดูท้ายใบ BE-17) รอบที่สามผ่านหมด · ยังไม่แก้ |
+| ที่เจอระหว่าง verify | smoke สองรอบแรกตกรอบละ 1 ชุด (คนละชุด) จาก report-bc `500 Channel closed` (`PRECONDITION_FAILED unknown delivery tag` — ack ซ้ำ ปัญหาเดิม ดูท้ายใบ BE-17) รอบที่สามผ่านหมด · ✅ แก้แล้ว 2026-11-29 ใน BE-36 (`fix(common)` RmqAckInterceptor ack ครั้งเดียวต่อข้อความ · กับดักข้อ 33) |
 
 ### 2026-11-29 · ใบพิมพ์สีดำ + font TH Sarabun New ฝังในระบบ (BE-39, `fix/be-39-print-black-text`) ✅ erp-api PR #62 + plan-erp PR #38 รอ merge
 
