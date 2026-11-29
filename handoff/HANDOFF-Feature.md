@@ -217,7 +217,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-11-29 · ใบพิมพ์สีดำ + font TH Sarabun New ฝังในระบบ (BE-39, `fix/be-39-print-black-text`) ⏳ ยังไม่ commit
+### 2026-11-29 · ใบพิมพ์สีดำ + font TH Sarabun New ฝังในระบบ (BE-39, `fix/be-39-print-black-text`) ✅ erp-api PR #62 + plan-erp PR #38 รอ merge
 
 - แม่แบบ 19 ไฟล์: ตัวอักษร/เส้น `#000` · slip ตัวหนาทั้งใบ · `font-family` ขึ้นต้น `TH Sarabun New` (ฝังโดย `GotenbergService` จาก `print/assets/fonts/` · `size-adjust: 135%` · ผู้ใช้เลือก 2026-11-29 แทน Sarabun ของ Google)
 - ✅ `pnpm verify report-bc` ครบ 6 ขั้น (รวม smoke `print-fonts` ใหม่) · ดู PDF จาก Gotenberg ในเครื่องด้วยแม่แบบใหม่ + ข้อมูลสมมติ: slip 1 หน้า, ใบกำกับ A4 40 รายการ 4 หน้า ฝัง TH Sarabun New · แม่แบบไฟล์อื่นตรวจด้วย unit test เท่านั้น ยังไม่ได้ดูด้วยตา
