@@ -453,6 +453,8 @@ is_public: <span class="t">boolean</span>;</pre>
               <tr><td><span class="mono text-[12px]">CREDIT_SALE_FORBIDDEN</span></td><td>403</td><td><span class="mono text-[12px]">permission</span></td><td>ผู้ใช้ไม่มี <span class="mono text-[12px]">pos_sale:credit_sale</span> (BE-16)</td></tr>
               <tr><td><span class="mono text-[12px]">CREDIT_LIMIT_EXCEEDED</span></td><td>409</td><td><span class="mono text-[12px]">enforcement, credit_limit, credit_exposure, credit_amount, projected_exposure, can_acknowledge</span></td><td>ขายเชื่อเกินวงเงิน ยังไม่มีอะไรขยับ — warn ส่งซ้ำพร้อม <span class="mono text-[12px]">is_credit_limit_acknowledged</span> ได้ (BE-16)</td></tr>
               <tr><td><span class="mono text-[12px]">POS_SALE_INVOICE_STILL_COLLECTED</span></td><td>409</td><td><span class="mono text-[12px]">receipt_number, holders[]</span></td><td>void บิลขายเชื่อที่ใบกำกับมีรับชำระ/ใบวางบิล/ใบลดหนี้อ้างอยู่ — ยังไม่คืนของ (BE-16)</td></tr>
+              <tr><td><span class="mono text-[12px]">SALES_RETURN_EXCEEDS_ISSUED</span></td><td>409</td><td><span class="mono text-[12px]">dn_item_id, product_id, issue_source_doc_type, requested_qty, returnable_qty</span></td><td>inventory-bc ไม่รับคืน (ใบรับคืน POS / ใบรับคืนของใบส่งของ): จำนวนเกินที่บรรทัดขายตัดไปและยังไม่ได้คืน ตาม stock ledger · ส่วนที่ขายติดลบคืนได้ครบแล้ว (ลดหนี้) จึงหมายถึง ledger กับยอดของ sales-bc ไม่ตรงกัน (BE-43)</td></tr>
+              <tr><td><span class="mono text-[12px]">SALES_RETURN_SALE_REVERSED</span></td><td>409</td><td><span class="mono text-[12px]">dn_item_id</span></td><td>บรรทัดขายถูกย้อนสต็อกไปแล้ว (void บิล / ยกเลิกใบส่งของ) — รับคืนไม่ได้ และยกเลิกใบรับคืนที่เคยลดหนี้ไม่ได้ (BE-43)</td></tr>
             </tbody>
           </table>
         </div>
