@@ -31,7 +31,7 @@
       <a href="#parts"     class="navlink"><span class="n">02</span> ส่วนประกอบ</a>
       <a href="#pipeline"  class="navlink"><span class="n">03</span> Workflow: dev → เครื่องลูกค้า</a>
       <a href="#release"   class="navlink"><span class="n">04</span> ไฟล์ release (.tar.gz)</a>
-      <a href="#onsite"    class="navlink"><span class="n">05</span> ติดตั้งครั้งแรกที่หน้างาน</a>
+      <a href="#onsite"    class="navlink"><span class="n">05</span> ติดตั้งครั้งแรก ทีละขั้น</a>
       <a href="#update"    class="navlink"><span class="n">06</span> อัปเดต · ย้อนกลับ · DB</a>
       <a href="#machine"   class="navlink"><span class="n">07</span> บนเครื่องลูกค้ามีอะไรรันอยู่</a>
       <a href="#console"   class="navlink"><span class="n">08</span> ERP Console</a>
@@ -69,7 +69,7 @@
           <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#22C55E"></span>Windows 11: ติดตั้ง · migrate · อัปเดตจาก Console ผ่านบนเครื่องลูกค้าจริง</span>
           <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#22C55E"></span>macOS: ทดสอบจริงครบวงจร</span>
           <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#22C55E"></span>Release CI: build + publish อัตโนมัติ</span>
-          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#F59E0B"></span>ยังไม่ทดสอบ: Ubuntu · Windows autostart ตอนบูต · สคริปต์ client</span>
+          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#F59E0B"></span>ยังไม่ทดสอบ: Ubuntu · ไฟล์ client แบบ .cmd ไฟล์เดียวบน client จริง</span>
         </div>
       </div>
     </header>
@@ -242,90 +242,299 @@ node scripts/build-release.mjs --api ../erp-api --web ../erp-frontend
       <!-- ========== 05 ON SITE ========== -->
       <section id="onsite" class="section pt-14 pb-4">
         <div class="eyebrow text-[var(--accent)] mb-3">05 — ติดตั้งครั้งแรก</div>
-        <h2 class="display text-3xl mb-6">ที่หน้างาน (Windows — ลำดับที่ใช้จริง)</h2>
+        <h2 class="display text-3xl mb-6">ที่หน้างาน ทีละขั้น (Windows)</h2>
         <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
-          ทุกคำสั่งใช้ <b>PowerShell แบบ Run as Administrator</b> · ตัวอย่างใช้ <span class="mono text-[12px]">C:\erp</span> เป็น install home และ
-          <span class="mono text-[12px]">C:\Temp\erp-&lt;version&gt;</span> เป็นที่แตก release · checklist เต็มอยู่ใน <span class="mono text-[12px]">erp-installer/docs/windows.md</span>
+          ลำดับนี้คือลำดับที่ใช้ติดตั้งจริง ทำจากบนลงล่างได้เลย · ใช้เวลารวมราว <b>1.5–2 ชั่วโมง</b> (ส่วนใหญ่รอดาวน์โหลดและรีสตาร์ท) ·
+          ทุกคำสั่งพิมพ์ใน <b>PowerShell แบบ Run as Administrator</b> (Start → พิมพ์ PowerShell → คลิกขวา → Run as administrator) ·
+          ตัวอย่างใช้ <span class="mono text-[12px]">C:\erp</span> เป็น install home และ <span class="mono text-[12px]">C:\Temp</span> เป็นที่แตกไฟล์ release ·
+          checklist แบบย่ออยู่ใน <span class="mono text-[12px]">erp-installer/docs/windows.md</span> · เรื่องเครือข่าย / HTTPS ละเอียดอยู่ใน
+          <a href="lan-setup-guide.html" class="underline" style="color:var(--accent)">LAN Setup Guide</a>
         </p>
+
+        <div class="rulebox mb-6" style="border-color:var(--signal)">
+          <div class="rc mb-1" style="color:var(--signal)">3 ข้อที่ทำให้ติดตั้งพังบ่อยที่สุด</div>
+          <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
+            ① สั่ง <span class="mono text-[12px]">erp</span> จาก <b class="text-[var(--ink)]">PowerShell เท่านั้น</b> — Git Bash ทำให้ PM2 จำ PATH ผิด แล้วอัปเดตครั้งต่อไปพัง (§10) ·
+            ② <b class="text-[var(--ink)]">Windows Update ต้องเสร็จก่อน</b> ไม่งั้น WSL2 (ที่ใช้รัน Redis / RabbitMQ / ไฟล์แนบ) ขึ้นไม่ได้ ·
+            ③ <b class="text-[var(--ink)]">อย่าสั่ง start ซ้อน</b> ระหว่าง <span class="mono text-[12px]">erp install</span> กำลังทำงาน
+          </p>
+        </div>
+
+        <h3 class="font-semibold text-[16px] mb-2">ก่อนไปหน้างาน — เตรียมของให้ครบ</h3>
+        <div class="card overflow-hidden mb-8">
+          <table class="d">
+            <thead><tr><th>ของ</th><th>เอามาจากไหน / ทำไม</th></tr></thead>
+            <tbody>
+              <tr><td style="white-space:normal">ไฟล์ release <span class="mono text-[12px]">erp-&lt;version&gt;.tar.gz</span> + <span class="mono text-[12px]">.sha256</span></td><td style="white-space:normal">GitHub → <span class="mono text-[12px]">iotechsoft-company/erp-installer</span> → Releases → ตัวล่าสุด · หรือ <span class="mono text-[12px]">gh release download -R iotechsoft-company/erp-installer -p "erp-*.tar.gz*"</span> · ~15–20 MB</td></tr>
+              <tr><td style="white-space:normal">ตัวติดตั้งแอป ERP Console (<span class="mono text-[12px]">*-setup.exe</span> หรือ <span class="mono text-[12px]">.msi</span>)</td><td style="white-space:normal">GitHub Actions → workflow <b>Desktop app</b> → run ล่าสุดที่ผ่าน → Artifacts · แอป desktop สำหรับคนดูแลหน้างาน (ขั้น 12) — ไม่บังคับ แต่แนะนำ</td></tr>
+              <tr><td style="white-space:normal">GitHub token อ่านอย่างเดียว</td><td style="white-space:normal">fine-grained token เฉพาะ repo <span class="mono text-[12px]">erp-installer</span>, Contents: <b>read</b> — ใส่ใน <span class="mono text-[12px]">UPDATE_GITHUB_TOKEN</span> ให้ปุ่ม Sync / Update ERP… ดาวน์โหลด release ใหม่เองได้ (ไม่มี = อัปเดตด้วยการ copy ไฟล์ไปเอง)</td></tr>
+              <tr><td style="white-space:normal">ข้อมูลที่ต้องตัดสินใจ / จด</td><td style="white-space:normal">IP คงที่ของ server (จองใน router) · ชื่อเว็บ (ค่าเริ่มต้น <span class="mono text-[12px]">erp.internal</span> / <span class="mono text-[12px]">erp-api.internal</span>) · รหัส PostgreSQL ที่จะตั้ง · รหัสใหม่ของ <span class="mono text-[12px]">superadmin</span> · รหัส Windows ของ user ที่ติดตั้ง (ใช้กับ autostart)</td></tr>
+              <tr><td style="white-space:normal">เครื่อง server</td><td style="white-space:normal">Windows 10 / 11 / Server 2019+ · RAM <b>8 GB ขึ้นไป</b> (ทดสอบจริงที่ 8 GB ใช้ราว 90% ตอนทุกอย่างรัน) · CPU รองรับ virtualization · บัญชีที่เป็น Administrator · ต่ออินเทอร์เน็ตได้ระหว่างติดตั้ง</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 class="font-semibold text-[18px] mt-10 mb-4">A · เตรียมเครื่อง server</h3>
 
         <div class="step">
           <span class="sn">1</span>
-          <h3 class="font-semibold text-[16px] mb-2">เตรียมเครื่อง + ลงโปรแกรมพื้นฐานเอง</h3>
-          <p class="text-sm" style="color:var(--ink-soft)">
-            Sleep = Never · <b>ติดตั้ง Windows Update ให้จบ</b> (“Update and restart” — ไม่งั้น WSL2 ขึ้นไม่ได้) · BIOS เปิด virtualization ·
-            Node.js (major ตาม <span class="mono text-[12px]">VERSION.json</span>, อยู่ใน PATH ของระบบ) · Caddy · PostgreSQL 18+ (จดพอร์ต / รหัส) ·
-            PM2 (<span class="mono text-[12px]">npm i -g pm2</span> หรือปุ่มใน Console) · พอร์ต 80 / 443 ว่าง (IIS → <span class="mono text-[12px]">net stop w3svc</span>)
-          </p>
+          <h3 class="font-semibold text-[16px] mb-2">ตั้งค่า Windows ให้เป็น server</h3>
+          <div class="card overflow-hidden mb-2">
+            <table class="d">
+              <thead><tr><th>ตั้งอะไร</th><th>ที่ไหน</th><th>ตรวจว่าผ่าน</th></tr></thead>
+              <tbody>
+                <tr><td>ไม่ให้เครื่องหลับ</td><td style="white-space:normal">Settings → System → Power → Screen and sleep → <b>Never</b> ทุกช่อง</td><td style="white-space:normal">เครื่องเปิดค้างทั้งคืนแล้วเว็บยังเข้าได้</td></tr>
+                <tr><td>Windows Update</td><td style="white-space:normal">Settings → Windows Update → <b>Update and restart</b> ซ้ำจนไม่มีอะไรค้าง (รีสตาร์ทธรรมดาไม่ติดตั้งให้)</td><td style="white-space:normal">ขึ้น “You’re up to date”</td></tr>
+                <tr><td>virtualization</td><td style="white-space:normal">เปิดใน BIOS (Intel VT-x / AMD-V) · VM → เปิด nested virtualization</td><td style="white-space:normal">Task Manager → Performance → CPU → <b>Virtualization: Enabled</b></td></tr>
+                <tr><td>IP คงที่</td><td style="white-space:normal">จอง IP ให้ MAC ของเครื่องใน router (DHCP reservation) — <a href="lan-setup-guide.html#plan" class="underline" style="color:var(--accent)">LAN Setup Guide §02</a></td><td class="mono text-[12px]">ipconfig</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div class="step">
           <span class="sn">2</span>
-          <h3 class="font-semibold text-[16px] mb-2">infra ด้วยสคริปต์เดียว</h3>
-          <div class="code p-4 mb-2"><pre>tar -xzf erp-&lt;version&gt;.tar.gz -C C:\Temp
-$infra = 'C:\Temp\erp-&lt;version&gt;\installer\infra\windows\install-infra.ps1'
-powershell -ExecutionPolicy Bypass -File $infra
-<span class="c"># ยังไม่มี WSL → ลงให้แล้วจบที่ exit 3010 → รีสตาร์ท Windows → รันคำสั่งเดิมซ้ำ</span>
-<span class="c"># → Redis / RabbitMQ / RustFS / Gotenberg ขึ้น OK ครบ (ครั้งแรกโหลด image 5–10 นาที)</span></pre></div>
+          <h3 class="font-semibold text-[16px] mb-2">ลงโปรแกรมพื้นฐาน 4 ตัว</h3>
+          <div class="card overflow-hidden mb-2">
+            <table class="d">
+              <thead><tr><th>โปรแกรม</th><th>วิธีลง</th><th>ตรวจ (PowerShell หน้าต่างใหม่)</th></tr></thead>
+              <tbody>
+                <tr><td>Node.js 24</td><td style="white-space:normal">MSI จาก nodejs.org (ติ๊ก “Add to PATH”) หรือ nvm-windows — major ต้องตรงกับ <span class="mono text-[12px]">node</span> ใน <span class="mono text-[12px]">VERSION.json</span> ของ release</td><td class="mono text-[12px]">node -v</td></tr>
+                <tr><td>PM2</td><td class="mono text-[12px]" style="white-space:normal">npm install -g pm2</td><td class="mono text-[12px]">pm2 -v</td></tr>
+                <tr><td>Caddy</td><td style="white-space:normal">ดาวน์โหลด <span class="mono text-[12px]">caddy_windows_amd64.exe</span> จาก caddyserver.com → เปลี่ยนชื่อเป็น <span class="mono text-[12px]">C:\Tools\caddy.exe</span> (จด path ไว้ใส่ <span class="mono text-[12px]">CADDY_BIN</span> ขั้น 8)</td><td class="mono text-[12px]">C:\Tools\caddy.exe version</td></tr>
+                <tr><td>PostgreSQL 18+</td><td style="white-space:normal">installer ของ EDB (postgresql.org/download/windows) · ตั้งรหัส <span class="mono text-[12px]">postgres</span> แล้ว<b>จดไว้</b> · พอร์ต 5432 · ไม่ต้องสร้าง database เอง</td><td class="mono text-[12px]">Get-Service postgresql*  <span class="c"># Running · Automatic</span></td></tr>
+              </tbody>
+            </table>
+          </div>
           <p class="text-sm" style="color:var(--ink-soft)">
-            ทุก container ผูกพอร์ตที่ <span class="mono text-[12px]">127.0.0.1</span> เท่านั้น · รหัสสุ่มครั้งเดียวเก็บใน <span class="mono text-[12px]">C:\erp-infra\secrets.env</span>
-            (อ่านได้เฉพาะ Administrators / SYSTEM) · scheduled task เปิด WSL ตอนบูต · รันซ้ำได้ ตัวที่ config ไม่เปลี่ยนไม่ถูก restart
+            ลงเสร็จต้อง<b>เปิด PowerShell หน้าต่างใหม่</b> ถึงจะเห็น PATH ใหม่ · Redis / RabbitMQ / RustFS / Gotenberg <b>ไม่ต้องลงเอง</b> — ขั้น 5 ลงให้
           </p>
         </div>
 
         <div class="step">
           <span class="sn">3</span>
-          <h3 class="font-semibold text-[16px] mb-2">ติดตั้ง ERP แล้วกรอก config</h3>
-          <div class="code p-4 mb-2"><pre>node C:\Temp\erp-&lt;version&gt;\installer\bin\erp.mjs install --home C:\erp   <span class="c"># รอบแรก: สร้าง C:\erp\config\ แล้วหยุด</span>
-powershell -ExecutionPolicy Bypass -File $infra -ErpHome C:\erp           <span class="c"># เขียนค่า Redis / RabbitMQ / S3 / Gotenberg ลง api.env + สร้าง bucket</span>
-node C:\Temp\erp-&lt;version&gt;\installer\bin\erp.mjs set-db-password --home C:\erp   <span class="c"># รหัส PostgreSQL ครั้งเดียว ลงทุก *_DB_PASSWORD (ไม่แสดงตัวอักษร)</span>
-<span class="c"># แก้มือ: erp.env → ERP_DOMAIN, ERP_API_DOMAIN, CADDY_BIN, UPDATE_GITHUB_TOKEN</span>
-<span class="c">#         api.env → *_DB_HOST / *_DB_PORT (ถ้าไม่ใช่ 5432), STORAGE_S3_PUBLIC_ENDPOINT=https://&lt;ERP_DOMAIN&gt;:9443</span>
-<span class="c"># ห้ามแก้: NODE_ENV (prod), SECRET_KEY, ACCESS_KEY_SECRET_ENCRYPTION_KEY, *_DB_SYNCHRONIZE</span>
-C:\erp\erp.cmd install C:\erp\releases\&lt;version&gt;   <span class="c"># รอบสอง → สร้าง DB + migration → "ERP &lt;version&gt; is running"</span></pre></div>
+          <h3 class="font-semibold text-[16px] mb-2">ตรวจพอร์ต 80 / 443 ว่าง</h3>
+          <div class="code p-4 mb-2"><pre>netstat -ano | findstr ":80 :443"          <span class="c"># ไม่ควรมีบรรทัด LISTENING ของพอร์ต 80 / 443</span>
+
+<span class="c"># ถ้า IIS จองอยู่ (PID 4 / w3svc): หยุดและไม่ให้กลับมาตอนบูต</span>
+net stop w3svc
+Set-Service W3SVC -StartupType Disabled</pre></div>
           <p class="text-sm" style="color:var(--ink-soft)">
-            ใช้เวลาราว <b>5 นาที</b> บน Windows (ดู §06) · <b>อย่ากด Start ERP / สั่ง <span class="mono text-[12px]">erp start</span> ซ้อนระหว่างติดตั้ง</b> — release ใหม่ล็อกให้ทีละคำสั่ง ·
-            start ครั้งแรกจะปิดสิทธิ์ไฟล์ทั้ง home (§11) ใช้เวลาเพิ่มอีกไม่กี่นาที ครั้งเดียว
+            ใช้ IIS ต่อไม่ได้ → เปลี่ยน <span class="mono text-[12px]">ERP_HTTP_PORT</span> / <span class="mono text-[12px]">ERP_HTTPS_PORT</span> ใน <span class="mono text-[12px]">erp.env</span> ขั้น 8 แทน
           </p>
         </div>
 
+        <h3 class="font-semibold text-[18px] mt-10 mb-4">B · infra และ ERP</h3>
+
         <div class="step">
           <span class="sn">4</span>
-          <h3 class="font-semibold text-[16px] mb-2">ปิดงานด้วยคำสั่งเดียว — PowerShell แบบ Administrator</h3>
-          <div class="code p-4 mb-2"><pre>C:\erp\erp.cmd finish     <span class="c"># --dry-run ดูก่อนได้ · รันซ้ำได้ ข้อที่ผ่านแล้วข้าม · --ip &lt;IP&gt; · --no-hosts</span></pre></div>
+          <h3 class="font-semibold text-[16px] mb-2">copy ไฟล์ release ตรวจ checksum แล้วแตก</h3>
+          <div class="code p-4 mb-2"><pre>New-Item -ItemType Directory -Force C:\Temp | Out-Null
+cd C:\Temp                                       <span class="c"># วาง erp-&lt;version&gt;.tar.gz + .sha256 ไว้ที่นี่</span>
+(Get-FileHash .\erp-&lt;version&gt;.tar.gz -Algorithm SHA256).Hash
+Get-Content .\erp-&lt;version&gt;.tar.gz.sha256      <span class="c"># ค่าแรกต้องตรงกับบรรทัดบน (ไม่สนตัวพิมพ์เล็ก/ใหญ่)</span>
+tar -xzf .\erp-&lt;version&gt;.tar.gz -C C:\Temp    <span class="c"># → C:\Temp\erp-&lt;version&gt;\</span></pre></div>
           <p class="text-sm" style="color:var(--ink-soft)">
-            ถามรหัสใหม่ของ <span class="mono text-[12px]">superadmin</span> ครั้งเดียว (migration ของ erp-api สร้างบัญชีนี้ด้วยรหัสที่อยู่ใน source) แล้วทำต่อเอง:
-            ปิด login บัญชี mock <span class="mono text-[12px]">staff</span> · autostart ตอนบูต · firewall 80/443/9443 · ให้เครื่องนี้เชื่อ HTTPS + hosts ·
-            สร้างสคริปต์สำหรับเครื่อง client · <span class="mono text-[12px]">erp status</span> — จบด้วยตารางสรุป ✓ / ⚠ / ✗
+            checksum ไม่ตรง = ไฟล์เสียระหว่าง copy → copy ใหม่ · <span class="mono text-[12px]">tar</span> ใน PowerShell คือ <span class="mono text-[12px]">tar.exe</span> ของ Windows (ใช้ได้เลย)
           </p>
         </div>
 
         <div class="step">
           <span class="sn">5</span>
-          <h3 class="font-semibold text-[16px] mb-2">เครื่อง client ทุกเครื่อง — ไฟล์เดียว</h3>
+          <h3 class="font-semibold text-[16px] mb-2">infra ด้วยสคริปต์เดียว (Redis · RabbitMQ · RustFS · Gotenberg)</h3>
+          <div class="code p-4 mb-2"><pre>$infra = 'C:\Temp\erp-&lt;version&gt;\installer\infra\windows\install-infra.ps1'
+powershell -ExecutionPolicy Bypass -File $infra
+<span class="c"># ยังไม่มี WSL → ลงให้แล้วจบที่ exit 3010 → รีสตาร์ท Windows → เปิด PowerShell (Admin) → รัน 2 บรรทัดบนซ้ำ</span>
+<span class="c"># ครั้งแรกโหลด image 5–10 นาที</span></pre></div>
+          <p class="text-sm" style="color:var(--ink-soft)">
+            <b>ผลที่ถูกต้อง:</b> หัวข้อ <span class="mono text-[12px]">Status</span> ท้ายสคริปต์ขึ้น OK ครบ 4 ตัว — redis · rabbitmq · rustfs · gotenberg
+            (ตัวที่ไม่ตอบขึ้นคำเตือน “not answering”) · ทุก container ผูกพอร์ตที่ <span class="mono text-[12px]">127.0.0.1</span> เท่านั้น · รหัสสุ่มครั้งเดียวเก็บใน <span class="mono text-[12px]">C:\erp-infra\secrets.env</span>
+            (อ่านได้เฉพาะ Administrators / SYSTEM — <b>สำรองไฟล์นี้ไว้</b>) · scheduled task “ERP infra (WSL keep-alive)” เปิด WSL ตอนบูต ·
+            รันซ้ำได้ ตัวที่ config ไม่เปลี่ยนไม่ถูก restart · มีตัวไม่ตอบ → ดู log ใน <span class="mono text-[12px]">C:\erp-infra\logs</span> แก้แล้วรันซ้ำ
+          </p>
+        </div>
+
+        <div class="step">
+          <span class="sn">6</span>
+          <h3 class="font-semibold text-[16px] mb-2">ติดตั้ง ERP รอบแรก — สร้างไฟล์ config</h3>
+          <div class="code p-4 mb-2"><pre>node C:\Temp\erp-&lt;version&gt;\installer\bin\erp.mjs install --home C:\erp
+<span class="c"># → สร้าง C:\erp\config\erp.env, api.env (ค่าเริ่มต้น + SECRET_KEY สุ่ม) แล้วหยุด — ตั้งใจให้หยุดเพื่อกรอกค่าก่อน</span></pre></div>
+          <p class="text-sm" style="color:var(--ink-soft)">
+            รอบนี้สร้าง <span class="mono text-[12px]">C:\erp\erp.cmd</span> ด้วย — ต่อจากนี้ใช้แทน <span class="mono text-[12px]">node …\erp.mjs</span> ได้เลย ·
+            <span class="mono text-[12px]">C:\erp\config</span> เปิดได้เฉพาะ account ที่ติดตั้ง + Administrators (มีรหัส DB / token)
+          </p>
+        </div>
+
+        <div class="step">
+          <span class="sn">7</span>
+          <h3 class="font-semibold text-[16px] mb-2">ใส่ค่า infra และรหัส DB ลง config ให้อัตโนมัติ</h3>
+          <div class="code p-4 mb-2"><pre>powershell -ExecutionPolicy Bypass -File $infra -ErpHome C:\erp
+<span class="c"># เขียน REDIS_* / RABBITMQ_* / STORAGE_S3_* / GOTENBERG_URL ลง api.env + สร้าง bucket erp-storage</span>
+
+C:\erp\erp.cmd set-db-password
+<span class="c"># ถามรหัส PostgreSQL (ไม่แสดงตัวอักษร) แล้วใส่ให้ทุก *_DB_PASSWORD ทั้ง 7 บรรทัดในครั้งเดียว</span></pre></div>
+        </div>
+
+        <div class="step">
+          <span class="sn">8</span>
+          <h3 class="font-semibold text-[16px] mb-2">กรอกค่าที่เหลือเอง</h3>
+          <div class="code p-4 mb-2"><pre>notepad C:\erp\config\erp.env
+notepad C:\erp\config\api.env</pre></div>
+          <div class="card overflow-hidden mb-2">
+            <table class="d">
+              <thead><tr><th>ไฟล์ · ค่า</th><th>ใส่อะไร</th></tr></thead>
+              <tbody>
+                <tr><td class="mono text-[12px]">erp.env · ERP_DOMAIN</td><td style="white-space:normal">ชื่อเว็บที่ผู้ใช้เปิด เช่น <span class="mono text-[12px]">erp.internal</span> (ห้ามใช้ <span class="mono text-[12px]">.local</span>)</td></tr>
+                <tr><td class="mono text-[12px]">erp.env · ERP_API_DOMAIN</td><td style="white-space:normal">ชื่อ backend สำหรับ API client / support เช่น <span class="mono text-[12px]">erp-api.internal</span> · เว้นว่าง = ไม่เปิด</td></tr>
+                <tr><td class="mono text-[12px]">erp.env · CADDY_BIN</td><td style="white-space:normal"><span class="mono text-[12px]">C:\Tools\caddy.exe</span> (ถ้า caddy ไม่อยู่ใน PATH)</td></tr>
+                <tr><td class="mono text-[12px]">erp.env · UPDATE_GITHUB_TOKEN</td><td style="white-space:normal">token อ่านอย่างเดียวที่เตรียมมา · <span class="mono text-[12px]">UPDATE_REPO</span> ตั้งไว้ให้แล้ว</td></tr>
+                <tr><td class="mono text-[12px]">api.env · *_DB_HOST / *_DB_PORT</td><td style="white-space:normal">แก้เฉพาะเมื่อ PostgreSQL ไม่ใช่ <span class="mono text-[12px]">127.0.0.1:5432</span></td></tr>
+                <tr><td class="mono text-[12px]">api.env · STORAGE_S3_PUBLIC_ENDPOINT</td><td style="white-space:normal"><span class="mono text-[12px]">https://&lt;ERP_DOMAIN&gt;:9443</span> — ต้องตรงตัวอักษรกับชื่อที่ browser ใช้ (ไม่ตรง = รูป / ไฟล์แนบไม่ขึ้น)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="rulebox">
+            <div class="rc mb-1">ห้ามแก้</div>
+            <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
+              <span class="mono text-[12px]">NODE_ENV</span> (ต้องเป็น <span class="mono text-[12px]">prod</span> — <span class="mono text-[12px]">production</span> ทำให้ทุก service crash) ·
+              <span class="mono text-[12px]">SECRET_KEY</span> · <span class="mono text-[12px]">ACCESS_KEY_SECRET_ENCRYPTION_KEY</span> (เปลี่ยน = ข้อมูลที่เข้ารหัสไว้อ่านไม่ได้) ·
+              <span class="mono text-[12px]">*_DB_SYNCHRONIZE</span> · <span class="mono text-[12px]">COOKIE_SECURE=true</span>
+            </p>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="sn">9</span>
+          <h3 class="font-semibold text-[16px] mb-2">ติดตั้ง ERP รอบสอง — สร้าง DB, migration, start</h3>
+          <div class="code p-4 mb-2"><pre>C:\erp\erp.cmd install C:\erp\releases\&lt;version&gt;
+<span class="c"># ▶ dependencies → สร้าง database erp_* → migration</span>
+<span class="c"># ▶ permission catalog → start ทุก process → health check</span>
+<span class="c"># จบที่:  ERP &lt;version&gt; is running</span></pre></div>
+          <p class="text-sm" style="color:var(--ink-soft)">
+            ใช้เวลาราว <b>5 นาที</b> (ต้องต่ออินเทอร์เน็ต — release ไม่มี node_modules) · start ครั้งแรกปิดสิทธิ์ไฟล์ทั้ง home (§11) ช้ากว่าปกติครั้งเดียว ·
+            <b>ระหว่างนี้อย่ากด Start ERP หรือสั่ง <span class="mono text-[12px]">erp start</span> ซ้อน</b> · ไม่ผ่าน → อ่านบรรทัด ✗ สุดท้าย แก้ config แล้วรันคำสั่งเดิมซ้ำ (§10)
+          </p>
+        </div>
+
+        <h3 class="font-semibold text-[18px] mt-10 mb-4">C · ปิดงานบน server</h3>
+
+        <div class="step">
+          <span class="sn">10</span>
+          <h3 class="font-semibold text-[16px] mb-2">erp finish — คำสั่งเดียวทำส่วนที่เหลือ</h3>
+          <div class="code p-4 mb-2"><pre>C:\erp\erp.cmd finish --dry-run    <span class="c"># ดูก่อนว่าจะทำอะไร (ไม่เปลี่ยนอะไร)</span>
+C:\erp\erp.cmd finish              <span class="c"># ทำจริง</span>
+<span class="c"># server มีหลาย IP (WSL / VPN / Wi-Fi) → --ip &lt;IP ที่ client ใช้&gt;</span>
+<span class="c"># ออฟฟิศมี DNS รู้จักชื่อแล้ว → --no-hosts</span></pre></div>
+          <div class="card overflow-hidden mb-2">
+            <table class="d">
+              <thead><tr><th>ขั้นใน finish</th><th>ผล</th></tr></thead>
+              <tbody>
+                <tr><td>รหัส superadmin</td><td style="white-space:normal">ถามรหัสใหม่ครั้งเดียว (migration สร้างบัญชีนี้ด้วยรหัสที่อยู่ใน source) · ปิด login ของบัญชี mock <span class="mono text-[12px]">staff</span></td></tr>
+                <tr><td>autostart</td><td style="white-space:normal">Scheduled Task “ERP (PM2 resurrect)” — ถามรหัส Windows ของ user นี้ · ERP ขึ้นเองตอนบูตโดยไม่ต้อง login</td></tr>
+                <tr><td>firewall</td><td style="white-space:normal">rule “ERP (Caddy)” เปิด TCP 80 / 443 / 9443 ให้ LAN</td></tr>
+                <tr><td>HTTPS บน server</td><td style="white-space:normal">start Caddy · ให้เครื่องนี้เชื่อ CA · ใส่ <span class="mono text-[12px]">127.0.0.1 erp.internal erp-api.internal</span> ลง hosts</td></tr>
+                <tr><td>ไฟล์ client</td><td style="white-space:normal"><span class="mono text-[12px]">C:\erp\client-setup\erp-client-setup.cmd</span> ฝัง IP / ชื่อ / CA · บรรทัดสรุปบอกคำสั่งแชร์โฟลเดอร์</td></tr>
+                <tr><td>status</td><td style="white-space:normal">ตารางสรุป ✓ / ⚠ / ✗ — มี ✗ แก้แล้วรัน <span class="mono text-[12px]">finish</span> ซ้ำ (ข้อที่ผ่านแล้วข้าม)</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-sm" style="color:var(--ink-soft)">
+            <b>ตรวจ IP ในบรรทัด “client setup script”</b> ต้องเป็น <span class="mono text-[12px]">hosts → &lt;IP ที่จองไว้&gt;</span> — ได้ IP ของ WSL / VPN มาแทน → <span class="mono text-[12px]">C:\erp\erp.cmd client-setup --ip &lt;IP ที่ถูก&gt;</span>
+          </p>
+        </div>
+
+        <div class="step">
+          <span class="sn">11</span>
+          <h3 class="font-semibold text-[16px] mb-2">แชร์โฟลเดอร์ client-setup ให้เครื่อง client (ครั้งเดียว)</h3>
+          <div class="code p-4 mb-2"><pre>New-SmbShare -Name erp-client -Path "C:\erp\client-setup" -ReadAccess Everyone
+Get-SmbShareAccess -Name erp-client        <span class="c"># ต้องเห็นแค่ Everyone · Read</span>
+Get-ChildItem \\localhost\erp-client       <span class="c"># เห็น erp-client-setup.cmd</span></pre></div>
+          <p class="text-sm" style="color:var(--ink-soft)">
+            ทุกเครื่องเปิดไฟล์จาก <span class="mono text-[12px]">\\&lt;server&gt;\erp-client</span> ที่เดียว · สร้างไฟล์ใหม่ภายหลัง (IP เปลี่ยน ฯลฯ) ไม่ต้องแชร์ใหม่ —
+            <span class="mono text-[12px]">erp client-setup</span> หรือปุ่ม <b>Save to shared folder</b> ใน ERP Console เขียนทับในโฟลเดอร์เดิม ·
+            <b>แชร์แบบอ่านอย่างเดียวเท่านั้น</b> — ไฟล์นี้รันด้วยสิทธิ์ Administrator ใครเขียนไฟล์ได้ก็แทรกคำสั่งได้ ·
+            เปิด share ไม่ได้ → ตรวจว่า network profile เป็น Private และเปิด File and Printer Sharing
+          </p>
+        </div>
+
+        <div class="step">
+          <span class="sn">12</span>
+          <h3 class="font-semibold text-[16px] mb-2">ติดตั้งแอป ERP Console (desktop) สำหรับคนดูแลหน้างาน</h3>
           <p class="text-sm mb-2" style="color:var(--ink-soft)">
-            บน server แชร์โฟลเดอร์ <span class="mono text-[12px]">C:\erp\client-setup</span> ครั้งเดียวแบบอ่านอย่างเดียว
-            (<span class="mono text-[12px]">New-SmbShare -Name erp-client -Path "C:\erp\client-setup" -ReadAccess Everyone</span> — <span class="mono text-[12px]">erp finish</span> สร้างไฟล์ในโฟลเดอร์นี้ให้)
-            → ที่ client เปิด <span class="mono text-[12px]">\\&lt;server&gt;\erp-client</span> แล้ว<b>ดับเบิลคลิก erp-client-setup.cmd</b> → กด Yes
-            (หรือปุ่ม Download ในการ์ด Web access ของ Console แล้ว copy ไปด้วย USB)
-            — ติดตั้ง CA ของ Caddy เป็น Trusted Root, ใส่บรรทัด hosts ชี้ IP ของ server, แล้วทดสอบ HTTPS ให้เอง ·
-            ไม่ใช้คลิกขวา Run with PowerShell เพราะ Windows บล็อกสคริปต์ที่มาจาก share / ดาวน์โหลด (รายละเอียด: <a href="lan-setup-guide.html#client" class="underline" style="color:var(--accent)">LAN Setup Guide §05</a>)
+            ดับเบิลคลิกตัวติดตั้ง (<span class="mono text-[12px]">*-setup.exe</span>) บน server ด้วย <b>user ที่ใช้ดูแลเครื่อง</b> → เปิดแอป ·
+            แอปหา <span class="mono text-[12px]">C:\erp</span> และ node เอง (ถ้าติดตั้งที่อื่น: Settings → <b>Browse…</b>) แล้วเปิดหน้า ERP Console แบบปลดล็อกผู้ดูแลให้เลย ไม่ต้องใส่ token
+          </p>
+          <div class="card overflow-hidden mb-2">
+            <table class="d">
+              <thead><tr><th>แอปทำอะไรให้</th><th>รายละเอียด</th></tr></thead>
+              <tbody>
+                <tr><td>เปิดเองตอน login</td><td style="white-space:normal">เปิดให้ตั้งแต่ครั้งแรก · ถ้า ERP ยังไม่รัน แอปสั่ง start ให้และแสดง % ความคืบหน้า</td></tr>
+                <tr><td>ไอคอนที่ tray</td><td style="white-space:normal">Open ERP Console · Start / Restart / Stop ERP · <b>Update ERP…</b> (ดาวน์โหลด release ล่าสุด → migration → restart, ไม่ผ่านย้อนให้เอง) · Developer mode</td></tr>
+                <tr><td>ปิดหน้าต่าง</td><td style="white-space:normal">ซ่อนไปที่ tray — ERP ยังทำงานต่อ</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-sm" style="color:var(--ink-soft)">
+            ไม่ลงแอปก็ได้: เปิด <span class="mono text-[12px]">http://127.0.0.1:3399</span> ใน browser บน server แล้วปลดล็อกด้วยค่าจาก <span class="mono text-[12px]">C:\erp\erp.cmd console-token</span> (§08)
+          </p>
+        </div>
+
+        <h3 class="font-semibold text-[18px] mt-10 mb-4">D · เครื่อง client และตรวจรับ</h3>
+
+        <div class="step">
+          <span class="sn">13</span>
+          <h3 class="font-semibold text-[16px] mb-2">เครื่อง client ทุกเครื่อง — ดับเบิลคลิกไฟล์เดียว</h3>
+          <div class="code p-4 mb-2"><pre><span class="c"># ที่เครื่อง client: File Explorer → ช่อง address พิมพ์</span>
+\\&lt;server&gt;\erp-client        <span class="c"># ชื่อเครื่องหรือ IP เช่น \\192.168.1.10\erp-client</span>
+<span class="c"># → ดับเบิลคลิก erp-client-setup.cmd → กด Yes (user ไม่ใช่ admin → ใส่รหัส admin)</span>
+
+<span class="c"># ผลที่ถูกต้องในหน้าต่างที่เปิดขึ้น</span>
+  OK    certificate: added to Trusted Root (all users of this PC)
+  OK    hosts: 192.168.1.10 erp.internal erp-api.internal
+  OK    erp.internal -> 192.168.1.10
+  OK    erp-api.internal -> 192.168.1.10
+  OK    https://erp.internal/ answers and the certificate is trusted</pre></div>
+          <p class="text-sm mb-2" style="color:var(--ink-soft)">
+            แล้ว<b>ปิด Chrome / Edge ให้หมดแล้วเปิดใหม่</b> → <span class="mono text-[12px]">https://erp.internal</span> ไม่มีคำเตือน ·
+            Firefox ต้อง import <span class="mono text-[12px]">C:\ProgramData\erp\erp-local-ca.crt</span> เอง ·
+            ไม่ต่อ share ได้ → ERP Console → การ์ด Web access → <b>Download erp-client-setup.cmd</b> แล้ว copy ด้วย USB ·
+            ห้ามใช้คลิกขวา Run with PowerShell กับ <span class="mono text-[12px]">.ps1</span> — Windows บล็อกสคริปต์จาก share / ดาวน์โหลด หน้าต่างปิดทันทีโดยไม่ได้ทำอะไร
+            (รายละเอียด / ทำเองทีละขั้น: <a href="lan-setup-guide.html#client" class="underline" style="color:var(--accent)">LAN Setup Guide §05–06</a>)
           </p>
           <div class="edge">
             <div class="tag mb-1">ทำไมทุกเครื่องต้องเชื่อ CA</div>
             <p class="text-[13px]">
               Caddy ออก certificate ให้ <span class="mono text-[12px]">erp.internal</span> จาก CA ภายในของเครื่อง server เอง (ไม่มี public CA ไหนออกให้ชื่อ .internal ได้)
               — เครื่องที่ยังไม่เชื่อ CA จะเห็นคำเตือน และ cookie ของ login (<span class="mono text-[12px]">COOKIE_SECURE=true</span>) ต้องใช้ HTTPS ·
-              CA นี้รับรองเว็บไหนก็ได้ — ติดตั้งเฉพาะเครื่องที่ใช้ ERP และถอนออกเมื่อเลิกใช้ / ย้ายเครื่อง server (§11)
+              CA นี้รับรองเว็บไหนก็ได้ — ติดตั้งเฉพาะเครื่องที่ใช้ ERP และถอนออกเมื่อเลิกใช้ (<span class="mono text-[12px]">erp-client-setup.cmd /remove</span>) / ย้ายเครื่อง server (§11)
             </p>
           </div>
         </div>
 
         <div class="step">
-          <span class="sn">6</span>
-          <h3 class="font-semibold text-[16px] mb-2">ตรวจรับใน ERP Console</h3>
-          <p class="text-sm" style="color:var(--ink-soft)">
-            ภาพรวม: ทุกการ์ดเขียว (รวม security — ไม่มีบัญชีรหัส mock, ไฟล์ config / install home ไม่เปิดให้คนอื่น) · Web access = เข้าเว็บได้ ·
-            Migration: ไม่มี “ยังไม่รัน” / “DB ใหม่กว่าโค้ด” · Release: Sync ต่อ GitHub ได้ · login จากเครื่อง client 1 เครื่อง
+          <span class="sn">14</span>
+          <h3 class="font-semibold text-[16px] mb-2">ตรวจรับก่อนส่งมอบ</h3>
+          <div class="card overflow-hidden mb-2">
+            <table class="d">
+              <thead><tr><th>ที่ไหน</th><th>ตรวจอะไร</th><th>ผ่านเมื่อ</th></tr></thead>
+              <tbody>
+                <tr><td>ERP Console · Overview</td><td style="white-space:normal">ทุกการ์ด</td><td style="white-space:normal">เขียวทั้งหมด รวม security (ไม่มีบัญชีรหัส mock, ไฟล์ config ไม่เปิดให้คนอื่น) · Web access = Reachable · Required tools ✓</td></tr>
+                <tr><td>ERP Console · Migration</td><td>สถานะ migration</td><td style="white-space:normal">ไม่มี “ยังไม่รัน” / “DB ใหม่กว่าโค้ด”</td></tr>
+                <tr><td>ERP Console · Release</td><td>Sync</td><td style="white-space:normal">ต่อ GitHub ได้ (token ใช้ได้)</td></tr>
+                <tr><td>client</td><td style="white-space:normal">login ด้วย superadmin (รหัสใหม่) · เปิดสินค้าที่มีรูป · พิมพ์ PDF</td><td style="white-space:normal">เข้าได้ ไม่หลุด · รูปขึ้น (พอร์ต 9443 ผ่าน) · ได้ PDF</td></tr>
+                <tr><td>server</td><td style="white-space:normal"><b>รีบูต</b> แล้วรอ ~3 นาที <b>โดยยังไม่ login ที่หน้าเครื่อง</b> → เปิดเว็บจาก client</td><td style="white-space:normal">เว็บขึ้น (autostart + WSL keep-alive ทำงาน) · login แล้วแอป ERP Console เปิดเอง</td></tr>
+                <tr><td>สำรอง</td><td style="white-space:normal"><span class="mono text-[12px]">C:\erp\config\</span> · <span class="mono text-[12px]">C:\erp-infra\secrets.env</span></td><td style="white-space:normal">เก็บสำเนาไว้นอกเครื่อง (ที่ปลอดภัย — มีรหัสทั้งหมด)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="rulebox ok">
+          <div class="rc ok mb-1">อัปเดตครั้งต่อไป</div>
+          <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
+            ทีม dev push <span class="mono text-[12px]">main</span> ของ erp-api / erp-frontend → CI build release ให้เอง →
+            หน้างานกด tray → <b class="text-[var(--ink)]">Update ERP…</b> (หรือ ERP Console → Release → Sync → ติดตั้ง) — ทำอะไรทีละขั้นดู §06 ·
+            ติดขัดตรงไหนดู §10 และ <a href="lan-setup-guide.html#trouble" class="underline" style="color:var(--accent)">LAN Setup Guide §09</a>
           </p>
         </div>
       </section>
