@@ -133,4 +133,7 @@ the returned value into a **JSON:API** envelope (without the decorator, raw data
   posts on submit, reverses on cancel. Emit domain events **after commit** via an outbox;
   consumers must be idempotent. `available_qty` carries a DB `CHECK (… >= 0)` on every real lot;
   the one exception is the per product × warehouse backorder lot (`is_backorder`, `<= 0`), which
-  only a POS sale or delivery note may draw when `allow_negative_stock` is on (srs-p3 §08 D10).
+  only a POS sale or delivery note may draw when `allow_negative_stock` is on (srs-p3 §08 D10) —
+  plus one draw that ignores the switch: cancelling a sales return that took still-owed units off
+  the debt puts that debt back (BE-43). A line already sold past the shelf is always returnable,
+  judged from the line, never from the switch.
