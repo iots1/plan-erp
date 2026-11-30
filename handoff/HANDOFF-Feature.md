@@ -217,6 +217,17 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-11-30 · export รายงานเป็น PDF (BE-34, `feat/be-34-report-export-pdf` ย้ายขึ้น main `53b032b6`) ✅ **`pnpm verify report-bc` + `pnpm verify iam` ครบ 6 ขั้นบน local · `tsc -p tsconfig.json` 0**
+
+| เรื่อง | รายละเอียด |
+|---|---|
+| ทำอะไร | `POST /report-bc/v1/report-exports/pdf` — FE ส่งตารางที่ประกอบแล้ว report-bc จัดรูปและ render (`srs-p6.html` §09 · `api-workflow-guide.html` E3.3) · แม่แบบเป็นไฟล์ใน repo ไม่ต้องอัปโหลดหลัง deploy |
+| โลโก้ | หัวกระดาษมีโลโก้ร้านของ BE-32 (ซ้ายบน · `CompanyLogoService` ตัวเดียวกับใบพิมพ์ · ดึงไม่ได้ = พิมพ์ต่อโดยไม่มีโลโก้) · ฟอนต์ TH Sarabun New ฝังโดย `GotenbergService` (BE-39) |
+| สิทธิ์ | `report_export:pdf` + `component:btn_export_reports` ให้ผู้ถือ `sales_report:view` / `purchase_order:view` — migration `erp_iam` upsert แถว catalog เอง จึง deploy รอบเดียวได้ · ทดสอบ grant ด้วย policy ชั่วคราวใน transaction แล้ว rollback (รันซ้ำไม่เกิดแถวซ้ำ · `down` ถอนได้) |
+| บั๊กเดิมที่แก้ (กระทบใบพิมพ์ทุกใบ) | (1) `BandedRenderService` ใช้ `replace()` แบบ string — ค่าที่มี `$&` / `$\'` ทำให้เอกสารเพี้ยน (2) `<!--<script` ในค่าทำให้ script ข้อมูลไม่ปิด (3) ค่าที่มี `{{...}}` ใน `data-repeat` ถูกแทนซ้ำรอบสอง |
+| กับดัก | (1) ตาราง HTML ก้อนเดียวราว 3,000 แถว Gotenberg ตอบ `400 page is too large` — ต้องตารางแยกต่อหน้า (2) paginator วัดความสูงที่ความกว้าง viewport ไม่ใช่กระดาษ → ต้องล็อก `body { width }` ให้เท่าพื้นที่พิมพ์ ไม่งั้นแถวสุดท้ายถูกตัด (3) route ที่รับ body เกิน 1 MB ต้องประกาศ `routeBodyLimits` ใน `main.ts` (4) `pnpm run permissions:sync` **ไม่มี `--dry-run`** — ใส่แล้วก็เขียนจริง |
+| ค้าง (ยังไม่ตรวจ/ไม่แก้) | แม่แบบ A4 เดิมไม่ได้ล็อกความกว้าง `body` เช่นกัน (ตามกับดัก 2 อาจตัดแถวเมื่อหน้าเต็ม — ยังไม่ได้ลองกับใบจริง) · FE-37 ต่อปุ่ม PDF |
+
 ### 2026-11-30 · อัปโหลดโลโก้ร้าน + พิมพ์บนหัวใบ (BE-32, `feat/be-32-company-logo-upload` จาก main `b7eba4c5`) · โค้ด + เอกสารเสร็จ · merge + deploy แล้ว (erp-api PR #74) · อัปโหลดแม่แบบ + พิมพ์จริงแล้ว 2026-11-30
 
 | เรื่อง | รายละเอียด |

@@ -2536,7 +2536,7 @@ sequenceDiagram
             client <span class="mono text-[12px]">PUT upload_url</span> พร้อม header <span class="mono text-[12px]">content-type</span> ตรงกับที่ขอ · <span class="mono text-[12px]">PUT /company-profiles/logo</span> <span class="mono text-[12px]">{ object_key }</span> → ได้โปรไฟล์ที่มี <span class="mono text-[12px]">logo_bucket</span>/<span class="mono text-[12px]">logo_path</span> ·
             รับเฉพาะ PNG / JPEG / WebP ไม่เกิน 2 MB (ไม่รับ SVG) · prefix ของ key = <span class="mono text-[12px]">finance/company-logos/</span> · key นอก prefix, ไม่มีไฟล์, ชนิดหรือขนาดผิด = <b>400</b> (ไฟล์ที่ชนิด/ขนาดผิดถูกลบ) · เปลี่ยนโลโก้แล้วไฟล์เก่าถูกลบ<br>
             <span class="mono text-[12px]">DELETE /company-profiles/logo</span> = 204 · <span class="mono text-[12px]">GET /company-profiles/logo/url</span> (<span class="mono text-[12px]">company_profile:view</span>) → <span class="mono text-[12px]">{ url }</span> อายุ 1 ชม. · ไม่มีโลโก้ = <b>404</b> · <span class="mono text-[12px]">PATCH /company-profiles</span> ไม่รับ <span class="mono text-[12px]">logo_*</span><br>
-            <b>การพิมพ์:</b> report-bc ฝังรูปเป็น data URI ใน param <span class="mono text-[12px]">company_logo_src</span> ตอน render เท่านั้น (<span class="mono text-[12px]">document_prints.params.company_logo_src</span> เป็นค่าว่างเสมอ) · ดึงรูปไม่ได้ = พิมพ์ต่อโดยไม่มีโลโก้ ·
+            <b>การพิมพ์:</b> report-bc ฝังรูปเป็น data URI ใน param <span class="mono text-[12px]">company_logo_src</span> ตอน render เท่านั้น (รวม <a href="#report-export-pdf" style="color:var(--blueprint);text-decoration:underline">PDF รายงาน</a> ของ BE-34 ซึ่งใช้แม่แบบใน repo ไม่ต้องอัปโหลด) (<span class="mono text-[12px]">document_prints.params.company_logo_src</span> เป็นค่าว่างเสมอ) · ดึงรูปไม่ได้ = พิมพ์ต่อโดยไม่มีโลโก้ ·
             บันทึกโปรไฟล์หรือโลโก้แล้ว cache ข้อมูลบริษัทของ report-bc ถูกล้างทันที (เดิมต้องรอ 5 นาที) ·
             A4 โลโก้ซ้ายบน ข้อมูลร้านทางขวา · slip โลโก้กึ่งกลางบน สีเทา · ใบเสร็จธรรมดาซ่อนตาม <span class="mono text-[12px]">logo_display_class</span> (BE-36) · ไม่มีโลโก้ = ไม่เหลือช่องว่าง ·
             ไม่มีโลโก้บน <span class="mono text-[12px]">wht-certificate</span>, <span class="mono text-[12px]">vat-return</span>, <span class="mono text-[12px]">financial-statement</span> (ไม่ใช่หัวร้านแบบเอกสารการค้า)<br>
@@ -2654,6 +2654,42 @@ sequenceDiagram
             (สร้าง 2026-09-06 พร้อม <span class="mono text-[12px]">running_number_format</span> จริงตรงกับพรีฟิกซ์ที่แต่ละ BC ใช้อยู่) แต่ HTML ยังเป็น draft placeholder ทุกใบ
             รอ P3/P4 ใส่เลย์เอาต์จริง (backlog: <span class="mono text-[12px]">HANDOFF-Backlog-Reporting-Print-Tax.md</span> §1, <span class="mono text-[12px]">HANDOFF-Document-Print-Pipeline.md</span> §7)
           </p>
+        </div>
+
+        <h3 id="report-export-pdf" class="display text-xl mt-10 mb-4">E3.3 · Export รายงานเป็น PDF <span class="mono text-[13px] text-[var(--muted)]">— เพิ่ม 2026-11-30 (BE-34)</span></h3>
+        <p class="text-[13.5px] text-[var(--ink-soft)] mb-4 leading-relaxed">
+          <span class="mono text-[12px]">POST /report-bc/v1/report-exports/pdf</span> · สิทธิ์ <span class="mono text-[12px]">report_export:pdf</span> · FE ซ่อนปุ่มด้วย <span class="mono text-[12px]">component:btn_export_reports</span> ·
+          FE ส่ง<b>ตารางที่ประกอบแล้ว</b> report-bc จัดรูปและพิมพ์อย่างเดียว ไม่อ่านข้อมูลรายงาน (หัวกระดาษมีชื่อร้านและ<a href="#company-logo" style="color:var(--blueprint);text-decoration:underline">โลโก้ร้าน</a>ให้เอง FE ไม่ต้องส่ง) ไม่เก็บไฟล์ ไม่บันทึก <span class="mono text-[12px]">document_prints</span>
+        </p>
+        <div class="card overflow-hidden mb-4"><table class="d">
+          <thead><tr><th style="width:180px">ฟิลด์ (body)</th><th>กติกา</th></tr></thead>
+          <tbody>
+<tr><td class="mono text-[11.5px]">title</td><td>จำเป็น · ≤ 200 ตัวอักษร · ใช้เป็นชื่อไฟล์ด้วย</td></tr>
+<tr><td class="mono text-[11.5px]">subtitle_lines</td><td>ไม่บังคับ · ≤ 10 บรรทัด บรรทัดละ ≤ 300 · พิมพ์ตามที่ส่งมา <b>ไม่แปลงปี</b> — FE ต้องส่งเป็น พ.ศ. เองเมื่อ locale th</td></tr>
+<tr><td class="mono text-[11.5px]">orientation</td><td><span class="mono text-[12px]">portrait | landscape</span> · ค่าเริ่มต้น landscape (A4)</td></tr>
+<tr><td class="mono text-[11.5px]">columns</td><td>1–15 คอลัมน์ <span class="mono text-[12px]">{ key, header, format }</span> · key ไม่ซ้ำ · format = <span class="mono text-[12px]">text | integer | number | money | date | month | year | datetime</span></td></tr>
+<tr><td class="mono text-[11.5px]">rows</td><td>0–5,000 แถว keyed ด้วย <span class="mono text-[12px]">columns[].key</span> · คีย์ที่ไม่มีคอลัมน์ถูกเมิน คีย์ที่ขาดหรือ null = ช่องว่าง</td></tr>
+<tr><td class="mono text-[11.5px]">summary_rows</td><td>ไม่บังคับ · ≤ 1 แถว · ต่อท้ายแถวสุดท้ายในตารางเดียวกัน · ข้อความป้าย ("รวม") อยู่ใต้คอลัมน์ชนิดใดก็ได้</td></tr>
+<tr><td class="mono text-[11.5px]">locale</td><td><span class="mono text-[12px]">th</span> (ค่าเริ่มต้น) ปีเป็น พ.ศ. ทั้งช่องวันที่และท้ายหน้า · <span class="mono text-[12px]">en</span> ค.ศ.</td></tr>
+<tr><td class="mono text-[11.5px]">timezone</td><td>ไม่บังคับ · IANA · ใช้กับ "พิมพ์เมื่อ" เท่านั้น</td></tr>
+          </tbody>
+        </table></div>
+        <div class="code p-5 mb-4"><pre>{
+  "title": "รายงานการขาย — สรุปตามสินค้า",
+  "subtitle_lines": ["ช่วงวันที่ 01/11/2569 – 29/11/2569"],
+  "columns": [{ "key": "sku", "header": "รหัส", "format": "text" },
+              { "key": "amount", "header": "ยอดขาย", "format": "money" }],
+  "rows": [{ "sku": "A-001", "amount": 1250.5 }],
+  "summary_rows": [{ "sku": "รวม", "amount": 1250.5 }]
+}</pre></div>
+        <div class="rulebox mb-8">
+          <div class="rc mb-1">ชนิดค่า คำตอบ และ error</div>
+          <p class="text-[13.5px]"><span class="mono text-[12px]">integer / number / money</span> ต้องเป็น JSON number (string ไม่รับ) — money 2 ตำแหน่ง, integer ไม่มีทศนิยม, number ไม่เกิน 4 ตำแหน่ง ·
+          <span class="mono text-[12px]">date / month / year / datetime</span> เป็นเวลาหน้าปัด <span class="mono text-[12px]">YYYY-MM-DD</span> หรือ <span class="mono text-[12px]">YYYY-MM-DDTHH:mm[:ss]</span> <b>ห้ามมี Z หรือ offset</b> (ไม่แปลง timezone) ·
+          <span class="mono text-[12px]">text</span> เป็น string ≤ 500 หรือ number · ทุกค่าพิมพ์เป็นข้อความล้วน ไม่ตีความ HTML</p>
+          <p class="text-[13.5px] mt-2">สำเร็จ = <span class="mono text-[12px]">200</span> <span class="mono text-[12px]">application/pdf</span> (ไม่ใช่ envelope) · <span class="mono text-[12px]">Content-Disposition: attachment; filename*=UTF-8&#39;&#39;&lt;title&gt;.pdf</span> — header นี้ไม่ได้อยู่ใน CORS exposed headers FE จึงตั้งชื่อไฟล์เอง ·
+          <span class="mono text-[12px]">400001</span> เกินเพดาน (rows &gt; 5,000 → ให้กรองช่วงให้แคบลง) หรือค่าไม่ตรง format (<span class="mono text-[12px]">rows.&lt;n&gt;.&lt;key&gt;</span> สูงสุด 10 รายการ) ·
+          <span class="mono text-[12px]">403</span> ไม่มีสิทธิ์ · <span class="mono text-[12px]">413</span> body เกิน 5 MB (เพดานเฉพาะ route นี้) · <span class="mono text-[12px]">503</span> บริการ render ไม่ตอบ</p>
         </div>
 
         <h3 class="display text-xl mt-10 mb-4">E2 · P6 Read Model — แดชบอร์ดข้าม BC <span class="mono text-[13px] text-[var(--muted)]">— Manager · Analyst</span></h3>
@@ -3245,12 +3281,13 @@ sequenceDiagram
             </tbody>
           </table>
         </div>
-        <h3 class="display text-xl mt-10 mb-4">report-bc · เทมเพลต · เลขรัน · PDF · P6 Read Model <span class="mono text-[13px] text-[var(--muted)]">— 23 endpoints</span></h3>
+        <h3 class="display text-xl mt-10 mb-4">report-bc · เทมเพลต · เลขรัน · PDF · P6 Read Model <span class="mono text-[13px] text-[var(--muted)]">— 24 endpoints</span></h3>
         <div class="card overflow-hidden mb-4">
           <table class="d">
             <thead><tr><th style="width:74px">Method</th><th>Path</th><th style="width:230px">สิทธิ์</th></tr></thead>
             <tbody>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/report-bc/v1/invoices/mock-pdf</td><td class="mono text-[11px]">— (smoke-test endpoint, ไม่มี permission gate)</td></tr>
+              <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/report-bc/v1/report-exports/pdf</td><td class="mono text-[11px]">report_export:pdf</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/report-bc/v1/profit-by-lots</td><td class="mono text-[11px]">profit_by_lot:view</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/report-bc/v1/profit-by-lots/{id}</td><td class="mono text-[11px]">profit_by_lot:view</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/report-bc/v1/expiry-alerts</td><td class="mono text-[11px]">expiry_alert:view</td></tr>
