@@ -217,6 +217,15 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-11-30 · วันที่ พ.ศ. ทุกใบพิมพ์ + ยอดบรรทัดสลิปรวม VAT (BE-51, `fix/be-51-pos-bill-template-gaps` จาก main `63615ae6`) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง finance-bc · report-bc**
+
+| เรื่อง | รายละเอียด |
+|---|---|
+| ทำอะไร | report-bc แปลงทุก param ที่เป็นวันที่ `YYYY-MM-DD` ทั้งค่า (รวมใน `items`) เป็น `dd/mm/พ.ศ.` (en = ค.ศ.) ตอนพิมพ์ — ทุกเอกสารโดยไม่แก้ mapper ของ BC · งบการเงินที่เขียนวันที่ในประโยคแก้ที่ finance-bc · สลิปใช้ `priced_line_total` (รวม VAT) แทน `line_total` (ก่อน VAT) · `srs-p6.html` `#be51-printed-dates` |
+| ไม่ทำ | ชื่อเอกสาร (มติผู้ใช้คงเดิม) · A4 ยังพิมพ์จำนวนเงินก่อน VAT |
+| หลัง deploy | อัปโหลด `receipt-slip.html` + `receipt-non-tax.html` (`<title>` + ยอดบรรทัด) · วันที่เปลี่ยนเองทุกใบไม่ต้องอัปโหลด |
+| กับดัก | ใครอ่าน `document_prints.params` แล้ว parse วันที่เป็น ISO จะพัง — ตอนนี้เป็นรูปแบบที่พิมพ์ · วันที่กลางข้อความไม่ถูกแปลง (ตั้งใจ — กันเลขล็อต) |
+
 ### 2026-11-30 · บิลขายหน้าร้าน 3 แบบจัดรูปตามบิลจริงของร้าน + หมายเลขเครื่อง POS (BE-48, `feat/be-48-pos-bill-layout` จาก main `d019b7fd`) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง report-bc · finance-bc · `tsc -p tsconfig.json` 0 · ยังไม่ commit**
 
 | เรื่อง | รายละเอียด |
