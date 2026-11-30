@@ -2543,6 +2543,13 @@ sequenceDiagram
             <b>แม่แบบใน DB ไม่เปลี่ยนเอง</b> — หลัง deploy อัปโหลด 18 ไฟล์ด้วย <span class="mono text-[12px]">PUT /report-bc/v1/print-templates/{id}</span>: ap-invoice, billing-note, credit-document, delivery-note, goods-receipt, payment-voucher, pos-credit-note-slip, pos-return-receipt, pos-return-receipt-slip, purchase-order, purchase-return, quotation, receipt-adjustment, receipt-non-tax, receipt-slip, receipt-tax-invoice, sales-order, sales-return
           </p>
         </div>
+        <div class="rulebox mb-4" id="printed-dates">
+          <div class="rc mb-1">วันที่บนใบพิมพ์ วว/ดด/พ.ศ. + ยอดบรรทัดของสลิป (BE-51 · 2026-11-30)</div>
+          <p class="text-[13.5px]">
+            ใบพิมพ์ทุกใบที่ผ่าน <span class="mono text-[12px]">report.printDocument</span> แสดงวันที่เป็น <span class="mono text-[12px]">dd/mm/yyyy</span> — พ.ศ. เมื่อ <span class="mono text-[12px]">locale: "th"</span> (ค่าเริ่มต้น) · ค.ศ. เมื่อ <span class="mono text-[12px]">"en"</span> · FE ไม่ต้องส่งอะไรเพิ่ม · <span class="mono text-[12px]">document_prints.params</span> (<span class="mono text-[12px]">GET /report-bc/v1/document-prints</span>) เก็บวันที่รูปแบบที่พิมพ์ ไม่ใช่ <span class="mono text-[12px]">YYYY-MM-DD</span> อีกต่อไป ·
+            สลิปใบเสร็จ/ใบย่อพิมพ์ช่อง "รวม" ของบรรทัดจาก param ใหม่ <span class="mono text-[12px]">items[].priced_line_total</span> (จำนวน × ราคาที่พิมพ์ − ส่วนลดบรรทัด รวม VAT บนบิล POS) · A4 ยังใช้ <span class="mono text-[12px]">line_total</span> ก่อน VAT · หลัง deploy อัปโหลด <span class="mono text-[12px]">receipt-slip</span> และ <span class="mono text-[12px]">receipt-non-tax</span> ใหม่ · รายละเอียด <span class="mono text-[12px]">srs-p6.html#be51-printed-dates</span>
+          </p>
+        </div>
         <div class="rulebox mb-4" id="pos-bill-layout">
           <div class="rc mb-1">หมายเลขเครื่อง POS + บิลขายหน้าร้านจัดวางตามบิลจริงของร้าน (BE-48 · 2026-11-30)</div>
           <p class="text-[13.5px]">
