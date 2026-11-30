@@ -217,27 +217,28 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-11-30 · อัปโหลดโลโก้ร้าน + พิมพ์บนหัวใบ (BE-32, `feat/be-32-company-logo-upload` จาก main `b7eba4c5`) · โค้ด + เอกสารเสร็จ · เปิด PR แล้ว · ยังไม่ merge/deploy
+### 2026-11-30 · อัปโหลดโลโก้ร้าน + พิมพ์บนหัวใบ (BE-32, `feat/be-32-company-logo-upload` จาก main `b7eba4c5`) · โค้ด + เอกสารเสร็จ · merge + deploy แล้ว (erp-api PR #74) · อัปโหลดแม่แบบ + พิมพ์จริงแล้ว 2026-11-30
 
 | เรื่อง | รายละเอียด |
 |---|---|
 | ของใหม่ | `company-profiles/logo` 4 route + param `company_logo_src` — สัญญาที่ api-workflow-guide `#company-logo` |
 | ไม่มี | migration · สิทธิ์ใหม่ |
-| หลัง deploy | deploy finance-bc กับ report-bc · อัปโหลดแม่แบบ 18 ไฟล์ (รายชื่อใน `#company-logo`) |
+| หลัง deploy | ✅ 2026-11-30 อัปโหลดแม่แบบ 18 ไฟล์บน env ที่ deploy (`html_hash` ตรง git) · ตั้งโลโก้ · พิมพ์ใบย่อ slip / ใบเต็มรูป A4 / ใบสั่งซื้อ เห็นโลโก้ |
+| ข้อสังเกต | ไฟล์โลโก้ที่มีขอบว่างกว้างจะพิมพ์ออกมาเล็ก และพื้นหลังที่ไม่ขาวสนิทเห็นเป็นกรอบจางบน slip → ครอปและทำพื้นขาวก่อนอัปโหลด |
 | กับดัก | ข้อมูลบริษัทถูก cache ใน Redis ที่ report-bc — เจ้าของข้อมูลล้างเองด้วย `buildMicroserviceCacheKey` |
 | กับดัก | header ที่มีรูปต้อง decode รูปก่อน paginator วัดความสูง (`paginator.inline.js`) |
 | ต่อ | FE-41 (ต้องเพิ่ม prefix `finance/company-logos/` ใน allowlist ของ presigned-upload) · BE-48 จัดตำแหน่งหัวบิล 3 ใบต่อ |
 
-### 2026-11-29 · รายงานสินค้า + ประวัติขาย/รับเข้ารายสินค้า (BE-33, `feat/be-33-product-report` จาก main `54d86616`) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง inventory-bc · sales-bc · iam · `npx tsc -p tsconfig.json --noEmit` = 0 · commit + push แล้ว เปิด PR แล้ว · ยังไม่ merge/deploy**
+### 2026-11-29 · รายงานสินค้า + ประวัติขาย/รับเข้ารายสินค้า (BE-33, `feat/be-33-product-report` จาก main `54d86616`) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง inventory-bc · sales-bc · iam · `npx tsc -p tsconfig.json --noEmit` = 0 · merge + deploy production ครบ 2 รอบแล้ว (erp-api PR #71 `ae966b3` · #72 `67e35c0` · plan-erp PR #47)**
 
 | เรื่อง | รายละเอียด |
 |---|---|
 | ของใหม่ | `GET /inventory-bc/v1/product-reports` · `GET /inventory-bc/v1/goods-receipts/lines` · `GET /sales-bc/v1/sales-reports/product-lines` · `stock-ledger-entries?type=` — สัญญาเต็มที่ api-workflow-guide `#e1-product-report` · กติกาที่ srs-p3 `#p3-product-report` |
 | ผู้ใช้ตัดสิน | ส่งต้นทุนทั้งเฉลี่ยและรับเข้าล่าสุด (FE แสดงเฉลี่ย) · ให้เลือกรายการราคาเอง (ระบบไม่มีรายการค่าเริ่มต้น) · แท็บภาษีตาม BE-20 · ประวัติรับเข้าทำทั้ง ledger และรายบรรทัด GRN · `product-lines` ค่าเริ่มต้น `channel=all` |
 | สิทธิ์ | ใหม่ `product_report:view` + `page:view_product_report` · grant migration `GrantProductReportPermissionsToSalesReportHolders` ให้ผู้ถือ `sales_report:view` ได้ `product_report:view` `stock_balance:view` `stock_ledger:view` `price_list:view` + หน้า · **ไม่แจก** `goods_receipt:view` |
-| ⚠️ deploy 2 รอบ | รอบ 1 = โค้ด + manifest (+ migration `erp_inventory` `BackfillStockEntryReceiptNumbers`) → `permissions:sync` · รอบ 2 (PR แยก) = grant migration `erp_iam` · รวมรอบเดียวแล้ว presync ล้ม จะ grant 0 แถวโดยไม่มี error |
-| ⚠️ ตรวจก่อนรอบ 2 | api grant ลง statement เดียวกับที่ถือ `sales_report:view` จึงรับ target เดิม — ถ้า env จริงมี statement ที่ target เฉพาะ sales-bc/report-bc สิทธิ์ inventory-bc จะไม่ถึง (ยังไม่ได้ตรวจ env จริง) |
-| หลัง deploy รอบ 1 | ไม่ต้องยิง backfill endpoint · แถว stock entry เก่าได้เลขจาก migration |
+| deploy | รอบ 1 (#71): `permissions:sync` สร้าง 2 สิทธิ์ใหม่ + migration `BackfillStockEntryReceiptNumbers` · รอบ 2 (#72): migration `GrantProductReportPermissionsToSalesReportHolders` · health check ผ่านทั้งสองรอบ · รอบ 1 ครั้งแรกล้มเพราะ app server resolve `github.com` ไม่ได้ชั่วคราว (ก่อนแตะของที่รันอยู่) รัน job ซ้ำผ่าน |
+| target ของ statement | ไม่มีผลกับสิทธิ์ — `PermissionResolverService` ยังไม่ enforce `statement_targets` (คำเตือนเดิมให้ตรวจ target ก่อน deploy ผิด) |
+| ยังไม่ได้ยืนยัน | จำนวนแถวที่ grant บน production และการเข้าหน้าด้วยผู้ใช้ที่ไม่ใช่ super admin (ต้อง login ใหม่ก่อน) |
 | กับดัก | `permissions:sync` บน DB local ที่ใช้ร่วมกับ worktree อื่น จะ soft-delete สิทธิ์ที่มีแค่ใน branch อื่น (โดน `report_export:pdf` ของ BE-34 — คืนค่าแล้ว) |
 | ค้าง/ข้อจำกัด | `returned_stock_qty` คือยอดคืนทั้งหมดถึงปัจจุบัน ไม่ตัดตามช่วงวัน · ยอดขายของ `product-lines` ทำ roll-up ในหน่วยความจำแบบเดียวกับรายงานขาย · ยังไม่เพิ่ม index (local 5 ms) — `stock_movements` ยังไม่มี index บน `type` |
 
@@ -271,6 +272,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 | แก้นอกขอบเขต (ผู้ใช้สั่ง) | `RmqAckInterceptor` ack ซ้ำเมื่อ event เดียวมีสอง handler → report-bc ปิด channel แล้ว smoke พิมพ์ของ sales-bc ล้มแทบทุกรอบ · แก้ให้ ack ครั้งเดียวต่อข้อความ + spec `libs/common/src/utils/rmq-ack-interceptor.util.spec.ts` · commit `fix(common)` แยก · กับดักข้อ 33 |
 | ตรวจ | unit ใหม่ใน `pos-sales` · `pos-returns` · `sales-report` · `receipts` · `receipt-gl-posting` · `customer-refunds` · `pos-sale-operations-return` · `allocatable-receipt.util` · smoke ใหม่ `sales-bc/pos-plain-receipt` (ขายสลับ 3 ชนิดเลขแยก · VAT 0 · ขายเชื่อ/แปลงถูกปฏิเสธ · คืนของ · void · ปิดสวิตช์ 422 แล้วเปิดคืนใน `finally`) · `finance-bc/pos-plain-receipt-ledger` (GL · allocation · journal คืนเงิน) · `report-bc/pos-plain-receipt-print` · render ใบ RECEIPT ผ่าน Gotenberg local ด้วย params จริงจาก `document_prints` (session ก่อนหน้า ก่อนติด limit) |
 | หลัง deploy | migrate `erp_sales` + `erp_finance` (enum ของ `pos_sales` ถูก recreate = ล็อกตารางชั่วครู่ ทำนอกเวลาขาย) · **อัปโหลดแม่แบบ** receipt slip/A4 ที่แก้ และลงทะเบียน document type ใหม่ 2 ตัว + แม่แบบ ต่อ env (BE-27) ไม่งั้นพิมพ์ใบรับคืนบิล RECEIPT ไม่ได้ · ไม่มี `@RequirePermission` ใหม่ → ไม่ต้อง `permissions:sync` · deploy sales-bc + finance-bc พร้อมกัน (finance เก่าไม่รู้จัก RECEIPT จาก POS) |
+| ผลบน env | ✅ 2026-11-30 อัปโหลด `receipt-slip.html` / `receipt-non-tax.html` และลงทะเบียน `pos_return_receipt` / `pos_return_receipt_slip` แล้ว · พิมพ์ใบเสร็จและใบรับคืนจริงผ่าน (slip + A4) · ยังไม่ได้ลองเปิดสวิตช์ `should_show_*_on_plain_receipt` · A4 ใบเสร็จธรรมดายังมีหัวคอลัมน์ ภาษี/VAT ค่าว่าง |
 | ไม่ทำ | แปลง RECEIPT → ใบเต็มรูป (งานรอ BE-90 ถ้าผู้ใช้ต้องการ) · ขายเชื่อด้วย RECEIPT |
 
 ### 2026-11-29 · รับคืนบิลที่ขายติดลบได้โดยไม่ติดเงื่อนไขสต็อก (BE-43, `fix/be-43-return-oversold-line` จาก main `cd3721b`) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง inventory-bc (smoke 24/24) · finance-bc · sales-bc · `tsc -p tsconfig.json` 0 · ยังไม่ commit**
@@ -333,11 +335,12 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 | หลัง deploy | 1) migration `erp_sales` → โค้ด sales-bc → `permissions:sync` 2) super admin เรียก backfill ซ้ำจน `remaining = 0` · ดู `skipped` ที่เป็น `NO_DOCUMENT_NUMBER` ด้วยคน |
 | ที่เจอระหว่าง verify | smoke สองรอบแรกตกรอบละ 1 ชุด (คนละชุด) จาก report-bc `500 Channel closed` (`PRECONDITION_FAILED unknown delivery tag` — ack ซ้ำ ปัญหาเดิม ดูท้ายใบ BE-17) รอบที่สามผ่านหมด · ✅ แก้แล้ว 2026-11-29 ใน BE-36 (`fix(common)` RmqAckInterceptor ack ครั้งเดียวต่อข้อความ · กับดักข้อ 33) |
 
-### 2026-11-29 · ใบพิมพ์สีดำ + font TH Sarabun New ฝังในระบบ (BE-39, `fix/be-39-print-black-text`) ✅ erp-api PR #62 + plan-erp PR #38 รอ merge
+### 2026-11-29 · ใบพิมพ์สีดำ + font TH Sarabun New ฝังในระบบ (BE-39, `fix/be-39-print-black-text`) ✅ merge แล้ว (erp-api PR #62 · plan-erp PR #38)
 
 - แม่แบบ 19 ไฟล์: ตัวอักษร/เส้น `#000` · slip ตัวหนาทั้งใบ · `font-family` ขึ้นต้น `TH Sarabun New` (ฝังโดย `GotenbergService` จาก `print/assets/fonts/` · `size-adjust: 135%` · ผู้ใช้เลือก 2026-11-29 แทน Sarabun ของ Google)
 - ✅ `pnpm verify report-bc` ครบ 6 ขั้น (รวม smoke `print-fonts` ใหม่) · ดู PDF จาก Gotenberg ในเครื่องด้วยแม่แบบใหม่ + ข้อมูลสมมติ: slip 1 หน้า, ใบกำกับ A4 40 รายการ 4 หน้า ฝัง TH Sarabun New · แม่แบบไฟล์อื่นตรวจด้วย unit test เท่านั้น ยังไม่ได้ดูด้วยตา
 - หลัง deploy: อัปโหลดแม่แบบใหม่ทั้งชุด (วิธีเดียวกับ BE-27) แล้วพิมพ์ทดสอบบนเครื่องพิมพ์ความร้อนจริง
+- 2026-11-30: แม่แบบชุดที่มีหัวร้านและใบรับคืนอัปโหลดแล้ว (ในรอบ BE-32) · **ยังค้าง** `wht-certificate`, `vat-return`, `financial-statement` (4 แถว: `wht_certificate`, `vat_return`, `income_statement`, `balance_sheet`) · ยังไม่ได้พิมพ์บนเครื่องพิมพ์ความร้อนจริง
 - FE-45 (หน้าจอ ปัจจุบันเป็น IBM Plex Sans Thai) ต้องใช้ TH Sarabun New ตัวเดียวกัน
 - กับดัก: เครื่อง dev เป็น pnpm 11 แต่ CI เป็น pnpm 10 — เพิ่ม package ด้วย `npx pnpm@10 add --lockfile-only` ไม่อย่างนั้น lockfile ถูกเขียนใหม่เกือบทั้งไฟล์
 
