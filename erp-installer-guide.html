@@ -131,7 +131,7 @@
               <tr><td class="mono text-[12px]">lib/console.mjs + console-ui/</td><td>เครื่องลูกค้า (PM2: erp-console)</td><td>ERP Console — API + หน้าเว็บ React ที่ <span class="mono text-[12px]">http://127.0.0.1:3399</span></td></tr>
               <tr><td class="mono text-[12px]">infra/docker/compose.yaml</td><td>เครื่องลูกค้า (WSL2 / Docker)</td><td>Redis · RabbitMQ · RustFS · Gotenberg — image ตรึงเวอร์ชัน, พอร์ตผูก 127.0.0.1, healthcheck, จำกัด RAM / CPU / log</td></tr>
               <tr><td class="mono text-[12px]">infra/windows/install-infra.ps1</td><td>เครื่องลูกค้า Windows (Administrator)</td><td>ลง WSL2 + Docker Engine ใน distro <span class="mono text-[12px]">erp-infra</span> → ขึ้น stack → สุ่มรหัส → สร้าง bucket → <span class="mono text-[12px]">-ErpHome</span> เขียนค่าลง <span class="mono text-[12px]">api.env</span></td></tr>
-              <tr><td class="mono text-[12px]">desktop/</td><td>เครื่องคนดูแล</td><td>ERP Console แบบ desktop app (Tauri 2) — ตัวติดตั้ง <span class="mono text-[12px]">.msi</span> / <span class="mono text-[12px]">*-setup.exe</span> ไม่ต้อง clone repo</td></tr>
+              <tr><td class="mono text-[12px]">desktop/</td><td>เครื่องคนดูแล</td><td>ERP Console แบบ desktop app (Tauri 2) — ตัวติดตั้ง <span class="mono text-[12px]">.msi</span> / <span class="mono text-[12px]">*-setup.exe</span> ไม่ต้อง clone repo · หน้า <b>Install ERP</b> ติดตั้งครั้งแรกเป็นปุ่ม (§05)</td></tr>
               <tr><td class="mono text-[12px]">packages/ui/</td><td>— (library)</td><td>design system <span class="mono text-[12px]">@erp/ui</span> บน <b>Fluent UI v9</b> ที่ console-ui และ desktop ใช้ร่วมกัน · หน้าตาแบบ Windows 11 และปรับ font / สี / ลำดับปุ่มตาม OS (macOS, Ubuntu) · มีที่เดียวที่ import Fluent ได้ (CI ตรวจ)</td></tr>
               <tr><td class="mono text-[12px]">docs/{windows,macos,ubuntu}.md</td><td>—</td><td>คู่มือติดตั้งแต่ละ OS · <span class="mono text-[12px]">docs/windows.md</span> มี checklist หน้างาน</td></tr>
             </tbody>
@@ -339,6 +339,32 @@ node scripts/build-release.mjs --api ../erp-api --web ../erp-frontend
             ① สั่ง <span class="mono text-[12px]">erp</span> จาก <b class="text-[var(--ink)]">PowerShell เท่านั้น</b> — Git Bash ทำให้ PM2 จำ PATH ผิด แล้วอัปเดตครั้งต่อไปพัง (§10) ·
             ② <b class="text-[var(--ink)]">Windows Update ต้องเสร็จก่อน</b> ไม่งั้น WSL2 (ที่ใช้รัน Redis / RabbitMQ / ไฟล์แนบ) ขึ้นไม่ได้ ·
             ③ <b class="text-[var(--ink)]">อย่าสั่ง start ซ้อน</b> ระหว่าง <span class="mono text-[12px]">erp install</span> กำลังทำงาน
+          </p>
+        </div>
+
+        <div class="rulebox ok mb-6">
+          <div class="rc mb-1">ทางลัด — ติดตั้งด้วยแอป ERP Console (หน้า Install ERP)</div>
+          <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed mb-3">
+            ทำขั้น 1–3 (ตั้ง Windows, ลง Node.js / PostgreSQL / Caddy, พอร์ต 80/443) ตามปกติ แล้ว<b>ลงแอปก่อน</b> (ขั้น 12) —
+            เครื่องที่ยังไม่มี ERP แอปเปิดหน้า <b>Install ERP</b> เอง ทำขั้น 4–10 เป็นปุ่ม ไม่ต้องพิมพ์คำสั่ง ไม่ต้อง clone repo ·
+            ปิดแอปกลางทาง / รีสตาร์ทเพราะ WSL ได้ เปิดใหม่ทำต่อจากเดิม
+          </p>
+          <div class="card overflow-hidden">
+            <table class="d">
+              <thead><tr><th>การ์ดในแอป</th><th>ทำอะไร</th><th>แทนขั้น</th></tr></thead>
+              <tbody>
+                <tr><td>1 โปรแกรมที่ต้องมี</td><td style="white-space:normal">ตรวจ Node (major ตรง release) · PM2 / pnpm มีปุ่ม Install · Caddy · PostgreSQL ตอบ · พอร์ต 80/443 ว่าง</td><td>ตรวจ 2–3</td></tr>
+                <tr><td>2 ไฟล์ release</td><td style="white-space:normal">ใส่ token อ่านอย่างเดียวของ erp-releases → ดาวน์โหลดตัวล่าสุด + ตรวจ sha256 (หรือเลือกไฟล์ .tar.gz) → แตกไฟล์ → สร้าง config · เก็บ token ให้ Update ใช้ต่อ</td><td>4, 6</td></tr>
+                <tr><td>3 infra</td><td style="white-space:normal">เปิด PowerShell (Administrator — กด Yes ที่ UAC) รัน <span class="mono text-[12px]">install-infra.ps1 -ErpHome</span> · การ์ดบอกว่า 4 service ตอบหรือยัง</td><td>5, 7</td></tr>
+                <tr><td>4 ตั้งค่า</td><td style="white-space:normal">ชื่อเว็บ / backend · PostgreSQL host / port / user / รหัส (ใส่ทุก DB ให้) · CADDY_BIN · repo + token สำหรับอัปเดต · STORAGE_S3_PUBLIC_ENDPOINT ตั้งให้เอง</td><td>7 (รหัส DB), 8</td></tr>
+                <tr><td>5 ติดตั้ง ERP</td><td style="white-space:normal"><span class="mono text-[12px]">erp install</span> รอบสอง พร้อมแถบ % — ไม่ผ่านอ่านบรรทัดสุดท้ายใน Show details</td><td>9</td></tr>
+                <tr><td>6 ปิดงาน</td><td style="white-space:normal">เปิด PowerShell (Administrator) รัน <span class="mono text-[12px]">erp finish</span> — <b>พิมพ์รหัส superadmin ใหม่และรหัส Windows ในหน้าต่างนั้น</b> · แล้ว Open ERP Console</td><td>10</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="text-[13px] text-[var(--ink-soft)] leading-relaxed mt-3">
+            ขั้น 11 (แชร์โฟลเดอร์ client), 13–14 ทำตามปกติ · ตอบ UAC ด้วย account เดียวกับที่ติดตั้ง ERP ·
+            ใช้ได้กับแอปตั้งแต่เวอร์ชันที่มีหน้า Install ERP (desktop/README.md → หน้า Install ERP)
           </p>
         </div>
 
@@ -550,6 +576,7 @@ Get-ChildItem \\localhost\erp-client       <span class="c"># เห็น erp-cl
             <table class="d">
               <thead><tr><th>แอปทำอะไรให้</th><th>รายละเอียด</th></tr></thead>
               <tbody>
+                <tr><td>ยังไม่มี ERP ในเครื่อง</td><td style="white-space:normal">เปิดหน้า <b>Install ERP</b> เอง — ทางลัดต้น §05 (ทำขั้น 4–10 เป็นปุ่ม)</td></tr>
                 <tr><td>เปิดเองตอน login</td><td style="white-space:normal">เปิดให้ตั้งแต่ครั้งแรก · ถ้า ERP ยังไม่รัน แอปสั่ง start ให้และแสดง % ความคืบหน้า</td></tr>
                 <tr><td>ไอคอนที่ tray</td><td style="white-space:normal">Open ERP Console · Start / Restart / Stop ERP · <b>Update ERP…</b> (ดาวน์โหลด release ล่าสุด → migration → restart, ไม่ผ่านย้อนให้เอง) · Developer mode (§08)</td></tr>
                 <tr><td>ลิงก์ / ดาวน์โหลด</td><td style="white-space:normal">ลิงก์ frontend / backend เปิดใน Chrome (ไม่มีใช้ Edge — สองตัวนี้เชื่อ CA ของเครื่อง, Firefox ไม่เชื่อ) · ปุ่มดาวน์โหลดถามที่บันทึก (Save as)</td></tr>
