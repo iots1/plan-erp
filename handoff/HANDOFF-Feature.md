@@ -217,6 +217,14 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-11-30 · ใบส่งของ/ใบกำกับภาษี (ขายเชื่อ) ออกเลข `IVTX-` เล่มของตัวเอง (BE-37, `feat/be-37-delivery-note-invoice-series` จาก main `901a1a75`)
+
+- **เปลี่ยน:** `ReceiptsService.issueForDeliveryNote` ออก `INV_TAX_INVOICE` (ค่าคงที่ `DELIVERY_NOTE_INVOICE_DOCUMENT_TYPE`) แทน `FULL_TAX_INVOICE` → counter `IVTX-` แยกจาก `INV-` ของใบเต็มรูปหน้าร้าน · `ORIGINAL_AND_COPY_RECEIPT_DOCUMENT_TYPES` เพิ่ม `INV_TAX_INVOICE` (ถ้าไม่เพิ่ม ใบส่งของใบใหม่จะพิมพ์ชุดเดียว — ถอยหลังจาก BE-22)
+- **ไล่ทุกจุดที่เช็ก `FULL_TAX_INVOICE`** (finance-bc / sales-bc / report-bc): ชุดกติกาใบเต็มรูป (`BUYER_IDENTITY_REQUIRED`, `VAT_BEARING`, `ADJUSTABLE`, `ALLOCATABLE`) มี `INV_TAX_INVOICE` อยู่แล้ว · ภ.พ.30 (`sumVatBucketsForPeriod`) นับทุกใบ ISSUED ไม่ดูประเภท · GL ลงบัญชีขายเชื่อเหมือนกัน · ที่เหลือเป็นของ POS (`PosSaleDocumentType`, แปลงใบย่อ, POS ขายเชื่อ, `resolveIsVatIncluded` override) ซึ่งตั้งใจคงเป็น `FULL_TAX_INVOICE` · report-bc ไม่มีโค้ดอ้างประเภท (ต้นฉบับ+สำเนามาจาก finance-bc)
+- **ไม่ย้ายใบเก่า:** ใบที่ใบส่งของออกก่อน deploy คง `FULL_TAX_INVOICE`/`INV-` · ชื่อบนกระดาษยังผูก `is_issued_on_delivery` จึงพิมพ์ซ้ำได้ชื่อเดิม
+- **ไม่มี** migration / สิทธิ์ใหม่ / แม่แบบใหม่ · หลัง deploy ตรวจว่าแถว `receipt_inv_tax_invoice` บน env มี `html_hash` เท่าแถว `receipt_full_tax_invoice` และผูกหมายเหตุท้ายเอกสารกับ `receipt_inv_tax_invoice` ถ้าร้านใช้กับใบส่งของ
+- **กับดัก:** หมายเหตุท้ายเอกสาร (BE-21) ผูกต่อ document type — ใบ IVTX ไม่เห็นหมายเหตุของ `receipt_full_tax_invoice`
+
 ### 2026-11-30 · วันที่ พ.ศ. ทุกใบพิมพ์ + ยอดบรรทัดสลิปรวม VAT (BE-51, `fix/be-51-pos-bill-template-gaps` จาก main `63615ae6`) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง finance-bc · report-bc**
 
 | เรื่อง | รายละเอียด |

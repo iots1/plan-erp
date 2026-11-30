@@ -943,7 +943,7 @@ sequenceDiagram
   <span class="s">"status"</span>: <span class="s">"SUBMITTED"</span>,
   <span class="s">"document_date"</span>: <span class="s">"2026-11-18T03:12:45.000Z"</span>,   <span class="c">// เวลาที่ submit = วันที่ใบกำกับ</span>
   <span class="s">"receipt_id"</span>: <span class="s">"5b1c…"</span>,                          <span class="c">// GET /finance-bc/v1/receipts/{receipt_id} · พิมพ์ด้วย POST …/receipts/{id}/print</span>
-  <span class="s">"receipt_number"</span>: <span class="s">"INV-2026-00042"</span>,
+  <span class="s">"receipt_number"</span>: <span class="s">"IVTX-2026-00042"</span>,   <span class="c">// INV_TAX_INVOICE เล่มของตัวเอง (BE-37) · ใบที่ออกก่อน BE-37 เป็น INV-…</span>
   <span class="s">"items"</span>: [
     { <span class="s">"id"</span>: <span class="s">"e2df…"</span>, <span class="s">"qty"</span>: <span class="t">3</span>, <span class="s">"vat_base"</span>: <span class="t">810</span>, <span class="s">"vat_amount"</span>: <span class="t">56.7</span> }   <span class="c">// ยอดที่ปันให้เที่ยวนี้</span>
   ]
@@ -967,7 +967,8 @@ sequenceDiagram
           พิมพ์เอกสารรวมด้วยใบกำกับ: <span class="mono text-[12px]">POST /finance-bc/v1/receipts/{receipt_id}/print</span> — หัวเรื่อง "ใบส่งของ / ใบกำกับภาษี"
           และบรรทัด "อ้างอิงใบส่งของ / Delivery note: DN-…" (param <span class="mono text-[12px]">delivery_note_line</span> — ต้องอัปโหลดแม่แบบ <span class="mono text-[12px]">receipt-tax-invoice.html</span> ใหม่หลัง deploy) ·
           ใบส่งของเดิม (<span class="mono text-[12px]">POST …/delivery-notes/{id}/print</span>) ยังพิมพ์ได้และไม่มีตัวเงินเหมือนเดิม ·
-          ฟิลด์ใหม่บนใบกำกับ: <span class="mono text-[12px]">is_issued_on_delivery</span>, <span class="mono text-[12px]">delivery_note_number</span>
+          ฟิลด์ใหม่บนใบกำกับ: <span class="mono text-[12px]">is_issued_on_delivery</span>, <span class="mono text-[12px]">delivery_note_number</span> ·
+          ใบกำกับเป็น <span class="mono text-[12px]">document_type: "INV_TAX_INVOICE"</span> เลข <span class="mono text-[12px]">IVTX-</span> ของตัวเอง แยกจากใบเต็มรูปหน้าร้าน <span class="mono text-[12px]">INV-</span> (BE-37 2026-11-30 · ใบเก่าคง <span class="mono text-[12px]">FULL_TAX_INVOICE</span>/<span class="mono text-[12px]">INV-</span>) — พิมพ์ A4 ได้ต้นฉบับ+สำเนาเหมือนเดิม (<span class="mono text-[12px]">copies</span> ใช้ได้) · หมายเหตุท้ายเอกสารต้องผูก document type <span class="mono text-[12px]">receipt_inv_tax_invoice</span> จึงจะขึ้นบนใบ IVTX
         </p>
         <div class="rulebox mb-4">
           <div class="rc mb-1">สต็อกไม่พอ = ไม่ตัดเลยแม้แต่ชิ้นเดียว</div>
