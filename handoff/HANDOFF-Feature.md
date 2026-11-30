@@ -217,6 +217,18 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-11-30 · บิลขายหน้าร้าน 3 แบบจัดรูปตามบิลจริงของร้าน + หมายเลขเครื่อง POS (BE-48, `feat/be-48-pos-bill-layout` จาก main `d019b7fd`) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง report-bc · finance-bc · `tsc -p tsconfig.json` 0 · ยังไม่ commit**
+
+| เรื่อง | รายละเอียด |
+|---|---|
+| ทำอะไร | สลิป 80mm (ใบเสร็จธรรมดา + ใบย่อ) และ A4 (ใบเต็มรูป/ใบย่อ/ใบส่งของ-ใบกำกับ + ใบเสร็จธรรมดา) จัดวางแบบบิลตัวอย่างของร้าน — ข้อตกลงของ layout + param ใหม่อยู่ `srs-p6.html` `#be48-pos-bill-layout` · สัญญา API `api-workflow-guide.html` `#pos-bill-layout` |
+| ของใหม่ | คอลัมน์ `company_profiles.pos_terminal_id` (migration `erp_finance`) รับใน `PATCH /company-profiles` — **ไม่ส่ง = คงค่าเดิม** (ต่างจากฟิลด์อื่นของ PATCH นี้ ซึ่งไม่ส่ง = ล้าง) · param report-bc `company_phone_line` / `company_tax_id_line` / `company_pos_terminal_line` / `issued_time_display` / `footer_note_lines` · param finance-bc `source_reference_number` |
+| ไม่ลด | คอลัมน์ตาราง A4 ครบเดิม + คอลัมน์ "หน่วย" แยก · แถวสรุปครบทุกแถว (สลิป 7 · A4 ใบกำกับ 7 · A4 ใบเสร็จธรรมดา 6) · ชำระโดย/เงินทอน · ป้ายต้นฉบับ/สำเนา/ฉบับแก้ไข · watermark ร่าง |
+| เปลี่ยนพฤติกรรม | สลิปเลิกพิมพ์ "(VAT INCLUDED)" (ข้อความ §86/6 ใน `tax_note_th` ยังอยู่) และ "ขอบคุณที่ใช้บริการ / เอกสารนี้ออกโดยระบบ ERP อัตโนมัติ" — ร้านใส่เองผ่านหมายเหตุท้ายเอกสาร · ลายเซ็น A4 เป็น "ผู้รับสินค้า / ผู้รับเงิน" (เดิม "ผู้รับเงิน / ผู้มีอำนาจลงนาม") |
+| หลัง deploy | migration `erp_finance` · อัปโหลดแม่แบบ 5 ไฟล์ (`receipt-slip`, `receipt-tax-invoice`, `receipt-non-tax`, `pos-credit-note-slip`, `pos-return-receipt-slip`) ด้วย `PUT` — เทียบ `html_content` กับเวอร์ชันก่อนหน้าใน git ก่อนทับ · พิมพ์ทดสอบบนเครื่องพิมพ์ความร้อนจริง |
+| กับดัก | `migration:generate:finance` ยังพ่น drift เก่า (`receipts_customer_branch_type_enum`, default ของ `receipt_revisions.payments`) — ตัดออก · `:has()` ใช้ได้ใน Chromium ของ Gotenberg (ใช้จัด POS ID กึ่งกลางเมื่อซ่อนที่อยู่) |
+| ค้าง (ไม่ทำ) | เบอร์โทรลูกค้า + เครดิตเทอม "n วัน" บน A4 (receipt ยังไม่ snapshot) · POS ID แยกตามเครื่อง/ลิ้นชัก (BE-90) · FE-56 |
+
 ### 2026-11-30 · export รายงานเป็น PDF (BE-34, `feat/be-34-report-export-pdf` ย้ายขึ้น main `53b032b6`) ✅ **`pnpm verify report-bc` + `pnpm verify iam` ครบ 6 ขั้นบน local · `tsc -p tsconfig.json` 0**
 
 | เรื่อง | รายละเอียด |
