@@ -217,6 +217,17 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-11-30 · อัปโหลดโลโก้ร้าน + พิมพ์บนหัวใบ (BE-32, `feat/be-32-company-logo-upload` จาก main `b7eba4c5`) · โค้ด + เอกสารเสร็จ · เปิด PR แล้ว · ยังไม่ merge/deploy
+
+| เรื่อง | รายละเอียด |
+|---|---|
+| ของใหม่ | `company-profiles/logo` 4 route + param `company_logo_src` — สัญญาที่ api-workflow-guide `#company-logo` |
+| ไม่มี | migration · สิทธิ์ใหม่ |
+| หลัง deploy | deploy finance-bc กับ report-bc · อัปโหลดแม่แบบ 18 ไฟล์ (รายชื่อใน `#company-logo`) |
+| กับดัก | ข้อมูลบริษัทถูก cache ใน Redis ที่ report-bc — เจ้าของข้อมูลล้างเองด้วย `buildMicroserviceCacheKey` |
+| กับดัก | header ที่มีรูปต้อง decode รูปก่อน paginator วัดความสูง (`paginator.inline.js`) |
+| ต่อ | FE-41 (ต้องเพิ่ม prefix `finance/company-logos/` ใน allowlist ของ presigned-upload) · BE-48 จัดตำแหน่งหัวบิล 3 ใบต่อ |
+
 ### 2026-11-29 · รายงานสินค้า + ประวัติขาย/รับเข้ารายสินค้า (BE-33, `feat/be-33-product-report` จาก main `54d86616`) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง inventory-bc · sales-bc · iam · `npx tsc -p tsconfig.json --noEmit` = 0 · commit + push แล้ว เปิด PR แล้ว · ยังไม่ merge/deploy**
 
 | เรื่อง | รายละเอียด |
