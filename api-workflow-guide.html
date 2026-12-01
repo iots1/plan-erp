@@ -2789,7 +2789,8 @@ sequenceDiagram
               <tr><td>inventory</td><td class="mono text-[11.5px]">/stock-settings</td><td><b>GET/PUT เท่านั้น</b> · FIFO/FEFO · วันแจ้งเตือนหมดอายุ · % รับเกิน · <b>เพดานอนุมัติใบปรับยอด</b> · <b><span class="mono">allow_negative_stock</span></b> = ขาย POS/ส่งของเกินคงเหลือได้ (BE-15 · ดู E1.1)</td></tr>
               <tr><td>sales</td><td class="mono text-[11.5px]">/sales-settings</td><td><b>GET/PUT เท่านั้น</b> · กรอบราคาใบเสนอราคา (%) · <span class="mono text-[11.5px]">default_receipt_format</span> <span class="mono text-[11.5px]">slip|a4</span> (2026-10-23) · <span class="mono text-[11.5px]">allow_edit_completed_pos_sale</span> (ค่าเริ่มต้นปิด) + <span class="mono text-[11.5px]">pos_sale_edit_window_days</span> (ค่าเริ่มต้น 30 · 0 = ไม่จำกัด) — แก้บิล POS ที่สำเร็จแล้ว (BE-18a, 2026-11-22) · <span class="mono text-[11.5px]">should_print_pos_sale_revision_label</span> (ค่าเริ่มต้นเปิด) — พิมพ์ป้าย "ฉบับแก้ไขครั้งที่ n" บนใบกำกับ/สลิปของบิลที่ถูกแก้ (BE-18c, 2026-11-23 · ดู <a href="#print-revision-label" style="color:var(--blueprint);text-decoration:underline">ป้ายฉบับแก้ไข</a>) · <span class="mono text-[11.5px]">pos_allow_plain_receipt</span> (ค่าเริ่มต้นเปิด — ให้ขายเป็นใบเสร็จรับเงิน RECEIPT · ปิด = 422) + ส่วนหัวใบเสร็จรับเงินของบิล POS <span class="mono text-[11.5px]">should_show_logo_on_plain_receipt</span> · <span class="mono text-[11.5px]">should_show_company_name_on_plain_receipt</span> · <span class="mono text-[11.5px]">should_show_company_address_on_plain_receipt</span> · <span class="mono text-[11.5px]">should_show_customer_on_plain_receipt</span> (ค่าเริ่มต้นปิดทั้งสี่ · BE-36, 2026-11-29 · PUT ต้องมี <span class="mono text-[11.5px]">price_tolerance_percent</span> ฟิลด์อื่นไม่ส่ง = คงเดิม)</td></tr>
               <tr><td>supplier</td><td class="mono text-[11.5px]">/supplier-settings</td><td><b>GET/PUT เท่านั้น</b> · กรอบราคาใบสั่งซื้อ (%)</td></tr>
-              <tr><td>finance</td><td class="mono text-[11.5px]">/finance-settings</td><td><b>GET/PATCH</b> · กรอบราคาใบตั้งหนี้ (%) — <span class="mono text-[11px]">ledger_frozen_upto</span> แก้ที่นี่ไม่ได้ ต้องผ่าน close-period (ดู C6)</td></tr>
+              <tr><td>finance</td><td class="mono text-[11.5px]">/finance-settings</td><td><b>GET/PATCH</b> · กรอบราคาใบตั้งหนี้ (%) — <span class="mono text-[11px]">ledger_frozen_upto</span> แก้ที่นี่ไม่ได้ ต้องผ่าน close-period (ดู C6) · <span class="mono text-[11.5px]">is_past_year_document_number_edit_enabled</span> เปิดให้ตั้งเลขเอกสารของปีที่ผ่านมาแล้ว (BE-42 · ค่าเริ่มต้นปิด) · ทุกฟิลด์ไม่บังคับ ละไว้ = คงค่าเดิม</td></tr>
+              <tr><td>finance</td><td class="mono text-[11.5px]">/document-number-settings</td><td><b>GET · PATCH /{document_type} · GET /{document_type}/logs</b> · ตั้งเลขถัดไป/prefix ของเลขเอกสาร<b>ทุก BC</b> ในหน้าจอเดียว (BE-42) — ดู <a href="#document-number-settings">ตั้งค่าเลขเอกสาร</a></td></tr>
               <tr><td>finance</td><td class="mono text-[11.5px]">/finance-setting-audit-logs</td><td><b>GET เท่านั้น</b> · ประวัติการเปลี่ยนค่า finance_settings/tax_configs ทีละฟิลด์ (ดู C9)</td></tr>
               <tr><td>sales</td><td class="mono text-[11.5px]">/sales-setting-audit-logs</td><td><b>GET เท่านั้น</b> · ประวัติการเปลี่ยนค่า sales_settings ทีละฟิลด์ (ดู C9)</td></tr>
               <tr><td>supplier</td><td class="mono text-[11.5px]">/supplier-setting-audit-logs</td><td><b>GET เท่านั้น</b> · ประวัติการเปลี่ยนค่า supplier_settings ทีละฟิลด์ (ดู C9)</td></tr>
@@ -2898,6 +2899,42 @@ sequenceDiagram
       <!-- ============ 10 INDEX ============ -->
       <section id="index" class="section pt-14 pb-4">
         <div class="eyebrow text-[var(--accent)] mb-3">10 — Reference</div>
+        <h3 id="document-number-settings" class="display text-xl mt-10 mb-4">ตั้งค่าเลขเอกสาร (เลขถัดไป · prefix) <span class="mono text-[13px] text-[var(--muted)]">— เพิ่ม 2026-12-01 (BE-42)</span></h3>
+        <p class="text-[var(--ink-soft)] text-[15px] max-w-3xl mb-4 leading-[1.85]">
+          หน้าจอเดียวแต่ข้อมูลอยู่ 4 BC — FE เรียก <b>finance-bc อย่างเดียว</b> แล้ว finance-bc ไปถาม sales/supplier/inventory ผ่าน RPC ให้ · กติกาเต็มอยู่ที่ srs-p5 <span class="mono text-[12px]">RULE · DOCUMENT NUMBER SETTINGS</span>
+        </p>
+        <div class="card overflow-hidden mb-4">
+          <table class="d">
+            <thead><tr><th style="width:240px">คำขอ</th><th>ทำอะไร · ตอบอะไร</th></tr></thead>
+            <tbody>
+              <tr><td class="mono text-[11.5px]">GET /document-number-settings?year=</td><td>ครบ 28 ชุด เรียงตาม registry · <span class="mono text-[11.5px]">id</span> = <span class="mono text-[11.5px]">document_type</span> · <span class="mono text-[11.5px]">owner</span> · <span class="mono text-[11.5px]">name: { th, en }</span> · <span class="mono text-[11.5px]">is_statutory</span> · <span class="mono text-[11.5px]">default_prefix</span> / <span class="mono text-[11.5px]">prefix</span> / <span class="mono text-[11.5px]">is_prefix_overridden</span> · <span class="mono text-[11.5px]">year</span> · <span class="mono text-[11.5px]">last_number</span> · <span class="mono text-[11.5px]">next_number</span> · <span class="mono text-[11.5px]">next_document_number</span> · <span class="mono text-[11.5px]">max_number</span> · <span class="mono text-[11.5px]">is_past_year</span> · <span class="mono text-[11.5px]">is_editable</span> (false = ปีที่ผ่านมาแล้วและสวิตช์ปิด) · ไม่แบ่งหน้า · BC ใดไม่ตอบ → 503</td></tr>
+              <tr><td class="mono text-[11.5px]">PATCH /document-number-settings/{document_type}</td><td>body <span class="mono text-[11.5px]">{ year?, next_number?, prefix?, reason?, is_prefix_conflict_confirmed? }</span> → แถวเดียวรูปเดียวกับ GET · ส่งเฉพาะที่แก้</td></tr>
+              <tr><td class="mono text-[11.5px]">GET /document-number-settings/{document_type}/logs</td><td>ประวัติการตั้ง ใหม่สุดก่อน · <span class="mono text-[11.5px]">field_name</span> (<span class="mono text-[11.5px]">next_number</span>|<span class="mono text-[11.5px]">prefix</span>) · <span class="mono text-[11.5px]">old_value</span> → <span class="mono text-[11.5px]">new_value</span> · <span class="mono text-[11.5px]">effective_from_number</span> · <span class="mono text-[11.5px]">reason</span> · <span class="mono text-[11.5px]">is_conflict_confirmed</span> · <span class="mono text-[11.5px]">created_by</span>/<span class="mono text-[11.5px]">created_at</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+<div class="code p-5 mb-4"><pre><span class="c">// PATCH /finance-bc/v1/document-number-settings/ABB_TAX_INVOICE — ข้ามไปเลข 200 และเปลี่ยน prefix</span>
+{ <span class="s">"next_number"</span>: 200, <span class="s">"prefix"</span>: <span class="s">"POSABB"</span>, <span class="s">"reason"</span>: <span class="s">"ต่อเลขจากเล่มกระดาษ"</span> }
+<span class="c">// → 200 · next_document_number "POSABB-2026-00200" · ใบที่ออกไปแล้วยังเป็น ABB-2026-…</span>
+
+<span class="c">// prefix ชนกับชุดอื่น → 409 ให้ถามยืนยันแล้วส่งซ้ำพร้อม is_prefix_conflict_confirmed: true</span>
+{ <span class="s">"errors"</span>: [{ <span class="s">"code"</span>: <span class="s">"DOCUMENT_NUMBER_PREFIX_CONFLICT"</span>,
+  <span class="s">"meta"</span>: { <span class="s">"document_type"</span>: <span class="s">"PURCHASE_ORDER"</span>, <span class="s">"prefix"</span>: <span class="s">"QT"</span>,
+    <span class="s">"conflicts"</span>: [{ <span class="s">"document_type"</span>: <span class="s">"QUOTATION"</span>, <span class="s">"prefix"</span>: <span class="s">"QT"</span>, <span class="s">"is_current"</span>: true, <span class="s">"name_th"</span>: <span class="s">"ใบเสนอราคา"</span>, <span class="s">"name_en"</span>: <span class="s">"Quotation"</span> }] } }] }</pre></div>
+        <div class="card overflow-hidden mb-6">
+          <table class="d">
+            <thead><tr><th style="width:90px">HTTP</th><th style="width:330px">errors[].code</th><th>เมื่อไร</th></tr></thead>
+            <tbody>
+              <tr><td>422</td><td class="mono text-[11.5px]">DOCUMENT_NUMBER_NEXT_NOT_AFTER_LAST</td><td><span class="mono text-[11.5px]">next_number</span> ≤ เลขล่าสุดที่ออกแล้ว · <span class="mono text-[11.5px]">meta.last_number</span></td></tr>
+              <tr><td>422</td><td class="mono text-[11.5px]">DOCUMENT_NUMBER_PAST_YEAR_EDIT_DISABLED</td><td>ปีที่ผ่านมาแล้ว ขณะ <span class="mono text-[11.5px]">finance_settings.is_past_year_document_number_edit_enabled</span> ปิด · <span class="mono text-[11.5px]">meta.year</span>, <span class="mono text-[11.5px]">meta.current_year</span></td></tr>
+              <tr><td>409</td><td class="mono text-[11.5px]">DOCUMENT_NUMBER_PREFIX_CONFLICT</td><td>prefix ชนกับชุดอื่นที่ใช้อยู่หรือเคยใช้ · <span class="mono text-[11.5px]">is_current: true</span> = เลขเอกสารจะซ้ำกันได้จริง ควรเตือนแรงกว่า</td></tr>
+              <tr><td>409</td><td class="mono text-[11.5px]">DOCUMENT_NUMBER_PREFIX_CHANGE_IN_PROGRESS</td><td>มีการเปลี่ยน prefix อื่นกำลังตรวจอยู่ — ลองใหม่</td></tr>
+              <tr><td>503</td><td class="mono text-[11.5px]">DOCUMENT_NUMBER_OWNER_UNAVAILABLE</td><td>BC เจ้าของ (<span class="mono text-[11.5px]">meta.owner</span>) ไม่ตอบ — ไม่คืนรายการไม่ครบ และไม่ตรวจ prefix แบบขาดข้อมูล</td></tr>
+              <tr><td>400 / 404</td><td class="mono text-[11.5px]">VALIDATION_ERROR / NOT_FOUND</td><td>prefix ผิดรูปแบบ (<span class="mono text-[11.5px]">[A-Z][A-Z0-9]{0,9}</span>) · ปีเกินปีหน้า · ชุดที่ไม่รู้จัก</td></tr>
+            </tbody>
+          </table>
+        </div>
+
         <h2 class="display text-3xl mb-6">Endpoint Index ทั้งหมด</h2>
         <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-8 leading-[1.85]">
           รายการ REST endpoint ทุกเส้นที่เปิดให้เรียก ดึงจากโค้ดจริงทั้งหมด · ช่อง <b>สิทธิ์</b> คือค่าที่ต้องมีใน token
@@ -3216,7 +3253,7 @@ sequenceDiagram
             </tbody>
           </table>
         </div>
-        <h3 class="display text-xl mt-10 mb-4">finance-bc · ใบกำกับ · การเงิน · บัญชี <span class="mono text-[13px] text-[var(--muted)]">— 72 endpoints</span></h3>
+        <h3 class="display text-xl mt-10 mb-4">finance-bc · ใบกำกับ · การเงิน · บัญชี <span class="mono text-[13px] text-[var(--muted)]">— 75 endpoints</span></h3>
         <div class="card overflow-hidden mb-4">
           <table class="d">
             <thead><tr><th style="width:74px">Method</th><th>Path</th><th style="width:230px">สิทธิ์</th></tr></thead>
@@ -3252,6 +3289,9 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/finance-settings</td><td class="mono text-[11px]">period:view</td></tr>
               <tr><td class="mono text-[11.5px]">PATCH</td><td class="mono text-[11.5px]">/finance-bc/v1/finance-settings</td><td class="mono text-[11px]">finance_setting:update</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/finance-bc/v1/finance-settings/close-period</td><td class="mono text-[11px]">period:close</td></tr>
+              <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/document-number-settings</td><td class="mono text-[11px]">document_number_setting:view</td></tr>
+              <tr><td class="mono text-[11.5px]">PATCH</td><td class="mono text-[11.5px]">/finance-bc/v1/document-number-settings/{document_type}</td><td class="mono text-[11px]">document_number_setting:update</td></tr>
+              <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/document-number-settings/{document_type}/logs</td><td class="mono text-[11px]">document_number_setting:view</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/finance-setting-audit-logs</td><td class="mono text-[11px]">finance_setting_audit_log:view</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/fx-revaluations</td><td class="mono text-[11px]">fx_revaluation:view</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/fx-revaluations/{id}</td><td class="mono text-[11px]">fx_revaluation:view</td></tr>
