@@ -217,6 +217,13 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-01 · บรรทัดย่อยสินค้าในใบพิมพ์ไม่มีตัวคั่นค้าง (BE-52, `fix/be-52-item-subline-separator` จาก main `980c305e`) ✅ **`pnpm verify report-bc` ครบ 6 ขั้นบน local · ยังไม่ merge/deploy · ยังไม่อัปโหลดแม่แบบ**
+
+- อาการ: สินค้าไม่มีชื่ออังกฤษพิมพ์ `ITM-000069 ·` — 12 แม่แบบเขียน `{{row.sku}} · {{row.name_en}}` และ banded engine ไม่มีเงื่อนไข
+- แก้: report-bc ประกอบ `items[].item_sub_line` (`toItemSubLines()` ใน `mergeParams`) ใส่ตัวคั่นเฉพาะเมื่อมีทั้งสองค่า · แม่แบบพิมพ์ `{{row.item_sub_line}}` · ไม่แตะ mapper ของ BC อื่น ไม่กระทบยอด/ภาษี
+- **หลัง deploy (ลำดับสำคัญ):** deploy report-bc **ก่อน** แล้วอัปโหลด 12 ไฟล์ `ap-invoice` · `delivery-note` · `goods-receipt` · `pos-return-receipt` · `purchase-order` · `purchase-return` · `quotation` · `receipt-adjustment` · `receipt-non-tax` · `receipt-tax-invoice` · `sales-order` · `sales-return` ตาม `_README.md` — HTML ใหม่บนโค้ดเก่าจะพิมพ์บรรทัดย่อยว่าง (รหัสหายด้วย)
+- `POST /print-templates/preview` และ `/:id/render` ไม่ประกอบค่าให้ แถวตัวอย่างต้องส่ง `item_sub_line` เอง
+
 ### 2026-12-01 · หน้าตั้งค่าเลขเอกสาร: เลขถัดไป + prefix ทุกชุดทุก BC (BE-42, `feat/be-42-document-number-settings` จาก main `03624ca5`) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง supplier-bc · inventory-bc · sales-bc · finance-bc (smoke ใหม่ 4 ไฟล์ผ่าน) · `tsc -p tsconfig.json` 0 · `seed --dry-run` 15/15 · push แล้ว erp-api PR #80 · plan-erp PR #54 · ยังไม่ merge/deploy**
 
 - **ผู้ใช้ตัดสิน:** ขอบเขตทุกกลุ่ม (finance/sales/supplier/inventory · 28 ชุด) · ตั้งได้ตลอดแต่ต้องมากกว่าเลขล่าสุด · ตั้ง prefix ได้ · prefix ชนกัน = **ถามยืนยัน ไม่ห้าม** (2026-12-01) · แก้ปีที่ผ่านมาได้เมื่อเปิดสวิตช์ (2026-12-01)
