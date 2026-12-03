@@ -217,6 +217,13 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-03 · บิลพัก POS เปิดกลับมาได้ครบ: ผู้ซื้อบนใบลดหนี้ + ข้อมูลบิลเดิมของบรรทัดคืน (BE-57, `feat/be-57-held-pos-sale-restore-fidelity` จาก main `9cbf098c`) ✅ **`pnpm verify sales-bc` ครบ 6 ขั้นบน local · ยังไม่ commit**
+
+- **ทำไม:** ผู้ใช้สั่ง 2026-12-03 ว่าบิลพักต้องแสดงกลับมาได้เหมือนเดิม แม้ข้ามวันหรือข้ามเครื่อง · BE-56 รับผู้ซื้อตอน `/complete` อย่างเดียว และบรรทัดคืนที่โหลดกลับมาเหลือแค่ `return_of_pos_sale_item_id`
+- **สัญญา:** hold (`is_held=true`) และ `PUT /pos-sales/:id` รับ `credit_note_buyer_name` / `credit_note_buyer_address` · `/complete` ไม่ส่ง = ใช้ค่าที่เก็บ, ส่งมา (รวม `null`) = ทับและบันทึกลงบิล · `GET /pos-sales` และ `/:id` แนบ `items[].return_reference` ให้บิล `HELD`
+- **migration:** `erp_sales` `PosSaleHeldCreditNoteBuyer1796289767455` (2 คอลัมน์ nullable บน `pos_sales`) — ตัด enum noise ของ erp-api issue #47 ออกจากไฟล์ที่ generate · ไม่มีสิทธิ์ใหม่ ไม่มีแม่แบบ ไม่มี RPC ใหม่
+- **ต่อ:** FE-64
+
 ### 2026-12-03 · ภ.พ.30 ของเดือนที่ผ่านไปแล้วไม่เปลี่ยนเมื่อ void ใบข้ามเดือน (BE-55, `fix/be-55-vat-return-stable-after-cross-month-void` จาก main `fb50c5e4` หลัง BE-56 merge) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง finance-bc · report-bc · `tsc -p tsconfig.json` 0 · ไม่มี migration · `check:branch` 0 · commit `b80925cb` `c3c529af` `ffbe8501` · erp-api PR #90 · plan-erp PR #64 · ยังไม่ merge/deploy**
 
 - **ทำไม:** ภ.พ.30 คำนวณสดจากใบ `ISSUED` ตาม `document_date` — ใบเดือนก่อนที่ถูก void เดือนนี้ (void บิล POS, แปลงใบย่อ→ใบเต็มรูป BE-06, ยกเลิกใบรับคืน BE-07, `POST /receipts/:id/void`) หายจากรายงานเดือนที่ยื่นไปแล้ว และไม่ปรากฏในเดือนใดเลย · มติผู้ใช้ 2026-12-02: ก(1) นับในเดือนที่ออก หักเป็นรายการปรับปรุงในเดือนที่ void · ข(1) ข้ามเดือน = เดือนของ `document_date` ≠ เดือนของ `voided_at` ตามเวลาธุรกิจ · ค(3) BE-18a คงเดิม
