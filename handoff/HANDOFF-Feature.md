@@ -217,6 +217,15 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-04 · พิมพ์ใบเสร็จอ่านจาก primary (#34, `fix/34-receipt-print-primary-read` จาก main `dfd96555`)
+
+- **ปัญหา (จาก issue, วิเคราะห์จากโค้ด):** `ReceiptsService.print()` โหลดใบด้วย `findById` แบบ autocommit → pgpool กระจายไป async standby ได้ → พิมพ์ทันทีหลังออก/แปลงใบอาจได้ 404 ทั้งที่ใบมีอยู่
+- **แก้:** base method ใหม่ `findByIdFromPrimary(id, relations)` (`libs/common`) = query builder `setFindOptions({ where, relations, comment: PRIMARY_READ_COMMENT })` + `getOne()` · `PRIMARY_READ_COMMENT = 'NO LOAD BALANCE'` → TypeORM ใส่ `/* NO LOAD BALANCE */` หน้า SQL ซึ่ง pgpool ส่งไป primary (วัด 12/12 · ไม่มี comment ตก standby 8/12) · `print()` ใช้ตัวนี้
+- **กับดัก:** `findOne({ comment })` **ไม่พอ** — `findOne` ใส่ `take: 1` เอง และเมื่อ join collection (`items`) TypeORM แตกเป็น `SELECT DISTINCT … FROM (<query ที่มี comment>)` ก่อน ซึ่ง**ไม่ได้ขึ้นต้นด้วย comment** จึงยังตก standby ได้ (ดู SQL จริงแล้ว: findOne 2 statement, `getOne()` ไม่มี take 1 statement)
+- **ทำซ้ำบนโดเมนจริงไม่ได้:** ก่อนแก้ สร้างใบแล้วพิมพ์ทันที 10/10 ผ่าน และสร้างแล้ว GET ทันที 25/25 ผ่าน (ต่างจาก PUT ของ inventory-bc ที่ได้ 404 18/25) — น่าจะเพราะ connection ใน pool ของ finance-bc เคย write แล้วทั้งหมดจึงถูกปักไว้ที่ primary · smoke ใหม่ `receipt-print-right-after-create` จึงเป็นตัวกันถอยหลัง ไม่ใช่ตัวพิสูจน์
+- **ใช้ที่ไหนได้อีก:** การอ่านที่ "ไม่พบ" แล้วกลายเป็นบัคที่ผู้ใช้เห็น เช่น #33 (POS payments lookup ของ sales-bc) · อย่าใช้พร่ำเพรื่อ ทุกครั้งที่ใช้คือภาระของ primary ที่รับ write ทั้งหมดอยู่แล้ว
+- **deploy:** ไม่มี migration / สิทธิ์ใหม่ · แก้ `libs/common` (เพิ่มอย่างเดียว) → ทุก BC redeploy
+
 ### 2026-12-03 · บิลพัก POS เปิดกลับมาได้ครบ: ผู้ซื้อบนใบลดหนี้ + ข้อมูลบิลเดิมของบรรทัดคืน (BE-57, `feat/be-57-held-pos-sale-restore-fidelity` จาก main `9cbf098c`) ✅ **`pnpm verify sales-bc` ครบ 6 ขั้นบน local · ยังไม่ commit**
 
 - **ทำไม:** ผู้ใช้สั่ง 2026-12-03 ว่าบิลพักต้องแสดงกลับมาได้เหมือนเดิม แม้ข้ามวันหรือข้ามเครื่อง · BE-56 รับผู้ซื้อตอน `/complete` อย่างเดียว และบรรทัดคืนที่โหลดกลับมาเหลือแค่ `return_of_pos_sale_item_id`
@@ -3293,6 +3302,7 @@ curl -s -X POST https://erp-api.<domain>/auth/v1/auth/login \
     transaction (TypeORM อ่านผ่าน `connection.manager`) จึงโดนกลไกเดียวกันแม้อยู่ใน service เดียว — PUT ทันทีหลัง POST ได้ 404 ถึง 18/25 ครั้งบนโดเมนจริง ·
     ตอนนี้อ่านด้วย `findOneBy` บน repository ของ transaction · **ห้ามใช้ `preload()` ในโค้ดใหม่** (`.claude/rules/data-access.md`) ·
     การอ่านใน transaction หลัง write หรือหลัง volatile function (เช่น advisory lock) ไป primary เสมอ — ที่ยังเหลือคือการอ่านแบบ autocommit/ข้าม connection
+    **อ่านแบบ autocommit ที่ต้องเห็นข้อมูลล่าสุดจริง ๆ (2026-12-04, #34):** `findByIdFromPrimary()` ของ base — SQL ขึ้นต้น `/* NO LOAD BALANCE */` ให้ pgpool ส่งไป primary · ใช้เฉพาะจุดที่ "ไม่พบ" เป็นบัคที่ผู้ใช้เห็น
 22. **(จาก 2026-11-02, #6) `total_qty` ของ `/stock-balances` ไม่ใช่ "ขายได้"** — นับ `available_qty` ของ
     **ทุกล็อตรวมที่หมดอายุแล้ว** (ส่วนนั้นแยกบอกใน `expired_qty`) แต่ `postIssue()` ข้ามล็อตหมดอายุทิ้ง
     (srs-p3 §06 "RULE · EXPIRY FILTER") · smoke POS 7 ตัวเลือกสินค้าด้วย `total_qty >= n` แล้วไปเจอสินค้าที่ทุกหน่วย
