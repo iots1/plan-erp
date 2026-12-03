@@ -234,6 +234,15 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **deploy:** finance-bc เท่านั้นสำหรับตัวเลข · **อัปโหลดแม่แบบ `vat-return.html` ใหม่หลัง deploy** (แถวเดิมไม่แสดงหมายเหตุ แต่ตัวเลขถูก) · ไม่มี migration ไม่มีสิทธิ์ใหม่ · FE-63 ทำต่อได้
 - **ยังย้อนแก้เดือนเดิมได้ (นอกขอบเขต):** BE-18a แก้บิลทับเลข (มติ ค(3)) · ออกใบลง `document_date` ย้อนหลัง · ฝั่งภาษีซื้อ `ap_invoices` ที่ยกเลิกข้ามเดือน (รูปเดียวกัน ยังไม่แก้)
 
+### 2026-12-03 · ภ.พ.30 มี endpoint รายใบของเดือนภาษี (BE-61 ส่วนแรก: ข้อ 1, 2, 4, 6 ของตาราง "แจ้ง backend", `feat/be-61-vat-return-period-documents` จาก main `9cbf098c`) ✅ **`pnpm verify finance-bc` ครบ 6 ขั้นบน local · `tsc -p tsconfig.json` 0 · `check:branch` 0 · commit `e17a2c7f` `af1eb546` · erp-api PR #93 · plan-erp PR #66 · ยังไม่ merge/deploy**
+
+- **สัญญา:** `GET /vat-returns/sales-documents` · `/purchase-documents?year=&month=&page=&limit=` (`vat_return:view`) · `meta.totals` เท่ากับ `GET /vat-returns` · แถวขายมี `placement` (`current`/`voided_later`/`prior_month_void`), `voided_at`, snapshot ผู้ซื้อ, `replaces_document_number` · `prior_month_voids[]` เพิ่ม `customer_name`/`customer_tax_id`/`customer_branch_type`/`customer_branch_code`
+- **กติกาอยู่ที่เดียว:** `collectVatPeriod()` คืนทั้งยอดและรายการจากลูปเดียว (`sumVatBucketsForPeriod` เหลือคืนครึ่งยอด) · แบ่งหน้าในหน่วยความจำ เพราะยอดต้องอ่านทุกแถวอยู่แล้ว
+- **swagger:** `ReceiptResponseDTO`/`APInvoiceResponseDTO` ประกาศ field ที่ response ส่งจริงแต่ตกหล่น (สาขาผู้ซื้อ, `replaces_receipt_id`, `supplier_tax_id` ฯลฯ) · `APInvoiceResponseDTO` เปลี่ยน `supplier_name_th/_en`, `remark_th/_en` เป็น `supplier_name`/`remark` `{ th, en }` ตาม response จริง
+- **ไม่มี migration ไม่มีสิทธิ์ใหม่** · deploy finance-bc อย่างเดียว
+- **ยังไม่ทำ:** สาขาผู้ขายบนใบตั้งหนี้ (ข้อ 3) · grant สิทธิ์หน้า ภ.พ.30 (ข้อ 5) · การเลือกใบในรายงานตรวจสอบ · ภาษีซื้อยกเลิกข้ามเดือน (BE-58)
+- **พบระหว่างทำ:** `prior_month_voids[]` (และจำนวนใบในหมายเหตุใบพิมพ์) นับใบที่ไม่มี VAT ซึ่ง void ข้ามเดือนด้วย (ยอด 0) — รายการ `sales-documents` ไม่นับ จำนวนแถวจึงอาจไม่เท่ากัน
+
 ### 2026-12-03 · ช่องชื่อ-ที่อยู่ผู้ซื้อ (ไม่บังคับ) บนใบลดหนี้ของบิลเปลี่ยนสินค้าที่บิลเดิมเป็นขาจร + `<title>` แท็บ PDF ใบลดหนี้ A4 (BE-56, `feat/be-56-exchange-credit-note-buyer` จาก main `5ea8b7d4` หลัง BE-54 merge) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง sales-bc · finance-bc · report-bc · `tsc -p tsconfig.json` 0 · `seed --dry-run` 15/15 · ยังไม่ commit**
 
 - **ทำไม:** ใบลดหนี้ต้องมีชื่อ-ที่อยู่ผู้ซื้อ (ม.86/10 · REF §7) แต่บิลใบย่อขาจรไม่มีผู้ซื้อ · หน้ารับคืน POS (BE-07) มีช่อง `buyer_name`/`buyer_address` ไม่บังคับอยู่แล้ว ใบลดหนี้อัตโนมัติของบิลเปลี่ยนสินค้า (BE-54) ยังไม่มี · มติผู้ใช้ 2026-12-02: ไม่บังคับ แบบเดียวกับ BE-07 · ใช้เฉพาะเมื่อบิลเดิมไม่มีลูกค้า
