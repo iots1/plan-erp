@@ -117,7 +117,7 @@
                 <tr><td>name_th</td><td><span style="color:#15803D">✓</span></td><td>ชื่อกลุ่ม (ไทย)</td></tr>
                 <tr><td>name_en</td><td><span style="color:var(--muted)">–</span></td><td>ชื่อกลุ่ม (อังกฤษ) — <b>ไม่บังคับ</b> (2026-10-26) · ไม่ส่ง/ส่ง <span class="mono text-[12px]">null</span> = เก็บ <span class="mono text-[12px]">NULL</span></td></tr>
                 <tr><td>is_group</td><td><span style="color:#15803D">✓</span></td><td>node (true) / leaf (false) — <b>เฉพาะ leaf</b> ที่ผูกสินค้าได้</td></tr>
-                <tr><td>parent_item_group_id</td><td><span style="color:var(--muted)">–</span></td><td>กลุ่มแม่ (null = root)</td></tr>
+                <tr><td>parent_item_group_id</td><td><span style="color:var(--muted)">–</span></td><td>กลุ่มแม่ — <b>ไม่ส่ง หรือ <span class="mono text-[12px]">null</span> = root</b> (แก้ 2026-12-02, #13: เดิมการไม่ส่งฟิลด์ไปค้นกลุ่มแม่ด้วย id ว่าง ซึ่ง TypeORM ตัดเงื่อนไขทิ้งแล้วได้กลุ่มแรกในตาราง → 400 หรือ 201 แล้วแต่ข้อมูล) · กลุ่มแม่ต้องเป็น node (<span class="mono text-[12px]">is_group=true</span>)</td></tr>
                 <tr><td>lft · rgt</td><td><span style="color:var(--muted)">sys</span></td><td>ระบบคำนวณเอง (nested-set) ตอน insert/move</td></tr>
               </tbody>
             </table>
