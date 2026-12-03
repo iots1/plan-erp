@@ -234,7 +234,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **deploy:** finance-bc เท่านั้นสำหรับตัวเลข · **อัปโหลดแม่แบบ `vat-return.html` ใหม่หลัง deploy** (แถวเดิมไม่แสดงหมายเหตุ แต่ตัวเลขถูก) · ไม่มี migration ไม่มีสิทธิ์ใหม่ · FE-63 ทำต่อได้
 - **ยังย้อนแก้เดือนเดิมได้ (นอกขอบเขต):** BE-18a แก้บิลทับเลข (มติ ค(3)) · ออกใบลง `document_date` ย้อนหลัง · ฝั่งภาษีซื้อ `ap_invoices` ที่ยกเลิกข้ามเดือน (รูปเดียวกัน ยังไม่แก้)
 
-### 2026-12-03 · ภ.พ.30 มี endpoint รายใบของเดือนภาษี (BE-61 ส่วนแรก: ข้อ 1, 2, 4, 6 ของตาราง "แจ้ง backend", `feat/be-61-vat-return-period-documents` จาก main `9cbf098c`) ✅ **`pnpm verify finance-bc` ครบ 6 ขั้นบน local · `tsc -p tsconfig.json` 0 · ยังไม่ commit/merge/deploy**
+### 2026-12-03 · ภ.พ.30 มี endpoint รายใบของเดือนภาษี (BE-61 ส่วนแรก: ข้อ 1, 2, 4, 6 ของตาราง "แจ้ง backend", `feat/be-61-vat-return-period-documents` จาก main `9cbf098c`) ✅ **`pnpm verify finance-bc` ครบ 6 ขั้นบน local · `tsc -p tsconfig.json` 0 · `check:branch` 0 · commit `e17a2c7f` `af1eb546` · erp-api PR #93 · plan-erp PR #66 · ยังไม่ merge/deploy**
 
 - **สัญญา:** `GET /vat-returns/sales-documents` · `/purchase-documents?year=&month=&page=&limit=` (`vat_return:view`) · `meta.totals` เท่ากับ `GET /vat-returns` · แถวขายมี `placement` (`current`/`voided_later`/`prior_month_void`), `voided_at`, snapshot ผู้ซื้อ, `replaces_document_number` · `prior_month_voids[]` เพิ่ม `customer_name`/`customer_tax_id`/`customer_branch_type`/`customer_branch_code`
 - **กติกาอยู่ที่เดียว:** `collectVatPeriod()` คืนทั้งยอดและรายการจากลูปเดียว (`sumVatBucketsForPeriod` เหลือคืนครึ่งยอด) · แบ่งหน้าในหน่วยความจำ เพราะยอดต้องอ่านทุกแถวอยู่แล้ว
