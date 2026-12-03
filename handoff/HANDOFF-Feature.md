@@ -217,7 +217,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-12-03 · ช่องชื่อ-ที่อยู่ผู้ซื้อ (ไม่บังคับ) บนใบลดหนี้ของบิลเปลี่ยนสินค้าที่บิลเดิมเป็นขาจร + `<title>` แท็บ PDF ใบลดหนี้ A4 (BE-56, `feat/be-56-exchange-credit-note-buyer` จาก main `8ff41d14` หลัง BE-54 merge) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง sales-bc · finance-bc · report-bc · `tsc -p tsconfig.json` 0 · `seed --dry-run` 15/15 · ยังไม่ commit**
+### 2026-12-03 · ช่องชื่อ-ที่อยู่ผู้ซื้อ (ไม่บังคับ) บนใบลดหนี้ของบิลเปลี่ยนสินค้าที่บิลเดิมเป็นขาจร + `<title>` แท็บ PDF ใบลดหนี้ A4 (BE-56, `feat/be-56-exchange-credit-note-buyer` จาก main `5ea8b7d4` หลัง BE-54 merge) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง sales-bc · finance-bc · report-bc · `tsc -p tsconfig.json` 0 · `seed --dry-run` 15/15 · ยังไม่ commit**
 
 - **ทำไม:** ใบลดหนี้ต้องมีชื่อ-ที่อยู่ผู้ซื้อ (ม.86/10 · REF §7) แต่บิลใบย่อขาจรไม่มีผู้ซื้อ · หน้ารับคืน POS (BE-07) มีช่อง `buyer_name`/`buyer_address` ไม่บังคับอยู่แล้ว ใบลดหนี้อัตโนมัติของบิลเปลี่ยนสินค้า (BE-54) ยังไม่มี · มติผู้ใช้ 2026-12-02: ไม่บังคับ แบบเดียวกับ BE-07 · ใช้เฉพาะเมื่อบิลเดิมไม่มีลูกค้า
 - **สัญญา:** `POST /pos-sales` และ `POST /pos-sales/:id/complete` รับ `credit_note_buyer_name` (≤ 255) / `credit_note_buyer_address` (≤ 1000) ไม่บังคับ · บิลเดิมมีลูกค้า → ใช้ของลูกค้า ค่าที่ส่งถูกเพิกเฉย (ไม่ error) · บิลไม่มีใบลดหนี้ → เพิกเฉย · บิลพักรับตอน `/complete` เท่านั้น (ไม่เก็บตอนพัก ไม่มีคอลัมน์ใหม่ในบิลพัก)
