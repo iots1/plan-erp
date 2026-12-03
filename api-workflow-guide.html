@@ -2077,6 +2077,8 @@ sequenceDiagram
             <thead><tr><th>Method · Endpoint</th><th>สิทธิ์</th><th>ผลที่เกิด</th></tr></thead>
             <tbody>
               <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/vat-returns?year=&amp;month=</td><td class="mono text-[11px]">vat_return:view</td><td>ภาษีขาย/ภาษีซื้อ/ยอดสุทธิของเดือนนั้น</td></tr>
+              <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/vat-returns/sales-documents?year=&amp;month=&amp;page=&amp;limit=</td><td class="mono text-[11px]">vat_return:view</td><td>ใบกำกับภาษีรายใบที่ประกอบภาษีขายของเดือน (BE-61)</td></tr>
+              <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/vat-returns/purchase-documents?year=&amp;month=&amp;page=&amp;limit=</td><td class="mono text-[11px]">vat_return:view</td><td>ใบตั้งหนี้ผู้ขายรายใบที่ประกอบภาษีซื้อของเดือน (BE-61)</td></tr>
               <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/vat-returns/print</td><td class="mono text-[11px]">vat_return:print</td><td>พิมพ์แบบ ภ.พ.30 (ช่อง 1-16) ของเดือนนั้น → presigned URL ของ PDF · body คือ <span class="mono text-[12px]">{ year, month }</span> ไม่ใช่ id เพราะไม่มีแถวเอกสารให้อ้าง</td></tr>
             </tbody>
           </table>
@@ -2098,6 +2100,8 @@ sequenceDiagram
   <span class="s">"prior_month_voids"</span>: [
     { <span class="s">"receipt_id"</span>: <span class="s">"…"</span>, <span class="s">"document_number"</span>: <span class="s">"ABB-2026-00042"</span>, <span class="s">"document_type"</span>: <span class="s">"ABB_TAX_INVOICE"</span>,
       <span class="s">"document_date"</span>: <span class="s">"2026-07-28T03:00:00.000Z"</span>, <span class="s">"voided_at"</span>: <span class="s">"2026-08-10T04:12:00.000Z"</span>,
+      <span class="s">"customer_name"</span>: { <span class="s">"th"</span>: <span class="k">null</span>, <span class="s">"en"</span>: <span class="k">null</span> }, <span class="s">"customer_tax_id"</span>: <span class="k">null</span>,   <span class="c">// BE-61: snapshot ผู้ซื้อ</span>
+      <span class="s">"customer_branch_type"</span>: <span class="k">null</span>, <span class="s">"customer_branch_code"</span>: <span class="k">null</span>,
       <span class="s">"standard_vat_price"</span>: <span class="t">-100</span>, <span class="s">"zero_vat_price"</span>: <span class="t">0</span>, <span class="s">"exempt_vat_price"</span>: <span class="t">0</span>, <span class="s">"vat_amount"</span>: <span class="t">-7</span> }
   ],
   <span class="s">"purchases_standard_vat_price"</span>: <span class="t">0</span>,
@@ -2116,6 +2120,26 @@ sequenceDiagram
             หน้าจอที่ใช้ endpoint นี้ควร<b>บันทึก/พิมพ์ตัวเลขไว้เอง ณ เวลาที่ยื่นจริง</b> (ยังไม่มี state ฝั่ง backend ให้) ·
             เดือนตัดตามปฏิทิน Asia/Bangkok ของ <span class="mono text-[12px]">document_date</span> ไม่ใช่วันที่บันทึกเข้าระบบ
           </p>
+        </div>
+        <div class="code p-5 mb-4" id="vat-return-period-documents">
+<pre><span class="c">// GET /finance-bc/v1/vat-returns/sales-documents?year=2026&amp;month=8&amp;page=1&amp;limit=20   (BE-61)</span>
+<span class="c">// data[].attributes — ยอดมีเครื่องหมายแล้ว (ใบลดหนี้ติดลบ)</span>
+{ <span class="s">"receipt_id"</span>: <span class="s">"…"</span>, <span class="s">"document_number"</span>: <span class="s">"INV-2026-00051"</span>, <span class="s">"document_type"</span>: <span class="s">"FULL_TAX_INVOICE"</span>,
+  <span class="s">"document_date"</span>: <span class="s">"2026-08-12T03:00:00.000Z"</span>,
+  <span class="s">"placement"</span>: <span class="s">"current"</span>,             <span class="c">// current | voided_later | prior_month_void</span>
+  <span class="s">"voided_at"</span>: <span class="k">null</span>,
+  <span class="s">"customer_name"</span>: { <span class="s">"th"</span>: <span class="s">"บริษัท ตัวอย่าง จำกัด"</span>, <span class="s">"en"</span>: <span class="k">null</span> }, <span class="s">"customer_tax_id"</span>: <span class="s">"0105558000001"</span>,
+  <span class="s">"customer_branch_type"</span>: <span class="s">"branch"</span>, <span class="s">"customer_branch_code"</span>: <span class="s">"00001"</span>,
+  <span class="s">"replaces_receipt_id"</span>: <span class="s">"…"</span>, <span class="s">"replaces_document_number"</span>: <span class="s">"ABB-2026-00040"</span>,
+  <span class="s">"standard_vat_price"</span>: <span class="t">100</span>, <span class="s">"zero_vat_price"</span>: <span class="t">0</span>, <span class="s">"exempt_vat_price"</span>: <span class="t">0</span>, <span class="s">"vat_amount"</span>: <span class="t">7</span> }
+<span class="c">// meta.totals = ยอดทั้งเดือน เท่ากับ GET /vat-returns</span>
+<span class="c">// { "sales_standard_vat_price": 600, "sales_zero_vat_price": 0, "sales_exempt_vat_price": 360.8, "output_vat": 42 }</span>
+
+<span class="c">// GET /finance-bc/v1/vat-returns/purchase-documents — data[].attributes</span>
+<span class="c">// ap_invoice_id, document_number, vendor_document_number, document_type, document_date,</span>
+<span class="c">// placement ("current"), voided_at (null), supplier_name {th,en}, supplier_tax_id,</span>
+<span class="c">// standard_vat_price, zero_vat_price, exempt_vat_price, vat_amount</span>
+<span class="c">// meta.totals: purchases_standard_vat_price, purchases_zero_vat_price, purchases_exempt_vat_price, input_vat</span></pre>
         </div>
         <div class="rulebox mb-4">
           <div class="rc mb-1">void ใบของเดือนก่อน ไม่ย้อนไปแก้เดือนก่อน — หักในเดือนที่ void (BE-55 · 2026-12-03)</div>
