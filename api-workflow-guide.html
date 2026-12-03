@@ -2089,7 +2089,17 @@ sequenceDiagram
   <span class="s">"sales_standard_vat_price"</span>:     <span class="t">600</span>,   <span class="c">// ยอดขาย standard-rated (ฐานภาษี ไม่รวม VAT)</span>
   <span class="s">"sales_zero_vat_price"</span>:         <span class="t">0</span>,
   <span class="s">"sales_exempt_vat_price"</span>:       <span class="t">360.8</span>,
-  <span class="s">"output_vat"</span>:                   <span class="t">42</span>,     <span class="c">// ภาษีขาย</span>
+  <span class="s">"output_vat"</span>:                   <span class="t">42</span>,     <span class="c">// ภาษีขาย — รวมรายการปรับปรุงด้านล่างแล้ว</span>
+  <span class="c">// BE-55: ส่วนที่มาจากใบของเดือนก่อนที่ถูก void ในเดือนนี้ (รวมอยู่ในยอดข้างบนแล้ว · 0 หรือติดลบ)</span>
+  <span class="s">"sales_prior_month_void_standard_vat_price"</span>: <span class="t">-100</span>,
+  <span class="s">"sales_prior_month_void_zero_vat_price"</span>:     <span class="t">0</span>,
+  <span class="s">"sales_prior_month_void_exempt_vat_price"</span>:   <span class="t">0</span>,
+  <span class="s">"output_vat_prior_month_void"</span>:               <span class="t">-7</span>,
+  <span class="s">"prior_month_voids"</span>: [
+    { <span class="s">"receipt_id"</span>: <span class="s">"…"</span>, <span class="s">"document_number"</span>: <span class="s">"ABB-2026-00042"</span>, <span class="s">"document_type"</span>: <span class="s">"ABB_TAX_INVOICE"</span>,
+      <span class="s">"document_date"</span>: <span class="s">"2026-07-28T03:00:00.000Z"</span>, <span class="s">"voided_at"</span>: <span class="s">"2026-08-10T04:12:00.000Z"</span>,
+      <span class="s">"standard_vat_price"</span>: <span class="t">-100</span>, <span class="s">"zero_vat_price"</span>: <span class="t">0</span>, <span class="s">"exempt_vat_price"</span>: <span class="t">0</span>, <span class="s">"vat_amount"</span>: <span class="t">-7</span> }
+  ],
   <span class="s">"purchases_standard_vat_price"</span>: <span class="t">0</span>,
   <span class="s">"purchases_zero_vat_price"</span>:     <span class="t">0</span>,
   <span class="s">"purchases_exempt_vat_price"</span>:   <span class="t">0</span>,
@@ -2105,6 +2115,20 @@ sequenceDiagram
             ย้อนหลัง (เช่น เพิ่มใบลดหนี้เดือนก่อน) เรียกซ้ำจะได้ตัวเลขใหม่ที่ต่างจากที่เคยยื่นไปแล้ว —
             หน้าจอที่ใช้ endpoint นี้ควร<b>บันทึก/พิมพ์ตัวเลขไว้เอง ณ เวลาที่ยื่นจริง</b> (ยังไม่มี state ฝั่ง backend ให้) ·
             เดือนตัดตามปฏิทิน Asia/Bangkok ของ <span class="mono text-[12px]">document_date</span> ไม่ใช่วันที่บันทึกเข้าระบบ
+          </p>
+        </div>
+        <div class="rulebox mb-4">
+          <div class="rc mb-1">void ใบของเดือนก่อน ไม่ย้อนไปแก้เดือนก่อน — หักในเดือนที่ void (BE-55 · 2026-12-03)</div>
+          <p class="text-[13.5px]">
+            ใบขายที่ถูก void ในเดือนหลัง (void บิล POS, แปลงใบย่อเป็นใบเต็มรูป BE-06, ยกเลิกใบรับคืน BE-07, <span class="mono text-[12px]">POST /receipts/:id/void</span>)
+            <b>ยังนับในเดือนของ <span class="mono text-[12px]">document_date</span></b> — ภ.พ.30 ของเดือนที่ยื่นไปแล้วจึงได้ตัวเลขเดิม —
+            และ<b>ถูกหักออกในเดือนของ <span class="mono text-[12px]">voided_at</span></b> เป็นรายการปรับปรุง (ใบลดหนี้ที่ void = บวกกลับ) ·
+            ใบที่ออกและ void ในเดือนเดียวกันไม่นับเลยเหมือนเดิม ·
+            ยอด <span class="mono text-[12px]">sales_*</span>/<span class="mono text-[12px]">output_vat</span>/<span class="mono text-[12px]">net_payable</span> รวมรายการปรับปรุงแล้ว (ตัวเลขที่ลงแบบ) —
+            ฟิลด์ <span class="mono text-[12px]">*_prior_month_void*</span> และ <span class="mono text-[12px]">prior_month_voids[]</span> มีไว้แสดงที่มาเท่านั้น <b>ห้ามบวกซ้ำ</b> ·
+            ใบพิมพ์ของเดือนที่มีรายการนี้มีหมายเหตุบอกจำนวนใบ เลขที่ และยอดที่หัก (param <span class="mono text-[12px]">prior_month_void_note_lines</span>) ·
+            ยังย้อนแก้เดือนเดิมได้: แก้บิล POS ทับเลขเดิม (BE-18a), ออกใบลงวันที่ย้อนหลัง, ยกเลิกใบซื้อข้ามเดือน (ฝั่งภาษีซื้อ) ·
+            กติกาเต็ม: <a href="srs-p5.html#p5-vat-return-cross-month-void" style="color:var(--teal);text-decoration:underline">SRS P5 — RULE · BE-55</a>
           </p>
         </div>
         <div class="rulebox mb-8">
