@@ -56,7 +56,7 @@
         </h1>
         <p class="mt-6 text-[#C6D4EA] text-[15.5px] max-w-2xl leading-relaxed">
           <span class="mono text-[13px]">infrastructure/caddy/</span> ให้ BE/FE เรียกทุก BC ผ่าน
-          <span class="mono text-[13px]">http://erp-api.internal/&lt;bc-prefix&gt;/v1/...</span> เดียว
+          <span class="mono text-[13px]">https://erp-api.internal/&lt;bc-prefix&gt;/v1/...</span> เดียว
           แทนการจำ <span class="mono text-[13px]">localhost:3001..3008</span> — และ Caddy ตัวเดียวกันนี้
           ยังเป็น<b>ทางเลือกที่เบากว่า Kong</b> สำหรับลูกค้าที่เครื่องจำกัดทรัพยากรตอน deploy จริงด้วย
         </p>
@@ -96,7 +96,7 @@
           <table class="d">
             <thead><tr><th>ไม่มี Caddy</th><th>มี Caddy</th></tr></thead>
             <tbody>
-              <tr><td>จำ 8 พอร์ต: <span class="mono text-[12px]">localhost:3001..3008</span></td><td>โดเมนเดียว: <span class="mono text-[12px]">http://erp-api.internal</span></td></tr>
+              <tr><td>จำ 8 พอร์ต: <span class="mono text-[12px]">localhost:3001..3008</span></td><td>โดเมนเดียว: <span class="mono text-[12px]">https://erp-api.internal</span></td></tr>
               <tr><td>FE ต้อง config base URL แยกทีละ BC</td><td>ทุก BC อยู่ใต้ path เดียวกัน — เปลี่ยนแค่ prefix</td></tr>
               <tr><td>CORS ข้าม origin ทุกครั้งที่ข้าม BC</td><td>ทุก request มาจาก origin เดียว (โดเมน Caddy)</td></tr>
               <tr><td>ต้องคอยเช็คว่า BC ไหน "รันอยู่พอร์ตอะไร" หลัง merge ใหม่</td><td>รัน <span class="mono text-[12px]">pnpm caddy:generate</span> ครั้งเดียว รู้ทันที (มี warning ถ้า map ไม่ได้)</td></tr>
@@ -150,11 +150,20 @@ brew install caddy
           <div class="code p-4 mb-2">
 <pre>pnpm caddy:generate</pre>
           </div>
-          <p class="text-sm" style="color:var(--ink-soft)">
+          <p class="text-sm mb-3" style="color:var(--ink-soft)">
             อ่าน <span class="mono text-[12px]">.env</span> รากโปรเจกต์แล้วเขียน <span class="mono text-[12px]">infrastructure/caddy/Caddyfile</span>
             (gitignored — ต่างคนต่างมีของตัวเองตาม <span class="mono text-[12px]">.env</span> ของเครื่องนั้น) พร้อม log ว่า
             map ได้กี่ route + warning ถ้ามี <span class="mono text-[12px]">*_MODULE_HTTP_PORT</span> ตัวไหน map prefix ไม่ได้
           </p>
+          <div class="edge">
+            <div class="tag mb-1">HTTPS อย่างเดียว — trust CA ครั้งแรก</div>
+            <p class="text-[13px]">
+              โดเมนในเครื่องเสิร์ฟเป็น <span class="mono text-[12px]">https://</span> เท่านั้น (<span class="mono text-[12px]">local_certs</span> — cert ออกโดย CA ของ Caddy เอง)
+              และ <span class="mono text-[12px]">http://</span> จะถูก redirect ไป https · การรัน <span class="mono text-[12px]">pnpm caddy:run</span> ครั้งแรก Caddy จะขอรหัสผ่านเครื่องหนึ่งครั้งเพื่อติดตั้ง root CA
+              (พลาดไปสั่ง <span class="mono text-[12px]">caddy trust</span> เอง) · Firefox ใช้ store ของตัวเอง ต้อง <span class="mono text-[12px]">brew install nss</span> แล้ว <span class="mono text-[12px]">caddy trust</span> ซ้ำ ·
+              client ฝั่ง Node ไม่อ่าน keychain ต้อง <span class="mono text-[12px]">export NODE_EXTRA_CA_CERTS="$HOME/Library/Application Support/Caddy/pki/authorities/local/root.crt"</span>
+            </p>
+          </div>
         </div>
       </section>
 
@@ -163,7 +172,7 @@ brew install caddy
       <!-- ========== 03 DAILY USE ========== -->
       <section id="dailyuse" class="section pt-14 pb-4">
         <div class="eyebrow text-[var(--accent)] mb-3">03 — ใช้งานประจำวัน</div>
-        <h2 class="display text-3xl mb-6">3 คำสั่งที่ต้องรู้</h2>
+        <h2 class="display text-3xl mb-6">คำสั่งที่ต้องรู้</h2>
 
         <div class="card overflow-hidden mb-6">
           <table class="d">
@@ -171,7 +180,9 @@ brew install caddy
             <tbody>
               <tr><td class="mono text-[12px]">pnpm caddy:generate</td><td>generate ครั้งเดียว หลังแก้ <span class="mono text-[12px]">.env</span> (เพิ่ม/ลบ BC, เปลี่ยนพอร์ต/prefix)</td></tr>
               <tr><td class="mono text-[12px]">pnpm caddy:watch</td><td>เปิดทิ้งไว้ระหว่าง dev — regenerate อัตโนมัติทุกครั้งที่ save <span class="mono text-[12px]">.env</span></td></tr>
-              <tr><td class="mono text-[12px]">pnpm caddy:run</td><td>generate ครั้งเดียว + สตาร์ท Caddy รอรับ request ทันที (foreground — ต้องเปิด terminal ทิ้งไว้)</td></tr>
+              <tr><td class="mono text-[12px]">pnpm caddy:run</td><td>generate ครั้งเดียว + สตาร์ท Caddy รอรับ request ทันที (foreground — ต้องเปิด terminal ทิ้งไว้) · ถ้ารันใน terminal จะถามว่าจะเปิด ngrok tunnel ไหม</td></tr>
+              <tr><td class="mono text-[12px]">pnpm caddy:run --ngrok</td><td>เหมือนข้างบน แต่เปิด tunnel เลยโดยไม่ถาม (<span class="mono text-[12px]">--no-ngrok</span> = ไม่เปิดและไม่ถาม)</td></tr>
+              <tr><td class="mono text-[12px]">pnpm caddy:run --ngrok-no-auth</td><td>เปิด tunnel <b>โดยไม่มี credential</b> (ใช้เมื่อผู้เรียกต้องส่ง <span class="mono text-[12px]">Authorization: Bearer</span> เอง) — ดูหัวข้อ ngrok ด้านล่าง</td></tr>
             </tbody>
           </table>
         </div>
@@ -186,14 +197,14 @@ brew install caddy
           <table class="d">
             <thead><tr><th>BC</th><th>Prefix</th><th>ตัวอย่าง URL ผ่าน Caddy</th></tr></thead>
             <tbody>
-              <tr><td>auth</td><td class="mono text-[12px]">auth/v1</td><td class="mono text-[12px]">http://erp-api.internal/auth/v1/login</td></tr>
-              <tr><td>iam</td><td class="mono text-[12px]">iam/v1</td><td class="mono text-[12px]">http://erp-api.internal/iam/v1/users</td></tr>
-              <tr><td>inventory-bc</td><td class="mono text-[12px]">inventory-bc/v1</td><td class="mono text-[12px]">http://erp-api.internal/inventory-bc/v1/products</td></tr>
-              <tr><td>supplier-bc</td><td class="mono text-[12px]">supplier-bc/v1</td><td class="mono text-[12px]">http://erp-api.internal/supplier-bc/v1/suppliers</td></tr>
-              <tr><td>sales-bc</td><td class="mono text-[12px]">sales-bc/v1</td><td class="mono text-[12px]">http://erp-api.internal/sales-bc/v1/quotations</td></tr>
-              <tr><td>finance-bc</td><td class="mono text-[12px]">finance-bc/v1</td><td class="mono text-[12px]">http://erp-api.internal/finance-bc/v1/receipts</td></tr>
-              <tr><td>report-bc</td><td class="mono text-[12px]">report-bc/v1</td><td class="mono text-[12px]">http://erp-api.internal/report-bc/v1/print-templates</td></tr>
-              <tr><td>storage</td><td class="mono text-[12px]">storage/v1</td><td class="mono text-[12px]">http://erp-api.internal/storage/v1/...</td></tr>
+              <tr><td>auth</td><td class="mono text-[12px]">auth/v1</td><td class="mono text-[12px]">https://erp-api.internal/auth/v1/login</td></tr>
+              <tr><td>iam</td><td class="mono text-[12px]">iam/v1</td><td class="mono text-[12px]">https://erp-api.internal/iam/v1/users</td></tr>
+              <tr><td>inventory-bc</td><td class="mono text-[12px]">inventory-bc/v1</td><td class="mono text-[12px]">https://erp-api.internal/inventory-bc/v1/products</td></tr>
+              <tr><td>supplier-bc</td><td class="mono text-[12px]">supplier-bc/v1</td><td class="mono text-[12px]">https://erp-api.internal/supplier-bc/v1/suppliers</td></tr>
+              <tr><td>sales-bc</td><td class="mono text-[12px]">sales-bc/v1</td><td class="mono text-[12px]">https://erp-api.internal/sales-bc/v1/quotations</td></tr>
+              <tr><td>finance-bc</td><td class="mono text-[12px]">finance-bc/v1</td><td class="mono text-[12px]">https://erp-api.internal/finance-bc/v1/receipts</td></tr>
+              <tr><td>report-bc</td><td class="mono text-[12px]">report-bc/v1</td><td class="mono text-[12px]">https://erp-api.internal/report-bc/v1/print-templates</td></tr>
+              <tr><td>storage</td><td class="mono text-[12px]">storage/v1</td><td class="mono text-[12px]">https://erp-api.internal/storage/v1/...</td></tr>
             </tbody>
           </table>
         </div>
@@ -202,8 +213,58 @@ brew install caddy
           <div class="rc mb-1">FE: ตั้ง base URL เดียวพอ</div>
           <p class="text-[13.5px]">
             ทุก BC อยู่ใต้โดเมนเดียวแล้ว — ฝั่ง frontend ตั้งค่าเดียว เช่น
-            <span class="mono text-[12px]">NEXT_PUBLIC_API_ORIGIN=http://erp-api.internal</span> แล้วต่อ path เอาเอง
+            <span class="mono text-[12px]">NEXT_PUBLIC_API_ORIGIN=https://erp-api.internal</span> แล้วต่อ path เอาเอง
             (<span class="mono text-[12px]">${'{'}ORIGIN{'}'}/inventory-bc/v1/products</span>) แทนที่จะมีตัวแปร origin แยกทีละ BC
+          </p>
+        </div>
+
+        <h3 class="font-semibold text-[16px] mt-10 mb-2">รันบาง BC ในเครื่อง ยืมที่เหลือจากเครื่องอื่น</h3>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-4 leading-[1.85]">
+          upstream ของแต่ละ route คือ <span class="mono text-[12px]">*_MODULE_MICROSERVICE_HOST</span> ของ BC นั้น — ตัวแปรเดียวกับที่
+          TCP client ใช้เรียกข้าม BC (<span class="mono text-[12px]">AppMicroservice</span> ใน <span class="mono text-[12px]">libs/common</span>)
+          ทำให้ HTTP ผ่าน Caddy กับ TCP ระหว่าง BC ชี้ที่เดียวกันเสมอ ค่าว่าง / <span class="mono text-[12px]">localhost</span> /
+          <span class="mono text-[12px]">0.0.0.0</span> = BC นั้นรันในเครื่องนี้ ส่วนค่าอื่น = Caddy proxy ไปที่ <span class="mono text-[12px]">&lt;host&gt;:&lt;*_MODULE_HTTP_PORT&gt;</span>
+          generator จะ log ทุก route ที่ไปเครื่องอื่น และใส่ comment <span class="mono text-[12px]">— remote</span> ไว้ใน Caddyfile
+        </p>
+        <div class="rulebox mb-6">
+          <div class="rc mb-1">เงื่อนไขของ BC ที่ยืมมา</div>
+          <p class="text-[13.5px]">
+            เครื่องปลายทางต้องเปิดพอร์ตเดียวกับ <span class="mono text-[12px]">.env</span> (HTTP + TCP) · ใช้ <span class="mono text-[12px]">SECRET_KEY</span> และ Redis ชุดเดียวกับผู้ออก token
+            (ทุก BC ตรวจ JWT เองแล้วอ่าน session จาก Redis) · <span class="mono text-[12px]">iam</span> ต้องถึงได้เสมอเพราะ <span class="mono text-[12px]">PermissionGuard</span> ถามทุก request ·
+            DB และ RabbitMQ ต้องชี้ชุดเดียวกัน ไม่งั้นเอกสารที่สร้างฝั่งหนึ่งอีกฝั่งมองไม่เห็นและ event ไม่ถึง consumer
+          </p>
+        </div>
+
+        <h3 class="font-semibold text-[16px] mt-10 mb-2">เปิดให้คนนอก network เรียกผ่าน ngrok</h3>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-4 leading-[1.85]">
+          <span class="mono text-[12px]">pnpm caddy:run</span> เปิด ngrok tunnel ไปที่ Caddy (<span class="mono text-[12px]">127.0.0.1:80</span>) ให้เมื่อตอบ <b>y</b> หรือส่ง
+          <span class="mono text-[12px]">--ngrok</span> แล้วพิมพ์ URL สาธารณะออกมา ngrok ส่ง <span class="mono text-[12px]">Host: &lt;tunnel-domain&gt;</span> มาที่ Caddy
+          ซึ่งเลือก site block ตาม Host — generator จึงใส่โดเมน ngrok (<span class="mono text-[12px]">*.ngrok-free.dev</span> ฯลฯ + <span class="mono text-[12px]">NGROK_DOMAIN</span> ถ้าตั้ง)
+          ไว้ใน site block เดียวกับ <span class="mono text-[12px]">erp-api.internal</span> ทุก route ทั้งที่รันในเครื่องและที่ยืมจากเครื่องอื่นจึงตอบผ่าน tunnel ได้เหมือนกัน
+          (ฝั่งผู้เรียกยังเป็น https ที่ ngrok · ส่วน ngrok → Caddy เป็น http บน loopback เท่านั้น เพราะ ngrok ทำ TLS ให้แล้ว) · ติดตั้ง <span class="mono text-[12px]">brew install ngrok</span> และ
+          <span class="mono text-[12px]">ngrok config add-authtoken &lt;token&gt;</span> ครั้งเดียว · Ctrl+C หยุด Caddy และ tunnel พร้อมกัน
+        </p>
+
+        <div class="card overflow-hidden mb-6">
+          <table class="d">
+            <thead><tr><th>.env / flag</th><th>ผล</th></tr></thead>
+            <tbody>
+              <tr><td class="mono text-[12px]">NGROK_BASIC_AUTH=&lt;user&gt;:&lt;password&gt;</td><td>tunnel เปิดและขอ login ชุดนี้ (ผ่าน ngrok traffic policy)</td></tr>
+              <tr><td>ไม่มี credential</td><td><b>ปฏิเสธ</b> — Caddy ยังรันต่อ และข้อความบอกว่าต้องตั้งอะไร</td></tr>
+              <tr><td class="mono text-[12px]">--ngrok-no-auth</td><td>เปิดโดยไม่มี auth (ชนะค่าใน <span class="mono text-[12px]">.env</span>) และเตือนถ้ามี route ที่ไปเครื่องอื่น</td></tr>
+              <tr><td>ค่าไม่ใช่ <span class="mono text-[12px]">&lt;user&gt;:&lt;password&gt;</span></td><td>ปฏิเสธ</td></tr>
+              <tr><td class="mono text-[12px]">NGROK_DOMAIN</td><td>ปักโดเมน static/custom ของ ngrok (ว่าง = สุ่ม URL ใหม่ทุกครั้ง)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="rulebox">
+          <div class="rc mb-1">tunnel เปิดทุก route หลัง Caddy — ไม่มี credential ไม่เปิดเป็นค่าเริ่มต้น</div>
+          <p class="text-[13.5px]">
+            endpoint ที่เป็น <span class="mono text-[12px]">@Public()</span> (login, refresh) ตอบทุกคนที่ถึง URL ได้ และ BC ในเครื่องมักใช้ DB ตามที่ <span class="mono text-[12px]">.env</span> ชี้
+            ซึ่งอาจเป็นชุดที่ใช้ร่วมกัน · <span class="mono text-[12px]">NGROK_BASIC_AUTH</span> ใช้ header <span class="mono text-[12px]">Authorization</span> จึงส่ง Bearer JWT ของตัวเองพร้อมกันไม่ได้ —
+            ถ้าต้องล็อกอินจริงผ่าน tunnel ให้ใช้ <span class="mono text-[12px]">--ngrok-no-auth</span> แจก URL เฉพาะคนที่ต้องใช้ ใช้ข้อมูลทดสอบเท่านั้น และปิด tunnel เมื่อเสร็จ ·
+            หน้าเว็บครั้งแรกจะเจอหน้าเตือนของ ngrok — API client ส่ง header <span class="mono text-[12px]">ngrok-skip-browser-warning: 1</span> เพื่อข้าม
           </p>
         </div>
       </section>
@@ -355,7 +416,7 @@ pnpm caddy:run</pre>
           <h3 class="font-semibold text-[16px] mb-2">โครงสร้าง Caddyfile สำหรับ domain สาธารณะ</h3>
           <p class="text-sm mb-3" style="color:var(--ink-soft)">
             ต่างจาก local dev (§02-04) 2 จุด: ใช้ domain จริงแทน <span class="mono text-[12px]">erp-api.internal</span>
-            และ<b>ไม่ต้องมี</b> <span class="mono text-[12px]">auto_https off</span> — ปล่อยให้ Caddy ขอ Let's Encrypt cert เอง:
+            และ<b>ไม่ต้องมี</b> <span class="mono text-[12px]">local_certs</span> — ปล่อยให้ Caddy ขอ Let's Encrypt cert เอง:
           </p>
           <div class="code p-4 mb-2">
 <pre><span class="c"># infrastructure/caddy/Caddyfile.prod — ตัวอย่าง ไม่ใช่ไฟล์ generate อัตโนมัติ</span>
@@ -380,7 +441,7 @@ erp-api.example.com {
               <span class="mono text-[12px]">scripts/generate-caddyfile.mjs</span> อ่าน <span class="mono text-[12px]">LOCAL_DOMAIN</span>
               จาก <span class="mono text-[12px]">.env</span> อยู่แล้ว — ตั้งค่านั้นเป็น domain จริงบนเครื่อง production
               (เช่น <span class="mono text-[12px]">LOCAL_DOMAIN=erp-api.example.com</span>) แล้วลบ/ปรับ block
-              <span class="mono text-[12px]">{'{'} auto_https off {'}'}</span> ที่ script เขียนให้เสมอ ก่อนตั้งเป็น production จริง —
+              <span class="mono text-[12px]">{'{'} local_certs {'}'}</span> ที่ script เขียนให้เสมอ (ไม่งั้น Caddy จะไม่ขอ cert จริงจาก Let's Encrypt) ก่อนตั้งเป็น production จริง —
               ยังไม่คุ้มที่จะแยก flag <span class="mono text-[12px]">--prod</span> ในตัว generator จนกว่าจะมีดีลจริงที่ใช้ path นี้
             </p>
           </div>
