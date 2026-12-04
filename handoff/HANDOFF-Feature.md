@@ -217,6 +217,13 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-04 · `synchronous_commit` กลับเป็น `on` บน primary · #14 ปิดโดยคง load balance ✅ **ทำบน cluster จริงแล้ว · ไม่มีโค้ดเปลี่ยน**
+
+- **ทำ:** ผู้ใช้รัน `ALTER SYSTEM RESET synchronous_commit` + `pg_reload_conf()` บน primary เอง ผ่าน psql (ไม่ restart) · ทั้ง 3 node เป็น `on | default` — standby เป็น default มาแต่แรก มีแค่ primary ที่ถูก `ALTER SYSTEM … off` ไว้เมื่อ 2026-10-06 · ปิดช่องทาง ① ของการเสีย commit ที่ยืนยันแล้ว (`HANDOFF-Infra-Durability-Replication.md` §0, §5.1)
+- **ทดสอบหลังเปลี่ยน (โดเมนจริง):** `inventory-bc/update-right-after-create` (25 × POST+PUT) · `finance-bc/receipt-print-right-after-create` · `sales-bc/pos-sales-idempotency` ผ่านครบ
+- **#14 ปิด — ไม่ปิด `load_balance_mode`:** บัคในโค้ดแก้ครบแล้ว (`preload` 2026-12-03 · print #34) · standby รับแค่ ~25% ของ SELECT (`select_cnt` 2026-12-04) · Known Gap 21 ยังใช้
+- **ยังค้าง (ต้องทำก่อนใบกำกับจริงใบแรก):** synchronous replication อย่างน้อย 1 standby (ช่องทาง ② · §5.2) และ backup/PITR
+
 ### 2026-12-04 · ล็อกเดือนภาษีที่ปิดแล้ว (BE-59 PR 2, `feat/be-59-vat-period-lock` จาก main `b2042d39`) — ✅ merge + deploy 2026-12-04 (erp-api #98 → `5a5e99cf`)
 
 - **ทำ:** ออกใบที่มี VAT ลงวันที่ในเดือนที่ปิด และแก้บิล POS ทับเลข (BE-18a) ในเดือนนั้น → 409 `VAT_PERIOD_FILED` · เดือนปิดที่ `closed_at = min(การยื่นครั้งแรก, กำหนดยื่น)` · ค่าตั้ง `vat_filing_deadline_day` (15) / `vat_filing_tracked_from` (migration ตั้ง 2026-11) · `is_filing_overdue` · เปิดเดือนที่ไม่มีบันทึกการยื่น `POST /vat-returns/period-reopenings` — กติกาเต็ม `srs-p5.html#p5-vat-period-lock`
@@ -3318,7 +3325,7 @@ curl -s -X POST https://erp-api.<domain>/auth/v1/auth/login \
 21. **(จาก 2026-10-23) อ่านทันทีหลัง write ของอีก service ได้แถวเก่า — ไม่ใช่บั๊ก แต่ smoke ต้องรอ** —
     smoke POS บนโดเมนจริง void บิลแล้ว `GET /receipts/{id}` ทันที ได้ `ISSUED` ทั้งที่ finance-bc
     void + commit ก่อนตอบ RPC แล้ว (`voided_at` ใน DB ช้ากว่าการอ่าน ~200ms) · สาเหตุ: pgpool
-    `load_balance_mode = on` กระจาย SELECT ไป primary + standby **async** 2 ตัว (`synchronous_commit = off`)
+    `load_balance_mode = on` กระจาย SELECT ไป primary + standby **async** 2 ตัว (`synchronous_standby_names = ''`)
     และ `disable_load_balance_on_write='always'` ปักหมุดเฉพาะ connection ที่ write — connection ใหม่มีโอกาส
     2/3 ตกไป standby ที่ยัง replay ไม่ทัน · เป็น Known Gap ที่เขียนไว้แล้วใน
     `postgresql-pgpool-cluster-guide.html` · `delay_threshold = 0` + `sr_check_period = 5s` จับ lag
@@ -3337,6 +3344,7 @@ curl -s -X POST https://erp-api.<domain>/auth/v1/auth/login \
     ตอนนี้อ่านด้วย `findOneBy` บน repository ของ transaction · **ห้ามใช้ `preload()` ในโค้ดใหม่** (`.claude/rules/data-access.md`) ·
     การอ่านใน transaction หลัง write หรือหลัง volatile function (เช่น advisory lock) ไป primary เสมอ — ที่ยังเหลือคือการอ่านแบบ autocommit/ข้าม connection
     **อ่านแบบ autocommit ที่ต้องเห็นข้อมูลล่าสุดจริง ๆ (2026-12-04, #34):** `findByIdFromPrimary()` ของ base — SQL ขึ้นต้น `/* NO LOAD BALANCE */` ให้ pgpool ส่งไป primary · ใช้เฉพาะจุดที่ "ไม่พบ" เป็นบัคที่ผู้ใช้เห็น
+    **ตัดสินใจระดับ infra (2026-12-04, #14 ปิด):** คง `load_balance_mode = on` — ไม่ปิด load balance · กติกาข้างบนยังใช้ทั้งหมด · เหตุผลและวิธีปิดถ้าวันหนึ่งต้องทำ: `HANDOFF-Infra-Durability-Replication.md` §5.3
     **ยอดที่ถูกตรึงก็โดนเหมือนกัน (2026-12-04, BE-63):** ไม่ใช่แค่ "ไม่พบ" — การอ่านที่ผลถูกบันทึกเป็นหลักฐาน (ยื่น ภ.พ.30 ตรึงยอดเดือน) ตกไป standby แล้วได้ยอดก่อนใบที่เพิ่งออก **บันทึกผิดถาวร** · query builder ที่รวมยอดใส่ `.comment(PRIMARY_READ_COMMENT)` + `getMany()` ไม่มี `take`/`skip` (มี `take` แล้ว TypeORM แตก statement) · ตรวจ SQL จริงด้วย `FINANCE_DB_LOGGING=true pnpm verify finance-bc` แล้ว grep ใน `logs/verify/` ว่าขึ้นต้น `/* NO LOAD BALANCE */`
 22. **(จาก 2026-11-02, #6) `total_qty` ของ `/stock-balances` ไม่ใช่ "ขายได้"** — นับ `available_qty` ของ
     **ทุกล็อตรวมที่หมดอายุแล้ว** (ส่วนนั้นแยกบอกใน `expired_qty`) แต่ `postIssue()` ข้ามล็อตหมดอายุทิ้ง

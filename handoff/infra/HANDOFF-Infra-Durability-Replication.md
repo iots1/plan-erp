@@ -9,6 +9,21 @@
 
 ## 0 · สถานะการตัดสินใจ — รู้แล้ว ยังไม่แก้ (2026-10-23)
 
+> **อัปเดต 2026-12-04 — ช่องทาง ① ของปัญหา B ปิดแล้ว · ปัญหา A ตัดสินใจคงไว้ (#14)**
+>
+> - **§5.1 ทำแล้ว:** ผู้ใช้รัน `ALTER SYSTEM RESET synchronous_commit` + `SELECT pg_reload_conf()` บน primary
+>   (pgpool node 0) เอง ผ่าน psql — ไม่ต้อง restart · บรรทัดใน
+>   `postgresql.auto.conf` ถูกลบ ค่ากลายเป็น `on | default` · ต่อตรงทีละ node แล้วพบว่า **standby ทั้งสองเป็น
+>   `on | default` มาตั้งแต่แรก** — `ALTER SYSTEM` ของ 2026-10-06 ลงแค่ node ที่เป็น primary ตอนนั้น (failover
+>   ครั้งหน้าจะได้ค่าต่างจากเดิมเงียบๆ) · จึงใช้ `RESET` ไม่ใช่ `SET on`: ทั้ง 3 node ได้ค่า default ตรงกัน และไม่มีบรรทัด
+>   ค้างใน auto.conf · ไม่ได้ถามคนที่ตั้ง `off` ก่อน (§5.0) — ผู้ใช้ตัดสินใจเอง · หลังเปลี่ยน smoke ที่เขียนหนักบนโดเมนจริง
+>   ผ่านครบ (`inventory-bc/update-right-after-create` 25 × POST+PUT 6.8 วิ · `finance-bc/receipt-print-right-after-create`
+>   · `sales-bc/pos-sales-idempotency`)
+> - **ยังเปิดอยู่:** ช่องทาง ② (replication async — failover ทิ้ง commit ที่ยังไม่ถึง standby) → §5.2 ยังต้องทำก่อน
+>   ออกใบกำกับจริงใบแรก · backup/PITR ยังไม่มี (`HANDOFF-Postgresql.md` §2.1)
+> - **ปัญหา A:** คง `load_balance_mode = on` ตาม §5.3 — บัคในโค้ดที่ทำให้ผู้ใช้เห็น 404 แก้ครบแล้ว
+>   (`HANDOFF-Feature.md` §4 ข้อ 21) · issue #14 ปิดด้วยเหตุผลนี้
+
 **ผู้ใช้ตัดสินใจว่ายังไม่แก้ตอนนี้** ทุกอย่างในไฟล์นี้เป็นการวิเคราะห์และแผน ยังไม่ได้แตะค่าใดๆ ของ cluster
 บันทึกไว้เพื่อให้ session ถัดไปไม่ต้องสืบซ้ำ และรู้ว่าการตัดสินใจนี้**หมดอายุเมื่อไร**
 
@@ -41,7 +56,7 @@ void บิล `POS-2026-00057` → `POST /pos-sales/{id}/void` ตอบ `VOIDE
 | version | PostgreSQL 18.4 | `version()` |
 | โครงสร้าง | primary 1 + standby 2 (`ppr1`, `ppr2`) หลัง pgpool | `SHOW pool_nodes` |
 | โหมด replication | **async** ทั้งคู่ · `synchronous_standby_names = ''` | `pg_stat_replication.sync_state` |
-| `synchronous_commit` | **`off`** — มาจาก `postgresql.auto.conf` (= `ALTER SYSTEM`) **ไม่ได้มาจาก `scripts/install-postgresql.sh`** | `pg_settings.source/sourcefile` |
+| `synchronous_commit` | **`on` (default) ทั้ง 3 node ตั้งแต่ 2026-12-04** (§0) · เดิม **`off`** — มาจาก `postgresql.auto.conf` (= `ALTER SYSTEM`) **ของ primary เท่านั้น** ไม่ได้มาจาก `scripts/install-postgresql.sh` · standby เป็น default `on` อยู่แล้ว | `pg_settings.source/sourcefile` ต่อตรงทีละ node |
 | ไฟล์ `postgresql.auto.conf` แก้ล่าสุด | **2026-10-06** พร้อมชุดจูนอื่น: `work_mem 16MB`, `maintenance_work_mem 512MB`, `max_wal_size 8GB`, `checkpoint_timeout 15min`, `wal_compression lz4`, `jit off`, log ต่างๆ | `pg_stat_file`, `pg_file_settings` |
 | `wal_writer_delay` | 200ms → ช่วงที่ commit ยังไม่ลงดิสก์ได้ถึง ~600ms (3×) | `current_setting` |
 | `fsync` / `full_page_writes` | on / on (ข้อมูลไม่ corrupt — แค่ commit ล่าสุดหายได้) | `pg_settings` |
@@ -49,7 +64,7 @@ void บิล `POS-2026-00057` → `POST /pos-sales/{id}/void` ตอบ `VOIDE
 | pgpool load balance | `load_balance_mode = on` · weight ⅓ ต่อ node · `statement_level_load_balance = off` | `install-pgpool.sh`, `SHOW pool_nodes` |
 | การ pin หลัง write | `disable_load_balance_on_write = 'always'` — pin เฉพาะ **connection (session) ที่ write** | เหมือนกัน |
 | ตัด standby ที่ lag ทิ้ง | `delay_threshold = 0` (ปิด) · `prefer_lower_delay_standby = off` · `sr_check_period = 5s` | `PGPOOL SHOW` |
-| สัดส่วน SELECT จริง | primary ~7.6M · standby ~1.7M ต่อตัว (standby รับ ~31% รวมกัน) | `SHOW pool_nodes.select_cnt` |
+| สัดส่วน SELECT จริง | primary ~7.6M · standby ~1.7M ต่อตัว (standby รับ ~31% รวมกัน) · **2026-12-04: primary ~16.6M · standby ~2.8M ต่อตัว (standby รวม ~25%)** | `SHOW pool_nodes.select_cnt` |
 | pool ของแอป | `max: 5` ต่อ process · `idleTimeoutMillis: 30000` (connection ว่าง 30 วิถูกปิด → ตัวใหม่ยังไม่ถูก pin) | `libs/database/src/database.module.ts` |
 | failover | repmgr + repmgrd promote เอง (วัดได้ 29 วิ — cluster guide §11) | เอกสาร |
 | เคย failover/switchover มาแล้ว | primary ปัจจุบันยังมี `primary_conninfo`/`primary_slot_name` ค้างใน auto.conf = เคยเป็น standby มาก่อน | `pg_file_settings` |
@@ -186,7 +201,10 @@ connection Y (finance-bc, HTTP GET)  ── SELECT receipts …  ──▶ pgpoo
 ตั้งเพราะปัญหาอะไร (write ช้า? import/seed?), วัดผลไว้หรือไม่, และรู้ไหมว่าแลกกับการเสีย commit ได้
 ถ้ามีเหตุผลด้าน performance จริง ให้วัดเทียบตาม §5.4 ก่อนตัดสินใจ
 
-### 5.1 · 🔴 ขั้นที่ 1 — เปิด `synchronous_commit = on` (ปิดช่องทาง ①)
+### 5.1 · ✅ ขั้นที่ 1 — เปิด `synchronous_commit = on` (ปิดช่องทาง ①) — ทำแล้ว 2026-12-04
+
+**ทำจริงด้วย `ALTER SYSTEM RESET synchronous_commit` บน primary อย่างเดียว** — standby เป็น default `on` อยู่แล้ว
+(ตรวจด้วยการต่อ `:5432` ของแต่ละ node ตรงๆ ไม่ผ่าน pgpool) จึงไม่ต้องทำซ้ำ · ผล: `on | default` ทั้ง 3 node · ดู §0
 
 **ความเสี่ยง:** ต่ำมาก · reload อย่างเดียว ไม่ restart · ถอยได้ทันที
 
@@ -246,6 +264,14 @@ SELECT application_name, state, sync_state, write_lag, flush_lag, replay_lag FRO
 
 ### 5.3 · 🟡 ปัญหา A — แนะนำ: ไม่แก้ที่ infra · ใช้กติกาแทน
 
+**ตัดสินใจ 2026-12-04 (#14 ปิด): คงไว้** · จุดที่ผู้ใช้เห็น 404 แก้ในโค้ดหมดแล้ว — base update อ่านใน transaction แทน
+`preload()` และการอ่านเอกสารที่ต้องเห็นทันทีใช้ `findByIdFromPrimary()` (`/* NO LOAD BALANCE */` ใช้ได้จริงโดย
+**ไม่ต้อง**เปิด `allow_sql_comments` — วัดแล้ว 12/12 ไป primary) · ที่เหลือคือเห็นค่าเก่าชั่วครู่แล้วถูกเอง ·
+ถ้าวันหนึ่งต้องปิด `load_balance_mode`: ตัวเลข `select_cnt` 2026-12-04 บอกว่า standby รับแค่ ~25% ของ SELECT
+(session ที่เคย write ถูก pin ไป primary อยู่แล้ว) → primary รับเพิ่มราว +34% ของที่รับอยู่ · pgpool 4.3.7 ต้อง
+restart (ไม่ใช่ reload) ทีละ node ให้ node ที่ถือ VIP เป็นตัวสุดท้าย — ยืนยันกับเอกสารของ 4.3 ก่อนทำ · แก้
+`scripts/install-pgpool.sh` ให้ตรงด้วย
+
 **กติกา (บันทึกแล้วใน `HANDOFF-Feature.md` §4 ข้อ 21):**
 
 - FE ใช้ **response ของ action** เป็นสถานะล่าสุด — ไม่ GET ซ้ำทันทีเพื่อ "ยืนยัน"
@@ -294,10 +320,10 @@ dropdb pgbench_tmp
 
 ### 6.2 · คำแนะนำลำดับ
 
-1. **§5.1 ทันทีที่ยืนยันกับคนที่ตั้ง `off`** — เกือบไม่มีต้นทุน
+1. ~~**§5.1 ทันทีที่ยืนยันกับคนที่ตั้ง `off`**~~ — ✅ ทำแล้ว 2026-12-04
 2. **§5.2 ใน maintenance window** หลังซ้อม `HANDOFF-Postgresql.md` §2.2 และมี runbook/alert ครบ — ก่อนออกใบกำกับจริงใบแรก
 3. **backup/PITR** (`HANDOFF-Postgresql.md` §2.1) — คนละเรื่องแต่เป็นตาข่ายสุดท้ายของปัญหา B
-4. **ปัญหา A** — คงไว้ ใช้กติกา §5.3 · ทบทวนเมื่อ FE รายงานปัญหาจริง
+4. **ปัญหา A** — คงไว้ ใช้กติกา §5.3 · ทบทวนเมื่อ FE รายงานปัญหาจริง (ยืนยัน 2026-12-04, #14 ปิด)
 
 ### 6.3 · ถ้าเกิด crash/failover ก่อนแก้ — ตรวจอะไรก่อน
 

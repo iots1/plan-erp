@@ -6,6 +6,8 @@
 > เนื้อหาถาวรอยู่ที่ `postgresql-pgpool-cluster-guide.html` / `ha-failover-operations-guide.html` / `runbook-*.html`
 > **2026-10-23 — `synchronous_commit = off` + replication แบบ async ทำให้ commit ที่ยืนยันแล้วหายได้ (เลขใบกำกับซ้ำได้)
 > และ read-after-write ข้าม connection ได้ข้อมูลเก่า · ดู `HANDOFF-Infra-Durability-Replication.md`**
+> **2026-12-04 — `synchronous_commit` กลับเป็น `on` (default) ทั้ง 3 node แล้ว (ช่องทาง ①) · ช่องทาง ② (async replication)
+> และ backup/PITR ยังเปิดอยู่ · ปัญหา read-after-write คงไว้ (#14 ปิด)**
 
 ---
 
