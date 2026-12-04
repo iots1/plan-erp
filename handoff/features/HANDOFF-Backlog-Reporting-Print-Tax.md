@@ -438,8 +438,20 @@ combine logic + `businessMonthRange` boundary/rollover) · migration
    **BE-59 PR 1 ทำแล้ว 2026-12-04:** ตาราง `vat_return_filings` (ตรึง 17 ตัวเลขรวมรายการปรับปรุง BE-55/BE-58 +
    หมายเหตุที่พิมพ์) · `POST /vat-returns/filings` (เทียบช่อง 1-12 กับใบพิมพ์ล่าสุดผ่าน RPC
    `reportBc.printDocument.findLatest`) · reopen · ไฟล์หลักฐาน · GET ส่ง `filing_status` / `filing` / `has_drift` ·
-   เดือนที่ยื่นแล้วพิมพ์จากตัวเลขที่ตรึง — กติกาเต็ม `srs-p5.html#p5-vat-return-filing` · **ที่เหลือ**: PR 2 ล็อกเดือน
-   (`VAT_PERIOD_FILED`, `closed_at`, กำหนดยื่น, `is_filing_overdue`) · PR 3 เกณฑ์ void ข้ามเดือนใน `placeInVatPeriod()`
+   เดือนที่ยื่นแล้วพิมพ์จากตัวเลขที่ตรึง — กติกาเต็ม `srs-p5.html#p5-vat-return-filing`
+   **BE-59 PR 2 ทำแล้ว 2026-12-04 (ล็อกเดือน):** `closed_at = min(การยื่นครั้งแรก, 00:00 วันที่
+   vat_filing_deadline_day ของเดือนถัดไป)` (ค่าเริ่มต้น 15 · `vat_filing_tracked_from` ตั้งใน migration = 2026-11 —
+   เดือนก่อนหน้านั้นปิดที่สิ้นเดือน) · `ReceiptsService.issue()` ของใบที่มี VAT และการแก้บิล POS ทับเลข (BE-18a) ใน
+   เดือนที่ปิด → 409 `VAT_PERIOD_FILED` (meta `closed_by` = filing/deadline/before_tracking) · advisory lock ต่อเดือน
+   (`0x0FA7`, shared ตอนออกใบ/แก้บิล, exclusive ตอนยื่น/reopen) + การยื่นคำนวณยอดซ้ำภายใต้ล็อก → 409
+   `VAT_FILING_FIGURES_CHANGED` — ปิดช่อง "ออกใบระหว่าง compute กับ record" ที่ BE-63 ฝากไว้ · เดือนที่ปิดแต่ไม่มี
+   บันทึกการยื่น เปิดได้ด้วย `POST /vat-returns/period-reopenings` (ตาราง `vat_period_reopenings`) · GET เพิ่ม
+   `is_period_closed` / `closed_at` / `filing_deadline_at` / `is_filing_tracked` / `is_filing_overdue` /
+   `period_reopening` — กติกาเต็ม `srs-p5.html#p5-vat-period-lock` · **ที่เหลือ**: PR 3 เกณฑ์ void ข้ามเดือนใน
+   `placeInVatPeriod()` · ใบตั้งหนี้ผู้ขาย submit ย้อนเดือนที่ปิดยังได้ (BE-60)
+   **กับดัก PR 2:** smoke ที่ออกใบลงวันที่เดือนก่อน (`vat-return-cross-month-void`, `vat-return-period-documents`)
+   ล้มหลังวันที่ 15 ถ้าไม่เปิดเดือนก่อน — ใช้ `ensureVatPeriodOpen()` (`apps/finance-bc/test/smoke/_vat-period-fixture.mjs`)
+   ทุก smoke ใหม่ที่ออกใบย้อนเดือน · การแก้บิล POS ทับเลขในเดือนที่ปิดทดสอบได้แค่ระดับ unit (บิล POS ลงวันที่วันนี้เสมอ)
 4. ~~**หน้าจอ/PDF ฟอร์มยื่นภาษีจริง** (แบบ 16 ช่อง)~~ ✅ **ทำแล้ว 2026-09-12 — ดู §4.6**
 
 ### 4.6 ผลตรวจสอบ — 2026-09-12 ✅ **ฟอร์ม ภ.พ.30 พิมพ์ได้จริง (implement + verify + smoke)**
