@@ -217,12 +217,19 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-04 · ล็อกเดือนภาษีที่ปิดแล้ว (BE-59 PR 2, `feat/be-59-vat-period-lock` จาก main `b2042d39`)
+
+- **ทำ:** ออกใบที่มี VAT ลงวันที่ในเดือนที่ปิด และแก้บิล POS ทับเลข (BE-18a) ในเดือนนั้น → 409 `VAT_PERIOD_FILED` · เดือนปิดที่ `closed_at = min(การยื่นครั้งแรก, กำหนดยื่น)` · ค่าตั้ง `vat_filing_deadline_day` (15) / `vat_filing_tracked_from` (migration ตั้ง 2026-11) · `is_filing_overdue` · เปิดเดือนที่ไม่มีบันทึกการยื่น `POST /vat-returns/period-reopenings` — กติกาเต็ม `srs-p5.html#p5-vat-period-lock`
+- **ช่องที่ BE-63 ฝากไว้ปิดแล้ว:** การยื่นถือ advisory lock ของเดือนแบบ exclusive แล้วคำนวณยอดซ้ำบน transaction เดียวกับการบันทึก (อ่านใน transaction หลัง `pg_advisory_xact_lock` = ไป primary เสมอ) · ยอดต่างจากรอบแรก → 409 `VAT_FILING_FIGURES_CHANGED` · ฝั่งออกใบถือ shared lock ของเดือนเดียวกันจน commit
+- **กับดัก:** (1) smoke ที่ออกใบลงวันที่เดือนก่อนล้มหลังวันที่ 15 ของเดือน ถ้าไม่เปิดเดือนก่อน — ใช้ `ensureVatPeriodOpen()` ใน `apps/finance-bc/test/smoke/_vat-period-fixture.mjs` (2) ลำดับล็อกต้องเป็น advisory ก่อน row lock ทุกทาง (reopen อ่านแถวแบบไม่ล็อกก่อนเพื่อรู้เดือน) ไม่งั้น deadlock กับการยื่น (3) การแก้บิล POS ในเดือนที่ปิดทดสอบได้แค่ระดับ unit — บิล POS ลงวันที่วันนี้เสมอ
+- **ยังไม่ทำ:** PR 3 เกณฑ์ void ข้ามเดือน · AP submit ย้อนเดือนที่ปิด (BE-60)
+
 ### 2026-12-04 · การยื่น ภ.พ.30 อ่านยอดจาก primary (BE-63, `fix/be-63-vat-filing-primary-read` จาก main `ffc6d7c4`) — ⏳ **ผลทดสอบซ้ำบน env เติมหลัง deploy**
 
 - **อาการ (เห็นบน env ระหว่างทดสอบ BE-59 PR 1):** ออกใบกำกับแล้วยื่นเดือนนั้นห่างกัน 367 ms → แถว `vat_return_filings` ตรึง `sales_standard_vat_price = 0` (ควรเป็น 100) และ `is_print_mismatch_acknowledged = false` ทั้งที่คำขอก่อนหน้าเห็นยอดใหม่แล้ว · ยิง `GET /vat-returns` พร้อมกัน 15 คำขอทันทีหลังออกใบ 8 รอบ ได้ยอดเก่า 9/120 (อ่านทีละคำขอ 36/36 สด) · ตัวเลขที่ตรึงผิดถาวรจนกว่าจะ reopen
 - **สาเหตุ:** `collectVatPeriod()` ของ receipt และ AP invoice เป็น query แบบ autocommit → pgpool กระจายไป async standby (Known Gap 21 — กลไกเดียวกับ #14, #34) แล้ว `VatReturnFilingWorkflowService.file()` เอาผลนั้นไปตรึง · local ไม่มี standby จึงมองไม่เห็นใน smoke/unit
 - **แก้:** (1) `ReceiptsService.collectVatPeriod()` / `APInvoicesService.collectVatPeriod()` ใส่ `.comment(PRIMARY_READ_COMMENT)` บน query builder (`getMany()` ไม่มี `take` — ยังเป็น statement เดียวแม้ receipt มี `leftJoin` ใบที่ถูกแทน · ตรวจจาก SQL จริงใน log ของ smoke แล้ว) — ทุกทางที่คำนวณ ภ.พ.30 (`GET /vat-returns`, รายใบ BE-61, พิมพ์, ยื่น) จึงอ่านจาก primary (2) `VatReturnFilingsService.findLatestForPeriod()` เมื่อไม่มี `manager` และ `listForPeriod()` → query builder `setFindOptions({ …, comment })` + `getOne()`/`getMany()` · ทางที่มี `manager` (row lock ใน `record()`/`reopen()`) ไม่แตะ (3) `findByIdFromPrimary()` ใน `GET /vat-returns/filings/:id`, presign/confirm/download ไฟล์หลักฐาน และ `replaceAttachment()` — กัน "ยื่นแล้วแต่ GET บอกยังไม่ยื่น" และ 404 ตอนแนบไฟล์ทันทีหลังยื่น (สองข้อหลังยังไม่เห็นจริง อ่านจากโค้ด)
-- **ไม่ทำในใบนี้:** คำนวณซ้ำใน transaction ที่บันทึก — ช่อง "ออกใบระหว่าง compute กับ record" เป็นงานของ BE-59 PR 2 (ล็อกเดือน) · ไม่แตะ config pgpool · ไม่กวาด primary read ไปรายงานอื่น
+- **ไม่ทำในใบนี้:** คำนวณซ้ำใน transaction ที่บันทึก — ช่อง "ออกใบระหว่าง compute กับ record" เป็นงานของ BE-59 PR 2 (ล็อกเดือน) — ✅ ปิดแล้วใน BE-59 PR 2 (รายการข้างบน) · ไม่แตะ config pgpool · ไม่กวาด primary read ไปรายงานอื่น
 - **ยืนยัน:** `pnpm verify finance-bc` ครบ 6 ขั้น · unit ใหม่ 5 เคสล้มก่อนแก้ · smoke `vat-return-filing` เพิ่มอ่าน `GET /vat-returns/filings/:id` ทันทีหลังยื่น
 
 ### 2026-12-04 · ล้าง backlog: #47 (generate ไม่มี drift แล้ว) · smoke finance-bc ที่ล้มประจำ 3 ไฟล์ · #35 #36 ปิด (`fix/backlog-35-36-47-finance-smokes` จาก main `66e695a2`)

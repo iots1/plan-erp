@@ -2084,6 +2084,7 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/vat-returns/filings?year=&amp;month=</td><td class="mono text-[11px]">vat_return:view</td><td>ประวัติการยื่นของเดือน ใหม่สุดก่อน</td></tr>
               <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/vat-returns/filings/:id</td><td class="mono text-[11px]">vat_return:view</td><td>การยื่นหนึ่งครั้ง</td></tr>
               <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/vat-returns/filings/:id/reopen</td><td class="mono text-[11px]">vat_return:reopen</td><td>เปิดเดือนที่ยื่นแล้วเพื่อยื่นเพิ่มเติม · body <span class="mono text-[12px]">{ reason }</span></td></tr>
+              <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/vat-returns/period-reopenings</td><td class="mono text-[11px]">vat_return:reopen</td><td>เปิดเดือนที่ปิดเพราะเลยกำหนดยื่นหรือก่อนติดตาม แต่<b>ไม่มีบันทึกการยื่น</b> · body <span class="mono text-[12px]">{ year, month, reason }</span> (BE-59 PR 2)</td></tr>
               <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/vat-returns/filings/:id/attachment/presigned-url</td><td class="mono text-[11px]">vat_return:file</td><td>ขอ URL อัปโหลดไฟล์หลักฐาน (PDF/PNG/JPEG/WebP ≤ 10 MB)</td></tr>
               <tr><td class="mono text-[11.5px]">PUT /finance-bc/v1/vat-returns/filings/:id/attachment</td><td class="mono text-[11px]">vat_return:file</td><td>ยืนยันไฟล์หลังอัปโหลด <span class="mono text-[12px]">{ object_key, file_name }</span> (แทนไฟล์เดิม)</td></tr>
               <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/vat-returns/filings/:id/attachment/url</td><td class="mono text-[11px]">vat_return:view</td><td>ลิงก์ดาวน์โหลดไฟล์หลักฐาน (1 ชม.)</td></tr>
@@ -2132,7 +2133,14 @@ sequenceDiagram
   <span class="s">"filing"</span>: { <span class="s">"id"</span>: <span class="s">"…"</span>, <span class="s">"filing_version"</span>: <span class="t">1</span>, <span class="s">"filed_on"</span>: <span class="s">"2026-09-14T17:00:00.000Z"</span>,
               <span class="s">"output_vat"</span>: <span class="t">42</span>, <span class="s">"input_vat"</span>: <span class="t">-14</span>, <span class="s">"net_payable"</span>: <span class="t">56</span>, <span class="c">/* …ตัวเลขที่ตรึงไว้ครบทุก field… */</span>
               <span class="s">"document_print_id"</span>: <span class="s">"…"</span>, <span class="s">"reopened_at"</span>: <span class="k">null</span> },   <span class="c">// null = ไม่เคยยื่น</span>
-  <span class="s">"has_drift"</span>: <span class="k">false</span>                <span class="c">// ตัวเลขสดต่างจาก filing ไหม</span>
+  <span class="s">"has_drift"</span>: <span class="k">false</span>,               <span class="c">// ตัวเลขสดต่างจาก filing ไหม</span>
+  <span class="c">// BE-59 PR 2: เดือนปิดหรือยัง — ปิดแล้ว ออกใบกำกับลงวันที่ในเดือนนี้ได้ 409 VAT_PERIOD_FILED</span>
+  <span class="s">"is_period_closed"</span>:   <span class="k">true</span>,
+  <span class="s">"closed_at"</span>:          <span class="s">"2026-09-14T03:20:00.000Z"</span>,   <span class="c">// min(การยื่นครั้งแรก, กำหนดยื่น)</span>
+  <span class="s">"filing_deadline_at"</span>: <span class="s">"2026-09-14T17:00:00.000Z"</span>,   <span class="c">// 00:00 เวลาไทย วันที่ vat_filing_deadline_day ของเดือนถัดไป</span>
+  <span class="s">"is_filing_tracked"</span>:  <span class="k">true</span>,    <span class="c">// false = เดือนก่อน vat_filing_tracked_from (ถือว่ายื่นนอกระบบ · ปิดที่สิ้นเดือน)</span>
+  <span class="s">"is_filing_overdue"</span>:  <span class="k">false</span>,   <span class="c">// ติดตาม + ไม่มีบันทึกการยื่น + เลยกำหนด → เตือน</span>
+  <span class="s">"period_reopening"</span>:   <span class="k">null</span>     <span class="c">// { id, reopened_at, reopened_by, reopen_reason } เมื่อเปิดเดือนที่ไม่มีบันทึกการยื่น</span>
 }</pre>
         </div>
         <div class="rulebox mb-4">
@@ -2146,7 +2154,7 @@ sequenceDiagram
           </p>
         </div>
         <div class="rulebox mb-4" id="vat-return-filing">
-          <div class="rc mb-1">บันทึกการยื่น ภ.พ.30 → เปิดยื่นเพิ่มเติม → ยื่นฉบับที่ 2 (BE-59 PR 1 · 2026-12-04)</div>
+          <div class="rc mb-1">บันทึกการยื่น ภ.พ.30 → เปิดยื่นเพิ่มเติม → ยื่นฉบับที่ 2 · ล็อกเดือนที่ปิดแล้ว (BE-59 PR 1 + PR 2 · 2026-12-04)</div>
           <p class="text-[13.5px]">
             ① พิมพ์แบบ (<span class="mono text-[12px]">POST /vat-returns/print</span>) แล้วยื่นกับกรมสรรพากรเอง ·
             ② <span class="mono text-[12px]">POST /vat-returns/filings { year, month, filed_on, rd_reference_number?, is_print_mismatch_acknowledged? }</span> →
@@ -2160,9 +2168,11 @@ sequenceDiagram
             <span class="mono text-[12px]">VAT_PERIOD_ALREADY_FILED</span> (409 · meta <span class="mono text-[12px]">{ filing_id, filing_version, filed_on }</span>) ·
             <span class="mono text-[12px]">VAT_FILING_PRINT_MISMATCH</span> (409 · meta <span class="mono text-[12px]">{ document_print_id, copy_number, printed_at, fields: [{ box, printed, current }] }</span> → พิมพ์ใหม่ หรือส่งซ้ำพร้อม <span class="mono text-[12px]">is_print_mismatch_acknowledged: true</span>) ·
             <span class="mono text-[12px]">VAT_FILING_PRINT_LOOKUP_UNAVAILABLE</span> (503 · ไม่ได้บันทึก ลองใหม่) ·
+            <span class="mono text-[12px]">VAT_FILING_FIGURES_CHANGED</span> (409 · meta <span class="mono text-[12px]">{ year, month }</span> · มีใบออกเข้าเดือนระหว่างเปิดหน้ายื่นกับกดบันทึก — ระบบคำนวณซ้ำภายใต้ล็อกแล้วยอดไม่ตรง ไม่ได้บันทึก → โหลดยอดใหม่ พิมพ์ใหม่ถ้าต้อง แล้วยื่นอีกครั้ง) ·
             <span class="mono text-[12px]">VAT_FILING_NOT_CURRENT</span> / <span class="mono text-[12px]">VAT_FILING_ALREADY_REOPENED</span> (409 ตอน reopen) ·
             คำเตือน <span class="mono text-[12px]">meta.warnings[].code = VAT_FILING_NO_PRINT_TO_COMPARE</span> เมื่อเดือนนั้นไม่เคยพิมพ์ (บันทึกสำเร็จ)</p>
-          <p class="text-[13.5px] mt-2"><b>ยังไม่มีใน PR 1</b>: การล็อกเดือนที่ยื่นแล้ว (ออกใบ/แก้บิล POS → <span class="mono text-[12px]">VAT_PERIOD_FILED</span>), กำหนดยื่น <span class="mono text-[12px]">vat_filing_deadline_day</span> และ <span class="mono text-[12px]">is_filing_overdue</span> → PR 2 · เกณฑ์ void ข้ามเดือนแบบ "ยื่นแล้ว/เลยกำหนด" → PR 3</p>
+          <p class="text-[13.5px] mt-2"><b>ล็อกเดือน (PR 2)</b>: เดือนปิดเมื่อถึง <span class="mono text-[12px]">closed_at</span> = การยื่นครั้งแรก หรือกำหนดยื่น (00:00 วันที่ <span class="mono text-[12px]">vat_filing_deadline_day</span> ของเดือนถัดไป · ค่าเริ่มต้น 15 · แก้ได้ 1-28 ผ่าน <span class="mono text-[12px]">PATCH /finance-settings { vat_filing_deadline_day }</span>) แล้วแต่อันไหนถึงก่อน · เดือนก่อน <span class="mono text-[12px]">vat_filing_tracked_from</span> (อ่านได้จาก <span class="mono text-[12px]">GET /finance-settings</span> · แก้ไม่ได้) ปิดที่สิ้นเดือน · ในเดือนที่ปิด: <span class="mono text-[12px]">POST /receipts/:id/issue</span> (และทุกทางที่ออกใบกำกับ/ใบลดหนี้/ใบเพิ่มหนี้ เช่น POS, ใบส่งของ, แปลงใบย่อ) ที่ <span class="mono text-[12px]">document_date</span> อยู่ในเดือนนั้น และ <span class="mono text-[12px]">POST /pos-sales/:id/revisions</span> ของบิลที่ใบกำกับอยู่ในเดือนนั้น → <b>409 <span class="mono text-[12px]">VAT_PERIOD_FILED</span></b> meta <span class="mono text-[12px]">{ year, month, document_date, closed_at, closed_by, filing_id, filing_version, filed_on }</span> (<span class="mono text-[12px]">closed_by</span>: <span class="mono text-[12px]">filing</span> / <span class="mono text-[12px]">deadline</span> / <span class="mono text-[12px]">before_tracking</span>) · ใบยังเป็น DRAFT ไม่เสียเลข · ใบเสร็จธรรมดา (ไม่มี VAT) และ void ไม่ถูกล็อก · ทางออกที่หน้าจอเสนอ: ลงวันที่วันนี้ · <span class="mono text-[12px]">closed_by = filing</span> → <span class="mono text-[12px]">POST /vat-returns/filings/{filing_id}/reopen</span> · <span class="mono text-[12px]">closed_by = deadline | before_tracking</span> → <span class="mono text-[12px]">POST /vat-returns/period-reopenings { year, month, reason }</span> (201 · <span class="mono text-[12px]">VAT_PERIOD_HAS_FILING</span> 409 = มีบันทึกการยื่นแล้ว ใช้ reopen ของการยื่น · <span class="mono text-[12px]">VAT_PERIOD_NOT_CLOSED</span> 409 · <span class="mono text-[12px]">VAT_PERIOD_ALREADY_REOPENED</span> 409) — เปิดค้างจนกว่าจะบันทึกการยื่น · หน้ารายงานเตือนด้วย <span class="mono text-[12px]">is_filing_overdue</span></p>
+          <p class="text-[13.5px] mt-2"><b>ยังไม่ทำ</b>: เกณฑ์ void ข้ามเดือนแบบ "ปิดแล้ว ณ เวลา void" → PR 3 · ใบตั้งหนี้ผู้ขาย submit ย้อนเดือนที่ปิด → BE-60</p>
         </div>
         <div class="code p-5 mb-4" id="vat-return-period-documents">
 <pre><span class="c">// GET /finance-bc/v1/vat-returns/sales-documents?year=2026&amp;month=8&amp;page=1&amp;limit=20   (BE-61)</span>
@@ -2895,7 +2905,7 @@ sequenceDiagram
               <tr><td>inventory</td><td class="mono text-[11.5px]">/stock-settings</td><td><b>GET/PUT เท่านั้น</b> · FIFO/FEFO · วันแจ้งเตือนหมดอายุ · % รับเกิน · <b>เพดานอนุมัติใบปรับยอด</b> · <b><span class="mono">allow_negative_stock</span></b> = ขาย POS/ส่งของเกินคงเหลือได้ (BE-15 · ดู E1.1)</td></tr>
               <tr><td>sales</td><td class="mono text-[11.5px]">/sales-settings</td><td><b>GET/PUT เท่านั้น</b> · กรอบราคาใบเสนอราคา (%) · <span class="mono text-[11.5px]">default_receipt_format</span> <span class="mono text-[11.5px]">slip|a4</span> (2026-10-23) · <span class="mono text-[11.5px]">allow_edit_completed_pos_sale</span> (ค่าเริ่มต้นปิด) + <span class="mono text-[11.5px]">pos_sale_edit_window_days</span> (ค่าเริ่มต้น 30 · 0 = ไม่จำกัด) — แก้บิล POS ที่สำเร็จแล้ว (BE-18a, 2026-11-22) · <span class="mono text-[11.5px]">should_print_pos_sale_revision_label</span> (ค่าเริ่มต้นเปิด) — พิมพ์ป้าย "ฉบับแก้ไขครั้งที่ n" บนใบกำกับ/สลิปของบิลที่ถูกแก้ (BE-18c, 2026-11-23 · ดู <a href="#print-revision-label" style="color:var(--blueprint);text-decoration:underline">ป้ายฉบับแก้ไข</a>) · <span class="mono text-[11.5px]">pos_allow_plain_receipt</span> (ค่าเริ่มต้นเปิด — ให้ขายเป็นใบเสร็จรับเงิน RECEIPT · ปิด = 422) + ส่วนหัวใบเสร็จรับเงินของบิล POS <span class="mono text-[11.5px]">should_show_logo_on_plain_receipt</span> · <span class="mono text-[11.5px]">should_show_company_name_on_plain_receipt</span> · <span class="mono text-[11.5px]">should_show_company_address_on_plain_receipt</span> · <span class="mono text-[11.5px]">should_show_customer_on_plain_receipt</span> (ค่าเริ่มต้นปิดทั้งสี่ · BE-36, 2026-11-29 · PUT ต้องมี <span class="mono text-[11.5px]">price_tolerance_percent</span> ฟิลด์อื่นไม่ส่ง = คงเดิม)</td></tr>
               <tr><td>supplier</td><td class="mono text-[11.5px]">/supplier-settings</td><td><b>GET/PUT เท่านั้น</b> · กรอบราคาใบสั่งซื้อ (%)</td></tr>
-              <tr><td>finance</td><td class="mono text-[11.5px]">/finance-settings</td><td><b>GET/PATCH</b> · กรอบราคาใบตั้งหนี้ (%) — <span class="mono text-[11px]">ledger_frozen_upto</span> แก้ที่นี่ไม่ได้ ต้องผ่าน close-period (ดู C6) · <span class="mono text-[11.5px]">is_past_year_document_number_edit_enabled</span> เปิดให้ตั้งเลขเอกสารของปีที่ผ่านมาแล้ว (BE-42 · ค่าเริ่มต้นปิด) · ทุกฟิลด์ไม่บังคับ ละไว้ = คงค่าเดิม</td></tr>
+              <tr><td>finance</td><td class="mono text-[11.5px]">/finance-settings</td><td><b>GET/PATCH</b> · กรอบราคาใบตั้งหนี้ (%) — <span class="mono text-[11px]">ledger_frozen_upto</span> แก้ที่นี่ไม่ได้ ต้องผ่าน close-period (ดู C6) · <span class="mono text-[11.5px]">is_past_year_document_number_edit_enabled</span> เปิดให้ตั้งเลขเอกสารของปีที่ผ่านมาแล้ว (BE-42 · ค่าเริ่มต้นปิด) · <span class="mono text-[11.5px]">vat_filing_deadline_day</span> วันกำหนดยื่น ภ.พ.30 ของเดือนถัดไป 1-28 (BE-59 · ค่าเริ่มต้น 15 · <a href="#vat-return-filing" style="color:var(--blueprint);text-decoration:underline">ล็อกเดือน</a>) · <span class="mono text-[11.5px]">vat_filing_tracked_from</span> อ่านอย่างเดียว · ทุกฟิลด์ไม่บังคับ ละไว้ = คงค่าเดิม</td></tr>
               <tr><td>finance</td><td class="mono text-[11.5px]">/document-number-settings</td><td><b>GET · PATCH /{document_type} · GET /{document_type}/logs</b> · ตั้งเลขถัดไป/prefix ของเลขเอกสาร<b>ทุก BC</b> ในหน้าจอเดียว (BE-42) — ดู <a href="#document-number-settings">ตั้งค่าเลขเอกสาร</a></td></tr>
               <tr><td>finance</td><td class="mono text-[11.5px]">/finance-setting-audit-logs</td><td><b>GET เท่านั้น</b> · ประวัติการเปลี่ยนค่า finance_settings/tax_configs ทีละฟิลด์ (ดู C9)</td></tr>
               <tr><td>sales</td><td class="mono text-[11.5px]">/sales-setting-audit-logs</td><td><b>GET เท่านั้น</b> · ประวัติการเปลี่ยนค่า sales_settings ทีละฟิลด์ (ดู C9)</td></tr>
@@ -3359,7 +3369,7 @@ sequenceDiagram
             </tbody>
           </table>
         </div>
-        <h3 class="display text-xl mt-10 mb-4">finance-bc · ใบกำกับ · การเงิน · บัญชี <span class="mono text-[13px] text-[var(--muted)]">— 75 endpoints</span></h3>
+        <h3 class="display text-xl mt-10 mb-4">finance-bc · ใบกำกับ · การเงิน · บัญชี <span class="mono text-[13px] text-[var(--muted)]">— 76 endpoints</span></h3>
         <div class="card overflow-hidden mb-4">
           <table class="d">
             <thead><tr><th style="width:74px">Method</th><th>Path</th><th style="width:230px">สิทธิ์</th></tr></thead>
@@ -3443,6 +3453,7 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/finance-bc/v1/vat-returns/print</td><td class="mono text-[11px]">vat_return:print</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/finance-bc/v1/vat-returns/filings</td><td class="mono text-[11px]">vat_return:file</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/finance-bc/v1/vat-returns/filings/{id}/reopen</td><td class="mono text-[11px]">vat_return:reopen</td></tr>
+              <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/finance-bc/v1/vat-returns/period-reopenings</td><td class="mono text-[11px]">vat_return:reopen</td></tr>
             </tbody>
           </table>
         </div>
