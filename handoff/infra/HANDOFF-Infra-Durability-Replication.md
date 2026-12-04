@@ -19,6 +19,8 @@
 >   ค้างใน auto.conf · ไม่ได้ถามคนที่ตั้ง `off` ก่อน (§5.0) — ผู้ใช้ตัดสินใจเอง · หลังเปลี่ยน smoke ที่เขียนหนักบนโดเมนจริง
 >   ผ่านครบ (`inventory-bc/update-right-after-create` 25 × POST+PUT 6.8 วิ · `finance-bc/receipt-print-right-after-create`
 >   · `sales-bc/pos-sales-idempotency`)
+> - **ผลพลอยได้ที่ไม่ได้คาด — ปัญหา A แคบลงมาก:** `synchronous_commit = off` **ทำให้ standby เห็น commit ช้าลงด้วย** ไม่ใช่แค่เรื่องดิสก์ของ primary — walsender ส่งให้ standby เฉพาะ WAL ที่ flush ลงดิสก์แล้ว และเมื่อ commit ไม่รอ flush ก็ต้องรอ WAL writer (`wal_writer_delay` 200ms) · วัดบน cluster จริง 2026-12-04 (commit 50 ครั้งต่อโหมด ใช้ `SET LOCAL` เฉพาะ transaction ทดสอบ แล้วถาม standby ทั้งสองซ้ำจนเห็น): **`off` → เห็นใน p50 136ms · p95 271ms · max 358ms · เห็นตั้งแต่ถามครั้งแรกแค่ 18/50** · **`on` → เห็นตั้งแต่ถามครั้งแรก 50/50** (เวลาที่วัดได้ ~43ms คือ round-trip ของ query ผ่าน VPN) · ช่วง 200–350ms ของ 404 ที่ QA เจอใน #14 ตรงกับฝั่ง `off` · ปัญหา A ยังเหลือได้ (replication ยัง async) แต่หน้าต่างแคบลงจากหลายร้อย ms เหลือระดับ ms · หลังเปลี่ยน ทวน #14 บนโดเมนจริง (6 worker × 10 ใบเสนอราคา
+>   POST → GET/PUT ×4 = 240 คู่) **ไม่มี 404 เลย**
 > - **ยังเปิดอยู่:** ช่องทาง ② (replication async — failover ทิ้ง commit ที่ยังไม่ถึง standby) → §5.2 ยังต้องทำก่อน
 >   ออกใบกำกับจริงใบแรก · backup/PITR ยังไม่มี (`HANDOFF-Postgresql.md` §2.1)
 > - **ปัญหา A:** คง `load_balance_mode = on` ตาม §5.3 — บัคในโค้ดที่ทำให้ผู้ใช้เห็น 404 แก้ครบแล้ว
@@ -264,7 +266,8 @@ SELECT application_name, state, sync_state, write_lag, flush_lag, replay_lag FRO
 
 ### 5.3 · 🟡 ปัญหา A — แนะนำ: ไม่แก้ที่ infra · ใช้กติกาแทน
 
-**ตัดสินใจ 2026-12-04 (#14 ปิด): คงไว้** · จุดที่ผู้ใช้เห็น 404 แก้ในโค้ดหมดแล้ว — base update อ่านใน transaction แทน
+**ตัดสินใจ 2026-12-04 (#14 ปิด): คงไว้** · lag ~4ms ใน §2 คือ replay หลัง WAL ถูกส่งแล้ว — ตอน `synchronous_commit = off`
+WAL ของ commit ยังไม่ถูกส่งจนกว่า WAL writer จะ flush จึงช้ากว่านั้นได้ถึงหลายร้อย ms (วัดแล้ว ดู §0) · ตอนนี้เป็น `on` แล้ว · จุดที่ผู้ใช้เห็น 404 แก้ในโค้ดหมดแล้ว — base update อ่านใน transaction แทน
 `preload()` และการอ่านเอกสารที่ต้องเห็นทันทีใช้ `findByIdFromPrimary()` (`/* NO LOAD BALANCE */` ใช้ได้จริงโดย
 **ไม่ต้อง**เปิด `allow_sql_comments` — วัดแล้ว 12/12 ไป primary) · ที่เหลือคือเห็นค่าเก่าชั่วครู่แล้วถูกเอง ·
 ถ้าวันหนึ่งต้องปิด `load_balance_mode`: ตัวเลข `select_cnt` 2026-12-04 บอกว่า standby รับแค่ ~25% ของ SELECT
