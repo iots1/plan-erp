@@ -226,6 +226,16 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **ใช้ที่ไหนได้อีก:** การอ่านที่ "ไม่พบ" แล้วกลายเป็นบัคที่ผู้ใช้เห็น เช่น #33 (POS payments lookup ของ sales-bc) · อย่าใช้พร่ำเพรื่อ ทุกครั้งที่ใช้คือภาระของ primary ที่รับ write ทั้งหมดอยู่แล้ว
 - **deploy:** ไม่มี migration / สิทธิ์ใหม่ · แก้ `libs/common` (เพิ่มอย่างเดียว) → ทุก BC redeploy
 
+### 2026-12-03 · ภาษีซื้อใน ภ.พ.30 ของเดือนที่ผ่านไปแล้วไม่เปลี่ยนเมื่อยกเลิกใบตั้งหนี้ข้ามเดือน (BE-58, `fix/be-58-ap-vat-stable-after-cross-month-cancel` จาก main `66e695a2`) 🟡 **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง finance-bc · report-bc (2026-12-04) · `tsc -p tsconfig.json` 0 · เปิด PR แล้ว ยังไม่ merge/deploy**
+
+- **ทำไม:** `ap_invoices` นับเฉพาะ `SUBMITTED` ใบที่ยกเลิกเดือนถัดไปจึงหายจากเดือนที่ยื่นแล้ว และไม่ปรากฏในเดือนใดเลย · มติผู้ใช้ 2026-12-03: ก(1) นับเดือนเดิม หักในเดือนที่ยกเลิก
+- **ตัวตัดสินย้ายแล้ว:** `placeReceiptInVatPeriod()` → `vat-return/utils/vat-period-placement.util.ts` `placeInVatPeriod({ is_live, is_reversed, document_date, reversed_at })` ใช้ทั้งสองฝั่ง · กติกาฝั่งซื้ออยู่ที่ `APInvoicesService.collectVatPeriod()`
+- **สัญญา:** `GET /vat-returns` เพิ่ม `purchases_prior_month_cancel_standard_vat_price`/`_zero_vat_price`/`_exempt_vat_price`, `input_vat_prior_month_cancel`, `prior_month_cancels[]` (เลขที่ผู้ขายชื่อ `vendor_document_number`) · `purchase-documents` ส่ง `voided_later`/`prior_month_void` + `voided_at` = `cancelled_at` · ใบพิมพ์ใช้ band `prior_month_void_note_lines` เดิม มีได้ 2 แถว ไม่แก้แม่แบบ
+- **ไม่มี migration ไม่มีสิทธิ์ใหม่** · deploy finance-bc อย่างเดียว · เดือนเก่าที่มีการยกเลิกข้ามเดือนอยู่แล้วจะเปลี่ยนตัวเลขตอน deploy (คำนวณสด)
+- **กับดัก:** smoke `vat-return-cross-month-void` เคยบังคับว่าหมายเหตุมีแถวเดียว — ตอนนี้ต้องกรองแถว `ยอดในช่อง 1-5` ก่อน
+- **ทดสอบ:** unit `ap-invoices.service.spec` (ข้ามเดือน, เดือนเดียวกัน, ใบลดหนี้, ขอบเดือน 23:30/00:10) + `vat-period-placement.util.spec` (ย้ายมา `vat-return/`) · smoke `vat-return-period-documents` เพิ่มรอบ PO → GRN → ใบตั้งหนี้ลงวันที่เดือนก่อน → cancel (ยกเลิก GRN/PO คืนแล้ว) · `report-bc/vat-return-layout` เพิ่มกรณี 2 แถว · ตรวจแยกด้วย preview: 0/1/2 แถว ได้ A4 หน้าเดียว
+- **ยังย้อนแก้เดือนเดิมได้:** submit ใบตั้งหนี้ลงวันที่ย้อนหลัง (BE-60) · BE-59 จะเปลี่ยนเกณฑ์เป็น "ยื่นแล้ว/เลยกำหนด" ซึ่งตอนนี้แก้ที่ `placeInVatPeriod()` จุดเดียว
+
 ### 2026-12-03 · บิลพัก POS เปิดกลับมาได้ครบ: ผู้ซื้อบนใบลดหนี้ + ข้อมูลบิลเดิมของบรรทัดคืน (BE-57, `feat/be-57-held-pos-sale-restore-fidelity` จาก main `9cbf098c`) ✅ **`pnpm verify sales-bc` ครบ 6 ขั้นบน local · ยังไม่ commit**
 
 - **ทำไม:** ผู้ใช้สั่ง 2026-12-03 ว่าบิลพักต้องแสดงกลับมาได้เหมือนเดิม แม้ข้ามวันหรือข้ามเครื่อง · BE-56 รับผู้ซื้อตอน `/complete` อย่างเดียว และบรรทัดคืนที่โหลดกลับมาเหลือแค่ `return_of_pos_sale_item_id`
@@ -243,13 +253,13 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **deploy:** finance-bc เท่านั้นสำหรับตัวเลข · **อัปโหลดแม่แบบ `vat-return.html` ใหม่หลัง deploy** (แถวเดิมไม่แสดงหมายเหตุ แต่ตัวเลขถูก) · ไม่มี migration ไม่มีสิทธิ์ใหม่ · FE-63 ทำต่อได้
 - **ยังย้อนแก้เดือนเดิมได้ (นอกขอบเขต):** BE-18a แก้บิลทับเลข (มติ ค(3)) · ออกใบลง `document_date` ย้อนหลัง · ฝั่งภาษีซื้อ `ap_invoices` ที่ยกเลิกข้ามเดือน (รูปเดียวกัน ยังไม่แก้)
 
-### 2026-12-03 · ภ.พ.30 มี endpoint รายใบของเดือนภาษี (BE-61 ส่วนแรก: ข้อ 1, 2, 4, 6 ของตาราง "แจ้ง backend", `feat/be-61-vat-return-period-documents` จาก main `9cbf098c`) ✅ **`pnpm verify finance-bc` ครบ 6 ขั้นบน local · `tsc -p tsconfig.json` 0 · `check:branch` 0 · commit `e17a2c7f` `af1eb546` · erp-api PR #93 · plan-erp PR #66 · ยังไม่ merge/deploy**
+### 2026-12-03 · ภ.พ.30 มี endpoint รายใบของเดือนภาษี (BE-61 ส่วนแรก: ข้อ 1, 2, 4, 6 ของตาราง "แจ้ง backend", `feat/be-61-vat-return-period-documents` จาก main `9cbf098c`) ✅ **`pnpm verify finance-bc` ครบ 6 ขั้นบน local · `tsc -p tsconfig.json` 0 · `check:branch` 0 · commit `e17a2c7f` `af1eb546` · erp-api PR #93 · plan-erp PR #66 · ✅ merge + deploy แล้ว 2026-12-03**
 
 - **สัญญา:** `GET /vat-returns/sales-documents` · `/purchase-documents?year=&month=&page=&limit=` (`vat_return:view`) · `meta.totals` เท่ากับ `GET /vat-returns` · แถวขายมี `placement` (`current`/`voided_later`/`prior_month_void`), `voided_at`, snapshot ผู้ซื้อ, `replaces_document_number` · `prior_month_voids[]` เพิ่ม `customer_name`/`customer_tax_id`/`customer_branch_type`/`customer_branch_code`
 - **กติกาอยู่ที่เดียว:** `collectVatPeriod()` คืนทั้งยอดและรายการจากลูปเดียว (`sumVatBucketsForPeriod` เหลือคืนครึ่งยอด) · แบ่งหน้าในหน่วยความจำ เพราะยอดต้องอ่านทุกแถวอยู่แล้ว
 - **swagger:** `ReceiptResponseDTO`/`APInvoiceResponseDTO` ประกาศ field ที่ response ส่งจริงแต่ตกหล่น (สาขาผู้ซื้อ, `replaces_receipt_id`, `supplier_tax_id` ฯลฯ) · `APInvoiceResponseDTO` เปลี่ยน `supplier_name_th/_en`, `remark_th/_en` เป็น `supplier_name`/`remark` `{ th, en }` ตาม response จริง
 - **ไม่มี migration ไม่มีสิทธิ์ใหม่** · deploy finance-bc อย่างเดียว
-- **ยังไม่ทำ:** สาขาผู้ขายบนใบตั้งหนี้ (ข้อ 3) · grant สิทธิ์หน้า ภ.พ.30 (ข้อ 5) · การเลือกใบในรายงานตรวจสอบ · ภาษีซื้อยกเลิกข้ามเดือน (BE-58)
+- **ยังไม่ทำ:** สาขาผู้ขายบนใบตั้งหนี้ (ข้อ 3) · grant สิทธิ์หน้า ภ.พ.30 (ข้อ 5) · การเลือกใบในรายงานตรวจสอบ · ภาษีซื้อยกเลิกข้ามเดือน (BE-58 — ทำแล้ว ดูหัวข้อ BE-58)
 - **พบระหว่างทำ:** `prior_month_voids[]` (และจำนวนใบในหมายเหตุใบพิมพ์) นับใบที่ไม่มี VAT ซึ่ง void ข้ามเดือนด้วย (ยอด 0) — รายการ `sales-documents` ไม่นับ จำนวนแถวจึงอาจไม่เท่ากัน
 
 ### 2026-12-03 · ช่องชื่อ-ที่อยู่ผู้ซื้อ (ไม่บังคับ) บนใบลดหนี้ของบิลเปลี่ยนสินค้าที่บิลเดิมเป็นขาจร + `<title>` แท็บ PDF ใบลดหนี้ A4 (BE-56, `feat/be-56-exchange-credit-note-buyer` จาก main `5ea8b7d4` หลัง BE-54 merge) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง sales-bc · finance-bc · report-bc · `tsc -p tsconfig.json` 0 · `seed --dry-run` 15/15 · ยังไม่ commit**
