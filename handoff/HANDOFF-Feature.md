@@ -217,12 +217,13 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-12-04 · ล็อกเดือนภาษีที่ปิดแล้ว (BE-59 PR 2, `feat/be-59-vat-period-lock` จาก main `b2042d39`)
+### 2026-12-04 · ล็อกเดือนภาษีที่ปิดแล้ว (BE-59 PR 2, `feat/be-59-vat-period-lock` จาก main `b2042d39`) — ✅ merge + deploy 2026-12-04 (erp-api #98 → `5a5e99cf`)
 
 - **ทำ:** ออกใบที่มี VAT ลงวันที่ในเดือนที่ปิด และแก้บิล POS ทับเลข (BE-18a) ในเดือนนั้น → 409 `VAT_PERIOD_FILED` · เดือนปิดที่ `closed_at = min(การยื่นครั้งแรก, กำหนดยื่น)` · ค่าตั้ง `vat_filing_deadline_day` (15) / `vat_filing_tracked_from` (migration ตั้ง 2026-11) · `is_filing_overdue` · เปิดเดือนที่ไม่มีบันทึกการยื่น `POST /vat-returns/period-reopenings` — กติกาเต็ม `srs-p5.html#p5-vat-period-lock`
 - **ช่องที่ BE-63 ฝากไว้ปิดแล้ว:** การยื่นถือ advisory lock ของเดือนแบบ exclusive แล้วคำนวณยอดซ้ำบน transaction เดียวกับการบันทึก (อ่านใน transaction หลัง `pg_advisory_xact_lock` = ไป primary เสมอ) · ยอดต่างจากรอบแรก → 409 `VAT_FILING_FIGURES_CHANGED` · ฝั่งออกใบถือ shared lock ของเดือนเดียวกันจน commit
 - **กับดัก:** (1) smoke ที่ออกใบลงวันที่เดือนก่อนล้มหลังวันที่ 15 ของเดือน ถ้าไม่เปิดเดือนก่อน — ใช้ `ensureVatPeriodOpen()` ใน `apps/finance-bc/test/smoke/_vat-period-fixture.mjs` (2) ลำดับล็อกต้องเป็น advisory ก่อน row lock ทุกทาง (reopen อ่านแถวแบบไม่ล็อกก่อนเพื่อรู้เดือน) ไม่งั้น deadlock กับการยื่น (3) การแก้บิล POS ในเดือนที่ปิดทดสอบได้แค่ระดับ unit — บิล POS ลงวันที่วันนี้เสมอ
-- **ยังไม่ทำ:** PR 3 เกณฑ์ void ข้ามเดือน · AP submit ย้อนเดือนที่ปิด (BE-60)
+- **ยังไม่ทำ:** PR 3 เกณฑ์ void ข้ามเดือน · AP submit ย้อนเดือนที่ปิด (BE-60) · Swagger ของ `POST /pos-sales/:id/revisions` (sales-bc) ยังบอกว่า "ระบบไม่รู้ว่ายื่น ภ.พ.30 แล้วหรือยัง" ซึ่งไม่จริงแล้ว → BE-65
+- **กับดัก CI:** แก้แค่ข้อความใน `apps/<bc>/src/**/constants/*.swagger.ts` ก็โดน `check:branch` ข้อ `smoke-missing` · ข้อความของ check บอกให้ override ด้วย commit message แต่ CI ทำไม่ได้ และพอ step นี้ล้ม CI จะ**ข้าม lint/test/e2e/build ทั้งหมด** (run 47275823125) — จึงถอด swagger ออกจาก #98 · BE-65 จะให้ check ยกเว้นไฟล์ swagger
 
 ### 2026-12-04 · การยื่น ภ.พ.30 อ่านยอดจาก primary (BE-63, `fix/be-63-vat-filing-primary-read` จาก main `ffc6d7c4`) — ⏳ **ผลทดสอบซ้ำบน env เติมหลัง deploy**
 
