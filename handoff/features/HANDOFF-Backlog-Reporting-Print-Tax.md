@@ -447,8 +447,18 @@ combine logic + `businessMonthRange` boundary/rollover) · migration
    `VAT_FILING_FIGURES_CHANGED` — ปิดช่อง "ออกใบระหว่าง compute กับ record" ที่ BE-63 ฝากไว้ · เดือนที่ปิดแต่ไม่มี
    บันทึกการยื่น เปิดได้ด้วย `POST /vat-returns/period-reopenings` (ตาราง `vat_period_reopenings`) · GET เพิ่ม
    `is_period_closed` / `closed_at` / `filing_deadline_at` / `is_filing_tracked` / `is_filing_overdue` /
-   `period_reopening` — กติกาเต็ม `srs-p5.html#p5-vat-period-lock` · **ที่เหลือ**: PR 3 เกณฑ์ void ข้ามเดือนใน
-   `placeInVatPeriod()` · ใบตั้งหนี้ผู้ขาย submit ย้อนเดือนที่ปิดยังได้ (BE-60)
+   `period_reopening` — กติกาเต็ม `srs-p5.html#p5-vat-period-lock` · **ที่เหลือ**: ~~PR 3 เกณฑ์ void ข้ามเดือนใน
+   `placeInVatPeriod()`~~ (ทำแล้ว ↓) · ใบตั้งหนี้ผู้ขาย submit ย้อนเดือนที่ปิดยังได้ (BE-60)
+   **BE-59 PR 3 ทำแล้ว 2026-12-04 (เกณฑ์ void):** `placeInVatPeriod()` รับ `VatPeriodClosedAt` — "เดือนของใบปิดแล้ว
+   หรือยัง ณ เวลา void/ยกเลิก" (`createVatPeriodClosedAt()` สร้างจาก `resolveVatPeriodClosure()` + ช่วงที่เดือนถูกเปิด
+   ยื่นเพิ่มเติม · ประวัติอ่านครั้งเดียวผ่าน `VatPeriodLocksService.readClosedAt()` จาก primary) · void ก่อนปิด → ใบหายจาก
+   เดือนเดิม ไม่มีรายการปรับปรุง · void หลังปิด → แบบ BE-55 · เดือนก่อน `vat_filing_tracked_from` = สิ้นเดือน และไม่นับช่วงเปิด
+   (ตัวเลขไม่เปลี่ยน) · ทั้งฝั่งขายและซื้อ · กติกาเต็ม `srs-p5.html#p5-vat-void-closure` — **ข้อ 3 นี้ปิดครบแล้ว**
+   (เหลือ BE-60 ซึ่งเป็นข้อ 2)
+   **กับดัก PR 3:** smoke BE-55/BE-58/BE-61 (`vat-return-cross-month-void`, `vat-return-period-documents`) ย้ายไปใช้
+   เดือนสุ่มก่อนติดตาม (`pickPreTrackingMonth()` 2020–2025) เพราะเดือนก่อนหน้าที่ติดตามแล้วยังไม่ปิด void วันนี้จะทำให้ใบหาย
+   แทนที่จะเป็นรายการปรับปรุง · smoke ใหม่ `vat-return-void-closure` ยื่นเดือนก่อนหน้าบน DB local แล้ว reopen ทิ้งไว้
+   · เปลี่ยน `vat_filing_deadline_day` ย้าย `closed_at` ของเดือนที่ยังไม่มีบันทึกการยื่น จึงย้ายการวางใบที่ void ของเดือนนั้นด้วย
    **กับดัก PR 2:** smoke ที่ออกใบลงวันที่เดือนก่อน (`vat-return-cross-month-void`, `vat-return-period-documents`)
    ล้มหลังวันที่ 15 ถ้าไม่เปิดเดือนก่อน — ใช้ `ensureVatPeriodOpen()` (`apps/finance-bc/test/smoke/_vat-period-fixture.mjs`)
    ทุก smoke ใหม่ที่ออกใบย้อนเดือน · การแก้บิล POS ทับเลขในเดือนที่ปิดทดสอบได้แค่ระดับ unit (บิล POS ลงวันที่วันนี้เสมอ)
