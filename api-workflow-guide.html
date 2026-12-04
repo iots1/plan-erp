@@ -2079,7 +2079,14 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/vat-returns?year=&amp;month=</td><td class="mono text-[11px]">vat_return:view</td><td>ภาษีขาย/ภาษีซื้อ/ยอดสุทธิของเดือนนั้น</td></tr>
               <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/vat-returns/sales-documents?year=&amp;month=&amp;page=&amp;limit=</td><td class="mono text-[11px]">vat_return:view</td><td>ใบกำกับภาษีรายใบที่ประกอบภาษีขายของเดือน (BE-61)</td></tr>
               <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/vat-returns/purchase-documents?year=&amp;month=&amp;page=&amp;limit=</td><td class="mono text-[11px]">vat_return:view</td><td>ใบตั้งหนี้ผู้ขายรายใบที่ประกอบภาษีซื้อของเดือน (BE-61)</td></tr>
-              <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/vat-returns/print</td><td class="mono text-[11px]">vat_return:print</td><td>พิมพ์แบบ ภ.พ.30 (ช่อง 1-16) ของเดือนนั้น → presigned URL ของ PDF · body คือ <span class="mono text-[12px]">{ year, month }</span> ไม่ใช่ id เพราะไม่มีแถวเอกสารให้อ้าง</td></tr>
+              <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/vat-returns/print</td><td class="mono text-[11px]">vat_return:print</td><td>พิมพ์แบบ ภ.พ.30 (ช่อง 1-16) ของเดือนนั้น → presigned URL ของ PDF · body คือ <span class="mono text-[12px]">{ year, month }</span> ไม่ใช่ id เพราะงวดคือตัวตนของเอกสาร · เดือนที่ยื่นแล้ว (BE-59) พิมพ์จากตัวเลขที่ตรึงไว้</td></tr>
+              <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/vat-returns/filings</td><td class="mono text-[11px]">vat_return:file</td><td>บันทึกว่ายื่นเดือนนั้นแล้ว — ตรึงตัวเลข + หลักฐาน (BE-59 · <a href="#vat-return-filing" style="color:var(--blueprint);text-decoration:underline">ดูด้านล่าง</a>)</td></tr>
+              <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/vat-returns/filings?year=&amp;month=</td><td class="mono text-[11px]">vat_return:view</td><td>ประวัติการยื่นของเดือน ใหม่สุดก่อน</td></tr>
+              <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/vat-returns/filings/:id</td><td class="mono text-[11px]">vat_return:view</td><td>การยื่นหนึ่งครั้ง</td></tr>
+              <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/vat-returns/filings/:id/reopen</td><td class="mono text-[11px]">vat_return:reopen</td><td>เปิดเดือนที่ยื่นแล้วเพื่อยื่นเพิ่มเติม · body <span class="mono text-[12px]">{ reason }</span></td></tr>
+              <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/vat-returns/filings/:id/attachment/presigned-url</td><td class="mono text-[11px]">vat_return:file</td><td>ขอ URL อัปโหลดไฟล์หลักฐาน (PDF/PNG/JPEG/WebP ≤ 10 MB)</td></tr>
+              <tr><td class="mono text-[11.5px]">PUT /finance-bc/v1/vat-returns/filings/:id/attachment</td><td class="mono text-[11px]">vat_return:file</td><td>ยืนยันไฟล์หลังอัปโหลด <span class="mono text-[12px]">{ object_key, file_name }</span> (แทนไฟล์เดิม)</td></tr>
+              <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/vat-returns/filings/:id/attachment/url</td><td class="mono text-[11px]">vat_return:view</td><td>ลิงก์ดาวน์โหลดไฟล์หลักฐาน (1 ชม.)</td></tr>
             </tbody>
           </table>
         </div>
@@ -2119,18 +2126,43 @@ sequenceDiagram
       <span class="s">"supplier_name"</span>: { <span class="s">"th"</span>: <span class="s">"บริษัท ผู้ขาย จำกัด"</span>, <span class="s">"en"</span>: <span class="k">null</span> }, <span class="s">"supplier_tax_id"</span>: <span class="s">"0105558000001"</span>,
       <span class="s">"standard_vat_price"</span>: <span class="t">-200</span>, <span class="s">"zero_vat_price"</span>: <span class="t">0</span>, <span class="s">"exempt_vat_price"</span>: <span class="t">0</span>, <span class="s">"vat_amount"</span>: <span class="t">-14</span> }
   ],
-  <span class="s">"net_payable"</span>:                  <span class="t">56</span>      <span class="c">// output_vat − input_vat · ลบ = ชำระเกิน</span>
+  <span class="s">"net_payable"</span>:                  <span class="t">56</span>,     <span class="c">// output_vat − input_vat · ลบ = ชำระเกิน</span>
+  <span class="c">// BE-59: สถานะการยื่นของเดือน — ตัวเลขข้างบนยังเป็นค่าสดเสมอ</span>
+  <span class="s">"filing_status"</span>: <span class="s">"filed"</span>,       <span class="c">// not_filed | filed | reopened</span>
+  <span class="s">"filing"</span>: { <span class="s">"id"</span>: <span class="s">"…"</span>, <span class="s">"filing_version"</span>: <span class="t">1</span>, <span class="s">"filed_on"</span>: <span class="s">"2026-09-14T17:00:00.000Z"</span>,
+              <span class="s">"output_vat"</span>: <span class="t">42</span>, <span class="s">"input_vat"</span>: <span class="t">-14</span>, <span class="s">"net_payable"</span>: <span class="t">56</span>, <span class="c">/* …ตัวเลขที่ตรึงไว้ครบทุก field… */</span>
+              <span class="s">"document_print_id"</span>: <span class="s">"…"</span>, <span class="s">"reopened_at"</span>: <span class="k">null</span> },   <span class="c">// null = ไม่เคยยื่น</span>
+  <span class="s">"has_drift"</span>: <span class="k">false</span>                <span class="c">// ตัวเลขสดต่างจาก filing ไหม</span>
 }</pre>
         </div>
         <div class="rulebox mb-4">
-          <div class="rc mb-1">คำนวณสดทุกครั้ง — ไม่ใช่เอกสารที่ "ยื่นแล้ว" เก็บสถานะได้</div>
+          <div class="rc mb-1">ตัวเลขคำนวณสดทุกครั้ง — สิ่งที่ยื่นจริงเก็บแยกใน vat_return_filings (BE-59)</div>
           <p class="text-[13.5px]">
             คำนวณใหม่จาก <span class="mono text-[12px]">receipts</span>/<span class="mono text-[12px]">ap_invoices</span> ทุกครั้งที่เรียก —
-            เรียกซ้ำได้ไม่จำกัดและไม่มีผลข้างเคียง แต่ก็แปลว่า<b>ไม่มีที่เก็บ "ตัวเลขที่เคยยื่นจริง" ไว้</b> ถ้ามีการแก้เอกสาร
-            ย้อนหลัง (เช่น เพิ่มใบลดหนี้เดือนก่อน) เรียกซ้ำจะได้ตัวเลขใหม่ที่ต่างจากที่เคยยื่นไปแล้ว —
-            หน้าจอที่ใช้ endpoint นี้ควร<b>บันทึก/พิมพ์ตัวเลขไว้เอง ณ เวลาที่ยื่นจริง</b> (ยังไม่มี state ฝั่ง backend ให้) ·
+            เรียกซ้ำได้ไม่จำกัดและไม่มีผลข้างเคียง · ตั้งแต่ BE-59 ตัวเลขที่ยื่นจริงถูกตรึงด้วย
+            <span class="mono text-[12px]">POST /vat-returns/filings</span> และ GET ส่ง <span class="mono text-[12px]">filing</span> + <span class="mono text-[12px]">has_drift</span> มาด้วย —
+            หน้าจอแสดงตัวเลขสดคู่กับตัวเลขที่ยื่น และเตือนเมื่อ <span class="mono text-[12px]">has_drift = true</span> ในเดือนที่ <span class="mono text-[12px]">filed</span> ·
             เดือนตัดตามปฏิทิน Asia/Bangkok ของ <span class="mono text-[12px]">document_date</span> ไม่ใช่วันที่บันทึกเข้าระบบ
           </p>
+        </div>
+        <div class="rulebox mb-4" id="vat-return-filing">
+          <div class="rc mb-1">บันทึกการยื่น ภ.พ.30 → เปิดยื่นเพิ่มเติม → ยื่นฉบับที่ 2 (BE-59 PR 1 · 2026-12-04)</div>
+          <p class="text-[13.5px]">
+            ① พิมพ์แบบ (<span class="mono text-[12px]">POST /vat-returns/print</span>) แล้วยื่นกับกรมสรรพากรเอง ·
+            ② <span class="mono text-[12px]">POST /vat-returns/filings { year, month, filed_on, rd_reference_number?, is_print_mismatch_acknowledged? }</span> →
+            <span class="mono text-[12px]">201</span> แถว <span class="mono text-[12px]">filing_version = 1</span> พร้อมตัวเลขที่ตรึงไว้ · ระบบเทียบช่อง 1-12 กับใบพิมพ์ล่าสุดของเดือนเอง (หาใน report-bc แล้วผูก <span class="mono text-[12px]">document_print_id</span>) ·
+            ③ แนบไฟล์หลักฐานได้ทีหลัง: <span class="mono text-[12px]">attachment/presigned-url</span> → PUT ไฟล์ไปที่ <span class="mono text-[12px]">upload_url</span> → <span class="mono text-[12px]">PUT attachment</span> ·
+            ④ ต้องยื่นเพิ่มเติม: <span class="mono text-[12px]">POST /vat-returns/filings/:id/reopen { reason }</span> → <span class="mono text-[12px]">filing_status = reopened</span> หน้าจอและใบพิมพ์กลับเป็นตัวเลขสด → พิมพ์ใหม่ → ยื่นด้วย endpoint เดิมได้ <span class="mono text-[12px]">filing_version = 2</span>
+          </p>
+          <p class="text-[13.5px] mt-2"><b>รหัส error ที่หน้าจอต้องแปล</b> (<span class="mono text-[12px]">errors[0].code</span>):
+            <span class="mono text-[12px]">VAT_PERIOD_NOT_ENDED</span> (400 · เดือนยังไม่จบ) ·
+            <span class="mono text-[12px]">VAT_FILING_DATE_OUT_OF_RANGE</span> (400 · meta <span class="mono text-[12px]">{ filed_on, earliest, latest }</span>) ·
+            <span class="mono text-[12px]">VAT_PERIOD_ALREADY_FILED</span> (409 · meta <span class="mono text-[12px]">{ filing_id, filing_version, filed_on }</span>) ·
+            <span class="mono text-[12px]">VAT_FILING_PRINT_MISMATCH</span> (409 · meta <span class="mono text-[12px]">{ document_print_id, copy_number, printed_at, fields: [{ box, printed, current }] }</span> → พิมพ์ใหม่ หรือส่งซ้ำพร้อม <span class="mono text-[12px]">is_print_mismatch_acknowledged: true</span>) ·
+            <span class="mono text-[12px]">VAT_FILING_PRINT_LOOKUP_UNAVAILABLE</span> (503 · ไม่ได้บันทึก ลองใหม่) ·
+            <span class="mono text-[12px]">VAT_FILING_NOT_CURRENT</span> / <span class="mono text-[12px]">VAT_FILING_ALREADY_REOPENED</span> (409 ตอน reopen) ·
+            คำเตือน <span class="mono text-[12px]">meta.warnings[].code = VAT_FILING_NO_PRINT_TO_COMPARE</span> เมื่อเดือนนั้นไม่เคยพิมพ์ (บันทึกสำเร็จ)</p>
+          <p class="text-[13.5px] mt-2"><b>ยังไม่มีใน PR 1</b>: การล็อกเดือนที่ยื่นแล้ว (ออกใบ/แก้บิล POS → <span class="mono text-[12px]">VAT_PERIOD_FILED</span>), กำหนดยื่น <span class="mono text-[12px]">vat_filing_deadline_day</span> และ <span class="mono text-[12px]">is_filing_overdue</span> → PR 2 · เกณฑ์ void ข้ามเดือนแบบ "ยื่นแล้ว/เลยกำหนด" → PR 3</p>
         </div>
         <div class="code p-5 mb-4" id="vat-return-period-documents">
 <pre><span class="c">// GET /finance-bc/v1/vat-returns/sales-documents?year=2026&amp;month=8&amp;page=1&amp;limit=20   (BE-61)</span>
@@ -2144,6 +2176,9 @@ sequenceDiagram
   <span class="s">"replaces_receipt_id"</span>: <span class="s">"…"</span>, <span class="s">"replaces_document_number"</span>: <span class="s">"ABB-2026-00040"</span>,
   <span class="s">"standard_vat_price"</span>: <span class="t">100</span>, <span class="s">"zero_vat_price"</span>: <span class="t">0</span>, <span class="s">"exempt_vat_price"</span>: <span class="t">0</span>, <span class="s">"vat_amount"</span>: <span class="t">7</span> }
 <span class="c">// meta.totals = ยอดทั้งเดือน เท่ากับ GET /vat-returns</span>
+<span class="c">// BE-59: meta.filing = การยื่นฉบับล่าสุด (null ถ้าไม่เคยยื่น) — รายการยังเป็นยอดสดเสมอ</span>
+<span class="c">//   { filing_id, filing_version, filing_status, filed_on, filed_at, filed_totals: { …ชื่อเดียวกับ meta.totals }, has_drift }</span>
+<span class="c">// แต่ละใบเพิ่ม issued_at (ฝั่งซื้อ submitted_at) และ is_after_filing = ออก/ตั้ง หรือยกเลิกหลัง filed_at → ใบที่อธิบายส่วนต่าง</span>
 <span class="c">// { "sales_standard_vat_price": 600, "sales_zero_vat_price": 0, "sales_exempt_vat_price": 360.8, "output_vat": 42 }</span>
 
 <span class="c">// GET /finance-bc/v1/vat-returns/purchase-documents — data[].attributes</span>
@@ -3406,6 +3441,8 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/income-statements</td><td class="mono text-[11px]">income_statement:view</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/finance-bc/v1/income-statements/print</td><td class="mono text-[11px]">income_statement:print</td></tr><tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/finance-bc/v1/balance-sheets/print</td><td class="mono text-[11px]">balance_sheet:print</td></tr><tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/vat-returns</td><td class="mono text-[11px]">vat_return:view</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/finance-bc/v1/vat-returns/print</td><td class="mono text-[11px]">vat_return:print</td></tr>
+              <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/finance-bc/v1/vat-returns/filings</td><td class="mono text-[11px]">vat_return:file</td></tr>
+              <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/finance-bc/v1/vat-returns/filings/{id}/reopen</td><td class="mono text-[11px]">vat_return:reopen</td></tr>
             </tbody>
           </table>
         </div>

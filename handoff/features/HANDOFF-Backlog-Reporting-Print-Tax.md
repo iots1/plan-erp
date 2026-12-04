@@ -435,6 +435,11 @@ combine logic + `businessMonthRange` boundary/rollover) · migration
    ลงวันที่ในเดือนที่ยื่นแล้ว → 409 `VAT_PERIOD_FILED` จนกว่าจะเปิดยื่นเพิ่มเติมพร้อมเหตุผล · แก้บิล POS ทับเลขเดิม
    (BE-18a) ในเดือนที่ยื่นแล้ว → 409 เดียวกัน (กลับมติ BE-55 ค(3) เฉพาะเดือนที่ยื่นแล้ว) · พิมพ์ ภ.พ.30 ของเดือนที่ยื่นแล้ว
    จากตัวเลขที่ตรึงไว้ · ยังเปิด: role ที่ได้สิทธิ์ `vat_return:file` / `vat_return:reopen`
+   **BE-59 PR 1 ทำแล้ว 2026-12-04:** ตาราง `vat_return_filings` (ตรึง 17 ตัวเลขรวมรายการปรับปรุง BE-55/BE-58 +
+   หมายเหตุที่พิมพ์) · `POST /vat-returns/filings` (เทียบช่อง 1-12 กับใบพิมพ์ล่าสุดผ่าน RPC
+   `reportBc.printDocument.findLatest`) · reopen · ไฟล์หลักฐาน · GET ส่ง `filing_status` / `filing` / `has_drift` ·
+   เดือนที่ยื่นแล้วพิมพ์จากตัวเลขที่ตรึง — กติกาเต็ม `srs-p5.html#p5-vat-return-filing` · **ที่เหลือ**: PR 2 ล็อกเดือน
+   (`VAT_PERIOD_FILED`, `closed_at`, กำหนดยื่น, `is_filing_overdue`) · PR 3 เกณฑ์ void ข้ามเดือนใน `placeInVatPeriod()`
 4. ~~**หน้าจอ/PDF ฟอร์มยื่นภาษีจริง** (แบบ 16 ช่อง)~~ ✅ **ทำแล้ว 2026-09-12 — ดู §4.6**
 
 ### 4.6 ผลตรวจสอบ — 2026-09-12 ✅ **ฟอร์ม ภ.พ.30 พิมพ์ได้จริง (implement + verify + smoke)**
