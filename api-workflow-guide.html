@@ -270,7 +270,7 @@ flowchart LR
         </div>
 
         <h3 class="display text-xl mt-10 mb-4">3.2 · เข้าสู่ระบบ</h3>
-        <div class="step"><span class="sn">1</span><p class="text-[13.5px]"><b>Login</b> — <span class="mono text-[12px]">POST /auth/v1/auth/login</span> · เป็น <b>public</b> ไม่ต้องมี token</p></div>
+        <div class="step"><span class="sn">1</span><p class="text-[13.5px]"><b>Login</b> — <span class="mono text-[12px]">POST /auth/v1/auth/login</span> · เป็น <b>public</b> ไม่ต้องมี token · ตอบ <b>403</b> <span class="mono text-[12px]">This account is currently blocked.</span> เมื่อบัญชีถูกล็อกจากแหล่งนี้หรือทั้งบัญชี และ <b>429</b> เมื่อแหล่งนี้ใส่รหัสผิดรวมเกินกำหนด (ทั้งสองกรณีใส่รหัสถูกก็ไม่ผ่าน — ให้แสดงข้อความ ไม่ใช่ลองซ้ำอัตโนมัติ)</p></div>
         <div class="step"><span class="sn">2</span><p class="text-[13.5px]">เก็บ <span class="mono text-[12px]">access_token</span> แล้วแนบทุก request เป็น <span class="mono text-[12px]">Authorization: Bearer &lt;token&gt;</span></p></div>
         <div class="step"><span class="sn">3</span><p class="text-[13.5px]">token หมดอายุ → <span class="mono text-[12px]">POST /auth/v1/auth/refresh</span> (public เช่นกัน ใช้ <span class="mono text-[12px]">refresh_token</span>)</p></div>
         <div class="step"><span class="sn">4</span><p class="text-[13.5px]">ถ้า <span class="mono text-[12px]">must_change_password</span> เป็น <span class="mono text-[12px]">true</span> ต้องพาไปหน้าเปลี่ยนรหัสผ่านก่อนใช้งานต่อ — <span class="mono text-[12px]">POST /auth/v1/auth/change-password</span></p></div>
@@ -301,7 +301,7 @@ flowchart LR
               <tr><td class="mono">POST</td><td class="mono text-[12px]">/auth/v1/auth/refresh</td><td><span class="chip">public</span></td><td>ต่ออายุ token</td></tr>
               <tr><td class="mono">POST</td><td class="mono text-[12px]">/auth/v1/auth/logout</td><td>—</td><td>ออกจากระบบ (เพิกถอน session ทันที)</td></tr>
               <tr><td class="mono">GET</td><td class="mono text-[12px]">/auth/v1/auth/me</td><td>—</td><td>ข้อมูลผู้ใช้ปัจจุบัน + สิทธิ์ (permissions[] รวมสิทธิ์ API และสิทธิ์ UI <span class="mono text-[11.5px]">page:*</span>/<span class="mono text-[11.5px]">component:*</span> ใน list เดียว)</td></tr>
-              <tr><td class="mono">POST</td><td class="mono text-[12px]">/auth/v1/auth/change-password</td><td>—</td><td>เปลี่ยนรหัสผ่านตัวเอง</td></tr>
+              <tr><td class="mono">POST</td><td class="mono text-[12px]">/auth/v1/auth/change-password</td><td>—</td><td>เปลี่ยนรหัสผ่านตัวเอง — <b>เครื่องอื่นของผู้ใช้จะหลุด</b> (access token ได้ 401, refresh ได้ 401) เครื่องที่เปลี่ยนใช้ต่อได้</td></tr>
               <tr><td class="mono">POST</td><td class="mono text-[12px]">/auth/v1/auth/credentials</td><td class="mono text-[11.5px]">user_account:set_password</td><td>Admin ตั้งรหัสผ่านให้ผู้ใช้คนอื่นโดยตรง (คนละ flow กับรีเซ็ตแบบสุ่มที่ iam ทำตอนสร้างผู้ใช้ใหม่)</td></tr>
               <tr><td class="mono">GET</td><td class="mono text-[12px]">/auth/v1/auth/sessions</td><td class="mono text-[11.5px]">session:read</td><td>ใครออนไลน์อยู่บ้าง</td></tr>
               <tr><td class="mono">GET</td><td class="mono text-[12px]">/auth/v1/auth/login-histories</td><td class="mono text-[11.5px]">login_history:read</td><td>ประวัติการเข้าสู่ระบบ</td></tr>
