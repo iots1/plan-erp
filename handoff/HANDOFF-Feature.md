@@ -382,6 +382,19 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **ยังไม่ทำ:** สาขาผู้ขายบนใบตั้งหนี้ (ข้อ 3) · grant สิทธิ์หน้า ภ.พ.30 (ข้อ 5) · การเลือกใบในรายงานตรวจสอบ · ภาษีซื้อยกเลิกข้ามเดือน (BE-58 — ทำแล้ว ดูหัวข้อ BE-58)
 - **พบระหว่างทำ:** `prior_month_voids[]` (และจำนวนใบในหมายเหตุใบพิมพ์) นับใบที่ไม่มี VAT ซึ่ง void ข้ามเดือนด้วย (ยอด 0) — รายการ `sales-documents` ไม่นับ จำนวนแถวจึงอาจไม่เท่ากัน
 
+### 2026-12-06 · รายงานตรวจสอบภาษีขายแบบเลือกรายการ (BE-61 ส่วนที่เหลือ: ข้อ 2–5 ของหัวข้อ "งาน", `feat/be-61-vat-review-selection` จาก main `2c79d9d7`) ✅ **`pnpm verify finance-bc` ครบ 6 ขั้นบน local · `tsc -p tsconfig.json` 0 · seed `--dry-run` ผ่าน · ยังไม่ commit** (รอผู้ใช้สั่ง)
+
+- **ข้อกฎหมาย (ห้ามเปลี่ยน):** การเลือกใบ/สวิตช์ต้องไม่เปลี่ยนยอด `GET /vat-returns` · `POST /vat-returns/print` · รายงานภาษีขายฉบับเต็ม — ใบที่มี VAT ถูกนับครบทุกใบ · เลือกได้เฉพาะรายงานตรวจสอบ ไม่ใช้แม่แบบ ภ.พ.30 ไม่นับเป็นสำเนาของเดือน
+- **สัญญา:** `POST /vat-returns/review-prints` (`vat_return:export_selection`) body `{ year, month, document_types[]?, receipt_ids[]?, locale?, idempotency_key?, print_reason? }` · สองอย่าง**รวมกัน** (union) · อนุญาตประเภทไม่มี VAT · error 422 `VAT_REVIEW_SELECTION_DISABLED` / `VAT_REVIEW_SELECTION_EMPTY` / `VAT_REVIEW_DOCUMENT_NOT_IN_PERIOD` (รูป BE-08)
+- **ค่าตั้ง:** `finance_settings.is_vat_review_selection_enabled` (ค่าเริ่มต้นปิด · migration `AddVatReviewSelectionSetting` สร้างจาก `migration:generate`) · อยู่ในรายการ audit ของ `finance-setting-audit-logs` จึงรู้ว่าใครเปิด/ปิดเมื่อไร
+- **โครงสร้างที่กันยอดเพี้ยน:** `collectVatPeriod()` รับ option `is_non_vat_listed` ซึ่งขยายแค่ *รายการ* — ยอดสะสมก่อนสร้างรายการและไม่อ่าน option · `VatReturnReviewsService` อ่านอย่างเดียว กรองในหน่วยความจำ ไม่เรียก `compute()` · unit ตรวจว่า `collectVatPeriod` ถูกเรียกพร้อม option และ smoke เทียบ `GET /vat-returns` ก่อน/หลัง
+- **ใบพิมพ์:** document type `vat_return_review` · แม่แบบใหม่ `vat-return-review.html` (banded) หัว "รายการที่เลือก — ไม่ใช่รายงานสำหรับยื่นภาษี" ทุกหน้า + "เลือก X จาก Y ใบ" · เลข `PP30R-ปี-เดือน` · id = UUIDv5 (namespace แยก) ของเดือน+ชุดที่เลือก
+- **Log:** `document_prints.printed_by` + `params.review_*` (ใบที่เลือก/ประเภท) + log `VAT_REVIEW_PRINTED` ฝั่ง finance-bc
+- **สิทธิ์:** `permissions:sync` เพิ่ม `vat_return:export_selection` และ auto-grant ให้ super admin แล้ว · **ไม่ทำ grant migration** (ผู้ใช้ตัดสิน 2026-12-06: super admin ครบ role อื่นให้แอดมินให้ผ่าน Policy Generator)
+- **ข้ามโดยตั้งใจ:** ข้อ 3 (สาขาผู้ขายบนใบตั้งหนี้) — ยังไม่ได้รับคำยืนยันคอลัมน์จากสำนักงานบัญชี · เรื่องบิล `RECEIPT` ของร้านจด VAT ("พบระหว่างตรวจ") ไม่เปลี่ยนพฤติกรรม รอผู้ใช้/สำนักงานบัญชีตัดสิน
+- **deploy:** finance-bc + migration · **ลงทะเบียน document type `vat_return_review` + อัปโหลดแม่แบบ `vat-return-review.html` บน env** (ถ้าไม่ทำ สวิตช์เปิดแล้วพิมพ์ไม่ได้) · แล้วค่อยเปิดสวิตช์
+- **กับดัก:** `pnpm verify report-bc` ล้มที่ smoke ใบเสร็จเคาน์เตอร์ ("sales-bc has not shown the counter sale") — **ล้มเหมือนกันบน main ที่สะอาด** ไม่เกี่ยวกับงานนี้ (ยังไม่ได้สอบหาสาเหตุ)
+
 ### 2026-12-03 · ช่องชื่อ-ที่อยู่ผู้ซื้อ (ไม่บังคับ) บนใบลดหนี้ของบิลเปลี่ยนสินค้าที่บิลเดิมเป็นขาจร + `<title>` แท็บ PDF ใบลดหนี้ A4 (BE-56, `feat/be-56-exchange-credit-note-buyer` จาก main `5ea8b7d4` หลัง BE-54 merge) ✅ **`pnpm verify` ครบ 6 ขั้นบน local ทั้ง sales-bc · finance-bc · report-bc · `tsc -p tsconfig.json` 0 · `seed --dry-run` 15/15 · ยังไม่ commit**
 
 - **ทำไม:** ใบลดหนี้ต้องมีชื่อ-ที่อยู่ผู้ซื้อ (ม.86/10 · REF §7) แต่บิลใบย่อขาจรไม่มีผู้ซื้อ · หน้ารับคืน POS (BE-07) มีช่อง `buyer_name`/`buyer_address` ไม่บังคับอยู่แล้ว ใบลดหนี้อัตโนมัติของบิลเปลี่ยนสินค้า (BE-54) ยังไม่มี · มติผู้ใช้ 2026-12-02: ไม่บังคับ แบบเดียวกับ BE-07 · ใช้เฉพาะเมื่อบิลเดิมไม่มีลูกค้า
