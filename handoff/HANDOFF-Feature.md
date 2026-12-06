@@ -217,6 +217,12 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-05 · ตั้งค่า "แสดงชื่อสินค้าเต็ม" ขาย/จัดซื้อ (BE-64, `feat/be-64-show-full-product-name-setting` จาก main `d6d0a791`) — ⏳ **สถานะ deploy เติมหลัง merge**
+
+- **ทำ:** คอลัมน์ `should_show_full_product_name boolean NOT NULL DEFAULT false` ใน `sales_settings` และ `supplier_settings` · GET/PUT endpoint เดิม · PUT ไม่ส่งคีย์หรือส่ง `null` = คงค่าเดิม · ลง setting audit log · กติกาที่ srs-p4 `#be64-full-product-name`
+- **ไม่มีสิทธิ์ใหม่** (สวิตช์อยู่ใต้ `sales_setting:update` / `supplier_setting:update` เหมือนสวิตช์ข้างเคียง) · ไม่แตะ response ของสินค้า/เอกสารและใบพิมพ์
+- **ต่อ:** FE-71 (สวิตช์ในหน้าตั้งค่า + ส่ง `expanded` ให้ `TruncatedText`)
+
 ### 2026-12-05 · หน้า admin ไม่โหลด script จาก CDN: lucide + Pico self-host · แผนถอด `'unsafe-inline'` ⏳ **`pnpm verify iam` 6/6 · Chrome headless: ไอคอน render ครบ · commit `eeb792a2` → push main 2026-12-05 (lockfile เปลี่ยน → redeploy ทุก BC)**
 
 - **ปัญหา:** `head-assets.ejs` โหลด `https://unpkg.com/lucide@latest` (ไม่ pin, ไม่มี SRI) ทุกหน้า admin — เวอร์ชันใหม่ที่ unpkg เสิร์ฟ (หรือ package ที่ถูกยึด) รันในหน้าที่แอดมิน login อยู่ทันที · Pico จาก `cdn.jsdelivr.net` pin แค่ `@2`
@@ -245,6 +251,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **smoke เพิ่ม `apps/iam/test/smoke/user-shutout-ends-sessions.smoke.mjs`** (`84a342e0`): `check:branch` ขอ smoke ใน iam เพราะ `apps/iam/src` เปลี่ยน · ครอบกรณีลบผู้ใช้ที่ยังไม่มี smoke · แยก commit (ไม่ rebase เข้า `1a566663`) เพราะ SHA ถูกบันทึกใน HANDOFF ที่ push แล้ว
 - **บั๊กที่เจอระหว่างทาง (ผู้ใช้เลือกยังไม่แก้):** soft delete ผู้ใช้/role ไม่ลบแถว `users_roles` / `roles_policies` → role/policy ที่เคยผูกกับของที่ลบแล้วลบผ่าน API ไม่ได้อีกเลย (409 ตลอด) และ API ถอดออกจาก parent ที่ลบแล้วไม่ได้ (404) · ข้อมูลทดสอบค้าง 2 ตัวด้วยเหตุนี้: role `SEC5_ROLE_*`, policy `SMOKE_ABAC_*` (ไม่มีผลกับใคร) · smoke ABAC ถอดความผูกก่อนลบทุกครั้งแล้ว · อีกข้อ: บัญชี `is_active=false` ตอบ "This account has been disabled" ก่อนตรวจรหัส → รู้ได้ว่ามี username นี้
 - **กับดัก:** `createApi().post(path, body)` รับ body ตรง ๆ (ห่อ `{ body }` แล้ว server ได้ field ว่าง → 400 "must be a string") · migration ที่ generate ต้อง `eslint --fix` (เอา `public` ออก, quote) — SQL ไม่เปลี่ยน · seed dry-run ตอนนี้ 14/15: `products` "No item_groups" (ข้อมูล inventory ไม่เกี่ยวงานนี้)
+
 
 ### 2026-12-05 · ปิดเอกสาร API บนเครื่อง deploy ด้วย basic auth + หน้า Scalar หลุด basic auth (แก้ในโค้ด) ✅ **ตั้งค่าเครื่องแล้ว · โค้ดแก้ Scalar commit `aa4c9dc9` → deploy ทุก BC (run `47399045161`) · live-verify ผ่าน · `pnpm verify iam` 6/6 + โหมด basic auth บน local ผ่าน · `tsc -p tsconfig.json` 0**
 
