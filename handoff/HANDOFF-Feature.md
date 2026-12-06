@@ -217,6 +217,17 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-06 · แปลงสินค้า A ↔ B: จำคู่ + อัตราล่าสุด · ข้ามคลัง · ติดลบตามสวิตช์ · ยกเลิกลง movement ใหม่ · ป้ายในความเคลื่อนไหว (BE-68, `feat/be-68-product-conversion` จาก main `36af9768`) — 🟡 **`pnpm verify inventory-bc` ครบ 6 ขั้นบน local (smoke ใหม่ `product-conversions.smoke.mjs` + ทุกไฟล์เดิมผ่าน) · `tsc -p tsconfig.json` 0 · migration รันบน local แล้ว generate ซ้ำไม่มี diff · ยังไม่ commit · สถานะ deploy เติมหลัง merge**
+
+- **ทำ:** module `product-conversion` ใน inventory-bc ต่อยอด REPACK (ไม่มีกลไกตัด/รับใหม่) · ตาราง `product_conversions` (1:1 กับ `stock_entries`, `idempotency_key` unique, ไม่มีคอลัมน์สถานะ — อ่านจากใบ) + `product_conversion_pairs` (คู่ไม่มีทิศ `product_a_id < product_b_id` CHECK) · migration `erp_inventory` `AddProductConversions1796556942959` · endpoint 6 ตัว (api-workflow-guide `#product-conversion`) · กติกาเต็ม srs-p3 §08 D12
+- **REPACK เปลี่ยน:** รับ `to_warehouse_id` ได้ (เดิมต้อง null) · `StockEntriesService.prepareRepack()` / `postRepack()` สร้าง+submit ในทรานแซกชันของผู้เรียก · `cancel()` รับ `manager` + ตัวเลือกดึงคืนจากล็อตอื่น (ใช้เฉพาะการแปลง — ยกเลิกใบ REPACK ตรงยังใช้กฎเดิม) · SOURCE ที่ตัดลงล็อตค้างตัดยกเลิกได้แล้ว
+- **ตัดสินใจ (ผู้ใช้ 2026-12-06):** ① ต้นทางไม่พอ + เปิดสวิตช์ → ส่วนที่ขาดคิดต้นทุนรับเข้าล่าสุดของต้นทาง (ไม่เคยรับ = 0) ไม่ปรับย้อน และ **ไม่ส่ง `stock.backorder_costed`** ตอนหักล้างหนี้ของ `STOCK_ENTRY` (finance-bc `handleBackorderCosted` ผูกกับ placeholder ของบิลขาย) — `BACKORDER_UNCOSTED_SOURCE_DOC_TYPES` · ② ยกเลิกตอนปลายทางถูกใช้: ดึงคืนจากล็อตที่สร้างก่อน → ล็อตอื่นของ B ในคลังนั้น FIFO/FEFO → ไม่พอ: เปิดสวิตช์ติดลบ / ปิด 409 `INSUFFICIENT_STOCK` · ③ หน่วยสต็อกเท่านั้น
+- **ย้าย:** `reverseBackorderSlice` จาก `DeliveryIssuesService` ไป `StockPostingService` (ใช้ร่วมกับการยกเลิก REPACK) — `DeliveryIssuesService` ไม่ inject `BackordersService` แล้ว
+- **ledger:** `GET /stock-ledger-entries` มี `conversion` ต่อแถว (LEFT JOIN หลัง LIMIT ไม่กระทบยอดสะสม/COUNT) · ใช้ SQL join แทน inject service เพื่อไม่ให้ module วน
+- **ไม่มีสิทธิ์ใหม่** (`product:view` / `product:update`) · ไม่มี grant migration · หลัง deploy เช็คว่า role ที่ต้องแปลงสินค้ามี `product:update` จริง
+- **กฎที่เปลี่ยน:** D10 (`allow_negative_stock` มีผลกับการแปลงด้วย) — srs-p3 + `.claude/rules/business-documents.md`
+- **ต่อ:** FE-75
+
 ### 2026-12-06 · คอลัมน์ตารางสินค้าในใบพิมพ์ต่อประเภทเอกสาร — รหัสสินค้าไม่แสดงเป็นค่าเริ่มต้น (BE-67, `feat/be-67-print-item-columns` จาก main `69173f0e`) — 🟡 **`pnpm verify report-bc` ครบ 6 ขั้นบน local · `tsc -p tsconfig.json` 0 · ยังไม่ commit · สถานะ deploy เติมหลัง merge**
 
 - **ทำ:** `document_types.print_visible_item_columns text[] null` (migration `erp_report` `AddDocumentTypePrintVisibleItemColumns1796551995930`) · ฟิลด์ใหม่ใน `…/print-settings`: `available_item_columns` / `default_visible_item_columns` / `visible_item_columns` · `PUT` รับ `visible_item_columns` (ค่านอก available → 400001) · กติกาที่ srs-p6 `#be67-print-item-columns` · API ที่ api-workflow-guide `#print-item-columns`
