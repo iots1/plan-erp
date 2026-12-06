@@ -2325,7 +2325,7 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">MATERIAL_RECEIPT</td><td>รับเข้าโดยไม่มี PO (ของแถม · ตั้งต้น)</td><td>ปลายทาง</td></tr>
               <tr><td class="mono text-[11.5px]">MATERIAL_TRANSFER</td><td>โอนระหว่างคลัง — <b>ต้นทุนล็อตไม่เปลี่ยน</b></td><td>ต้นทาง + ปลายทาง</td></tr>
               <tr><td class="mono text-[11.5px]">MATERIAL_ISSUE</td><td>เบิกออก (ใช้ภายใน · ตัดจำหน่าย)</td><td>ต้นทาง</td></tr>
-              <tr><td class="mono text-[11.5px]">REPACK</td><td>แปรรูป/แบ่งบรรจุ — ตัดของเก่า สร้างล็อตใหม่</td><td>ต้นทาง + ปลายทาง</td></tr>
+              <tr><td class="mono text-[11.5px]">REPACK</td><td>แปรรูป/แบ่งบรรจุ — ตัดของเก่า สร้างล็อตใหม่</td><td>ต้นทาง · ปลายทางไม่บังคับ (ไม่ส่ง = คลังต้นทาง · BE-68)</td></tr>
             </tbody>
           </table>
         </div>
@@ -2339,6 +2339,47 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">POST /inventory-bc/v1/stock-entries/{id}/cancel</td><td class="mono text-[11px]">stock_entry:cancel</td><td>กลับรายการ</td></tr>
             </tbody>
           </table>
+        </div>
+
+        <h3 class="display text-xl mt-10 mb-4" id="product-conversion">D1b · แปลงสินค้า A ↔ B <span class="mono text-[13px] text-[var(--muted)]">— BE-68 · 2026-12-06</span></h3>
+        <p class="text-[var(--ink-soft)] text-[14.5px] max-w-3xl mb-5 leading-[1.85]">
+          A 1 แพ็ค → B 12 กล่อง: ตัด A แล้วรับ B เป็นล็อตใหม่ใน<b>คำขอเดียว</b> — ข้างหลังคือใบ <span class="mono text-[12px]">REPACK</span> ที่ระบบสร้างและ submit ให้
+          (FE ไม่ต้องยิง stock-entries เอง) · ระบบจำคู่และอัตราครั้งล่าสุดไว้เป็นค่าเริ่มต้นครั้งถัดไป เห็นได้จากทั้งสองสินค้า ·
+          <b>จำนวนเป็นหน่วยสต็อกของแต่ละสินค้า</b> · กติกาเต็มที่ <a href="srs-p3.html#p3-d12" style="color:var(--teal);text-decoration:underline">srs-p3 &sect;08 D12</a>
+        </p>
+        <div class="card overflow-hidden mb-5">
+          <table class="d">
+            <thead><tr><th>Method · Endpoint</th><th>สิทธิ์</th><th>ผลที่เกิด</th></tr></thead>
+            <tbody>
+              <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/products/{product_id}/conversions?warehouse_id=&amp;to_warehouse_id=&amp;is_hidden_included=</td><td class="mono text-[11px]">product:view</td><td>คู่ที่เคยแปลงจากสินค้านี้ (ทั้งสองทิศ) ล่าสุดก่อน · อัตราอ่านจากฝั่งที่ถาม · <span class="mono text-[12px]">from_available_qty</span> ใน <span class="mono text-[12px]">warehouse_id</span> · <span class="mono text-[12px]">to_available_qty</span> ใน <span class="mono text-[12px]">to_warehouse_id</span> (ไม่ส่ง = คลังเดียวกัน)</td></tr>
+              <tr><td class="mono text-[11.5px]">POST /inventory-bc/v1/product-conversions</td><td class="mono text-[11px]">product:update</td><td><b>สต็อกเคลื่อนจริง</b> 201 · ตอบรายการพร้อมยอดคงเหลือใหม่ทั้งสองฝั่ง</td></tr>
+              <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/product-conversions?product_id=</td><td class="mono text-[11px]">product:view</td><td>ประวัติการแปลงที่สินค้านี้อยู่ฝั่งใดฝั่งหนึ่ง · สถานะอ่านจาก <span class="mono text-[12px]">stock_entry.status</span></td></tr>
+              <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/product-conversions/{id}</td><td class="mono text-[11px]">product:view</td><td>รายการเดียว</td></tr>
+              <tr><td class="mono text-[11.5px]">POST /inventory-bc/v1/product-conversions/{id}/cancel</td><td class="mono text-[11px]">product:update</td><td>ลง movement ใหม่: A กลับ B ออก · 200</td></tr>
+              <tr><td class="mono text-[11.5px]">PATCH /inventory-bc/v1/product-conversion-pairs/{id}</td><td class="mono text-[11px]">product:update</td><td><span class="mono text-[12px]">{ "is_hidden": true }</span> ซ่อนคู่จากรายการ (แปลงอีกครั้งแสดงกลับ)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="code p-5 mb-5">
+<pre><span class="c">// POST /inventory-bc/v1/product-conversions</span>
+{
+  "from_product_id": "…", "from_qty": 1, "from_warehouse_id": "…",
+  "to_product_id": "…",   "to_qty": 12,  "to_warehouse_id": null,   <span class="c">// null = คลังเดียวกัน</span>
+  "expiry_date": null,       <span class="c">// null = วันเร็วสุดของล็อตต้นทางที่ถูกตัด</span>
+  "remark_th": null, "remark_en": null,
+  "idempotency_key": "uuid ที่ FE สร้างต่อการกดหนึ่งครั้ง"
+}
+<span class="c">// 201 → data.attributes: id, stock_entry { entry_number, status }, from_product, to_product,</span>
+<span class="c">//        from_qty, to_qty, total_cost, from_available_qty, to_available_qty</span></pre></div>
+        <div class="rulebox mb-8">
+          <div class="rc mb-1">error ที่ FE ต้องแยก</div>
+          <p class="text-[13.5px]">
+            <span class="mono text-[12px]">409 INSUFFICIENT_STOCK</span> (meta: product_id, warehouse_id, requested, available) — สต็อกไม่พอตอนแปลง หรือตอนยกเลิกเมื่อสินค้าปลายทางถูกใช้ไปแล้ว และปิด <span class="mono text-[12px]">allow_negative_stock</span> ·
+            <span class="mono text-[12px]">400 PRODUCT_CONVERSION_SAME_PRODUCT</span> ·
+            <span class="mono text-[12px]">409 PRODUCT_CONVERSION_ALREADY_CANCELLED</span> (meta: document_number) ·
+            <span class="mono text-[12px]">409 PRODUCT_CONVERSION_IDEMPOTENCY_CONFLICT</span> — คีย์เดิมแต่ข้อมูลไม่เหมือนเดิม (ส่งซ้ำข้อมูลเดิมได้ 201 รายการเดิม ไม่แปลงซ้ำ) ·
+            งวดสต็อกปิดแล้ว 409 เหมือน stock entry
+          </p>
         </div>
 
         <h3 class="display text-xl mt-10 mb-4">D2 · ปรับยอดสต็อก <span class="mono text-[13px] text-[var(--muted)]">— Warehouse Manager</span></h3>
@@ -2391,7 +2432,7 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/stock-balances</td><td class="mono text-[11px]">stock_balance:view</td><td>ยอดคงเหลือ + มูลค่าคงคลัง · <span class="mono">group_by=product|product_warehouse|lot</span> · <b>ติดลบได้</b> เมื่อขายเกินคงเหลือ (BE-15) — แถวที่ยอดรวมเป็น 0 เท่านั้นที่ถูกซ่อน</td></tr>
               <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/product-reports</td><td class="mono text-[11px]">product_report:view</td><td>รายงานสินค้า 1 แถวต่อสินค้า (BE-33) · ดูกล่องใต้ตาราง</td></tr>
               <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/goods-receipts/lines</td><td class="mono text-[11px]">goods_receipt:view</td><td>ประวัติรับเข้าของสินค้าหนึ่งตัวจากใบรับสินค้า (BE-33) · <b>ต้องส่ง <span class="mono text-[12px]">product_id</span></b></td></tr>
-              <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/stock-ledger-entries</td><td class="mono text-[11px]">stock_ledger:view</td><td>ไล่การเคลื่อนไหวพร้อมยอดสะสม · <b>ต้องส่ง <span class="mono">product_id</span></b> · <span class="mono">type=RECEIPT</span> (หรือประเภทอื่น) กรองแถวโดยยอดสะสมไม่เพี้ยน (BE-33) · แต่ละแถวมี <span class="mono">source_doc_type</span> + <span class="mono">source_doc_number</span> (เลข GRN/DN/POS — 2026-10-23 · การรับเข้าจาก stock entry มีเลขใบตั้งแต่ BE-33) · แถว <span class="mono">POS_SALE</span> (และ <span class="mono">DELIVERY_REVERSAL</span> ของบิลนั้นตอน void/แก้บิล) มี <span class="mono">source_receipt_number</span> (เลขบนสลิป ABB/INV/RCPT) + <span class="mono">source_previous_receipt_number</span> (ใบย่อเดิมก่อนแปลง) อ่านสดจาก sales-bc — <span class="mono">null</span> เมื่อไม่ใช่บิล POS / ไม่มีเลข / sales-bc ไม่ตอบ (BE-45)</td></tr>
+              <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/stock-ledger-entries</td><td class="mono text-[11px]">stock_ledger:view</td><td>ไล่การเคลื่อนไหวพร้อมยอดสะสม · <b>ต้องส่ง <span class="mono">product_id</span></b> · <span class="mono">type=RECEIPT</span> (หรือประเภทอื่น) กรองแถวโดยยอดสะสมไม่เพี้ยน (BE-33) · แต่ละแถวมี <span class="mono">source_doc_type</span> + <span class="mono">source_doc_number</span> (เลข GRN/DN/POS — 2026-10-23 · การรับเข้าจาก stock entry มีเลขใบตั้งแต่ BE-33) · แถว <span class="mono">POS_SALE</span> (และ <span class="mono">DELIVERY_REVERSAL</span> ของบิลนั้นตอน void/แก้บิล) มี <span class="mono">source_receipt_number</span> (เลขบนสลิป ABB/INV/RCPT) + <span class="mono">source_previous_receipt_number</span> (ใบย่อเดิมก่อนแปลง) อ่านสดจาก sales-bc — <span class="mono">null</span> เมื่อไม่ใช่บิล POS / ไม่มีเลข / sales-bc ไม่ตอบ (BE-45) · แถวของการแปลงสินค้ามี <span class="mono">conversion</span> { action CONVERT_IN/CONVERT_OUT/CANCEL_IN/CANCEL_OUT, product_conversion_id, document_number, is_cancelled, counterpart_product_id/name, counterpart_qty, counterpart_uom_name } แถวอื่น <span class="mono">null</span> (<a href="#product-conversion" style="color:var(--signal)">BE-68</a>)</td></tr>
               <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/expiry-alerts</td><td class="mono text-[11px]">expiry_alert:view</td><td>ล็อตใกล้/เลยหมดอายุ · <span class="mono">within_days</span> ปรับได้</td></tr>
               <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/reorder-alerts</td><td class="mono text-[11px]">reorder_alert:view</td><td>สินค้าที่ต่ำกว่าจุดสั่งซื้อ · เรียงจากขาดมากไปน้อย</td></tr>
               <tr><td class="mono text-[11.5px]">GET /inventory-bc/v1/lots</td><td class="mono text-[11px]">lot:view</td><td>ล็อตดิบ ไม่รวมยอด · <span class="mono">is_backorder: true</span> = ล็อตค้างตัด (BE-15): <span class="mono">lot_number = BACKORDER</span>, ยอด ≤ 0, ต้นทุน 0, ปรับยอด/โอน/คืนผู้ขายไม่ได้</td></tr>
@@ -3200,6 +3241,11 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">DELETE</td><td class="mono text-[11.5px]">/inventory-bc/v1/pricing-rules/{id}</td><td class="mono text-[11px]">pricing_rule:update</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/inventory-bc/v1/pricing-rules/{id}</td><td class="mono text-[11px]">pricing_rule:view</td></tr>
               <tr><td class="mono text-[11.5px]">PUT</td><td class="mono text-[11.5px]">/inventory-bc/v1/pricing-rules/{id}</td><td class="mono text-[11px]">pricing_rule:update</td></tr>
+              <tr><td class="mono text-[11.5px]">PATCH</td><td class="mono text-[11.5px]">/inventory-bc/v1/product-conversion-pairs/{id}</td><td class="mono text-[11px]">product:update</td></tr>
+              <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/inventory-bc/v1/product-conversions</td><td class="mono text-[11px]">product:view</td></tr>
+              <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/inventory-bc/v1/product-conversions</td><td class="mono text-[11px]">product:update</td></tr>
+              <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/inventory-bc/v1/product-conversions/{id}</td><td class="mono text-[11px]">product:view</td></tr>
+              <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/inventory-bc/v1/product-conversions/{id}/cancel</td><td class="mono text-[11px]">product:update</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/inventory-bc/v1/products</td><td class="mono text-[11px]">product:view</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/inventory-bc/v1/products <a href="#products-2026-09-27" style="color:var(--signal)">(JSON/multipart · sku ไม่บังคับ)</a></td><td class="mono text-[11px]">product:create</td></tr>
               <tr><td class="mono text-[11.5px]">DELETE</td><td class="mono text-[11.5px]">/inventory-bc/v1/products/{id}</td><td class="mono text-[11px]">product:update</td></tr>
@@ -3208,6 +3254,7 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/inventory-bc/v1/products/{id}/generate-variants</td><td class="mono text-[11px]">product:update</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/inventory-bc/v1/products/{id}/variant-barcodes</td><td class="mono text-[11px]">product:update</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/inventory-bc/v1/products/{product_id}/bundle-items</td><td class="mono text-[11px]">product:view</td></tr>
+              <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/inventory-bc/v1/products/{product_id}/conversions</td><td class="mono text-[11px]">product:view</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/inventory-bc/v1/products/{product_id}/bundle-items</td><td class="mono text-[11px]">product:update</td></tr>
               <tr><td class="mono text-[11.5px]">DELETE</td><td class="mono text-[11.5px]">/inventory-bc/v1/products/{product_id}/bundle-items/{bundle_item_id}</td><td class="mono text-[11px]">product:update</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/inventory-bc/v1/products/{product_id}/bundle-items/{bundle_item_id}</td><td class="mono text-[11px]">product:view</td></tr>
