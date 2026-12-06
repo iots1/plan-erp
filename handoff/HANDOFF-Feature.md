@@ -217,6 +217,16 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-06 · ขนาดตัวหนังสือใบพิมพ์ต่อประเภทเอกสาร (BE-66, `feat/be-66-print-font-size` จาก main `5b625d5a`) — 🟡 **`pnpm verify report-bc` ครบ 6 ขั้นบน local · `tsc -p tsconfig.json` 0 · ยังไม่ commit · สถานะ deploy เติมหลัง merge**
+
+- **ทำ:** `document_types.print_font_size smallint null` (migration `erp_report`) · `GET /document-types/print-settings` · `GET|PUT /document-types/:id/print-settings` `{ font_size: 8–32 | null }` · response มี `default_font_size` (ขนาดฐานของแม่แบบ อ่านจาก `PRINT_TEMPLATE_BASE_FONT_SIZES` ต่อ `print_templates.code` — 11 ทั่วไป, 10 สลิปใบลดหนี้/คืน, 10.5 ภ.พ.30) · กติกาที่ srs-p6 `#be66-print-font-size` · API ที่ api-workflow-guide `#print-font-size`
+- **ตอนพิมพ์:** `applyPrintFontScale()` ใส่ `--print-font-scale` เป็น inline style บน `<html>` · แม่แบบ 21 ไฟล์เปลี่ยนทุก `font-size: Npx` เป็น `calc(Npx * var(--print-font-scale, 1))` · snapshot `params.print_font_size`
+- **สลิป `receipt-slip.html`:** ตารางสินค้าเปลี่ยนจาก 4 คอลัมน์ mm ตายตัวเป็นบรรทัด flex — ที่ 20px ยอดหลักแสน "ราคา" กับ "รวม" เคยพิมพ์ทับกัน · ที่ขนาดเดิมภาพ render เหมือน main
+- **สิทธิ์ใหม่** `document_print_setting:read|update` + UI `page:view_document_print_settings` / `component:btn_update_document_print_setting` · ไม่มี grant migration (ผู้ดูแลให้ผ่าน Policy Generator) — ⚠️ หลัง deploy ต้อง `permissions:sync` แล้วให้สิทธิ์ role ร้านก่อน FE-73 ใช้งาน
+- **หลัง deploy อัปโหลดแม่แบบ 21 ไฟล์** (`PUT /print-templates/:id` เทียบ `html_hash`) — ก่อนอัปโหลดค่าที่ตั้งไม่มีผล · ถ้าทำ BE-67 ต่อทันที อัปโหลดครั้งเดียวหลัง BE-67
+- **ข้อจำกัดที่รู้:** A4 ที่ 32 กรอบหัวเอกสาร/หัวคอลัมน์แคบล้น (ที่ 20 ปกติ) — ไม่ลดเพดานตามที่ใบงานสั่ง · ถ้าร้านใช้จริงเกิน ~24 บน A4 ค่อยเปิดใบจัดหัว A4 ใหม่
+- **ต่อ:** BE-67 (เพิ่มคอลัมน์ที่แสดงในตารางสินค้าบนโครง print-settings เดียวกัน) → FE-73
+
 ### 2026-12-05 · ตั้งค่า "แสดงชื่อสินค้าเต็ม" ขาย/จัดซื้อ (BE-64, `feat/be-64-show-full-product-name-setting` จาก main `d6d0a791`) — ⏳ **สถานะ deploy เติมหลัง merge**
 
 - **ทำ:** คอลัมน์ `should_show_full_product_name boolean NOT NULL DEFAULT false` ใน `sales_settings` และ `supplier_settings` · GET/PUT endpoint เดิม · PUT ไม่ส่งคีย์หรือส่ง `null` = คงค่าเดิม · ลง setting audit log · กติกาที่ srs-p4 `#be64-full-product-name`
