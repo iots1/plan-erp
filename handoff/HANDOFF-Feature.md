@@ -217,6 +217,15 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-06 · คอลัมน์ตารางสินค้าในใบพิมพ์ต่อประเภทเอกสาร — รหัสสินค้าไม่แสดงเป็นค่าเริ่มต้น (BE-67, `feat/be-67-print-item-columns` จาก main `69173f0e`) — 🟡 **`pnpm verify report-bc` ครบ 6 ขั้นบน local · `tsc -p tsconfig.json` 0 · ยังไม่ commit · สถานะ deploy เติมหลัง merge**
+
+- **ทำ:** `document_types.print_visible_item_columns text[] null` (migration `erp_report` `AddDocumentTypePrintVisibleItemColumns1796551995930`) · ฟิลด์ใหม่ใน `…/print-settings`: `available_item_columns` / `default_visible_item_columns` / `visible_item_columns` · `PUT` รับ `visible_item_columns` (ค่านอก available → 400001) · กติกาที่ srs-p6 `#be67-print-item-columns` · API ที่ api-workflow-guide `#print-item-columns`
+- **ตัดสินใจ:** `PUT …/print-settings` เปลี่ยนเป็น **ไม่ส่งคีย์ = คงค่าเดิม** ทั้ง `font_size` และ `visible_item_columns` (`null` = ค่าเริ่มต้น · body ว่าง → 400) — ย้อนข้อ "ต้องส่ง font_size ทุกครั้ง" ของ BE-66 (เข้ากันได้ย้อนหลัง: FE ที่ส่งทั้งคู่ยังทำงาน) · ค่าตั้งต่อ template code อยู่ `print-item-columns.constants.ts` (`PRINT_TEMPLATE_ITEM_COLUMNS`)
+- **ตอนพิมพ์:** `toItemSubLines(items, { show_sku, show_name_en })` ประกอบบรรทัดรองฝั่ง server (ใช้ได้ทันทีหลัง deploy) · `PrintTemplatesService.render(id, params, options)` — options = `{ font_scale, hidden_item_columns }` แทนพารามิเตอร์ที่ 3 เดิม · `applyHiddenItemColumns()` ฉีด `<style>.col-<key>{display:none !important}</style>` · snapshot `params.print_visible_item_columns`
+- **แม่แบบ 15 ไฟล์** ใส่ `col-<key>` + `.item-sub:empty{display:none}` · สลิป `receipt-slip` ใส่ที่ `<tr class="sku-row">` · `pos-credit-note-slip` แยก sku/vat เป็น span ของตัวเอง · ⚠️ **หลัง deploy ต้องอัปโหลดแม่แบบ (รวมของ BE-66 ครั้งเดียว)** ไม่งั้นคอลัมน์ในตารางไม่ซ่อน (บรรทัดรองไม่มีรหัสทันที)
+- **ไม่มีสิทธิ์ใหม่** (ใช้ `document_print_setting:read|update` ของ BE-66)
+- **ต่อ:** FE-73
+
 ### 2026-12-06 · ขนาดตัวหนังสือใบพิมพ์ต่อประเภทเอกสาร (BE-66, `feat/be-66-print-font-size` จาก main `5b625d5a`) — 🟡 **`pnpm verify report-bc` ครบ 6 ขั้นบน local · `tsc -p tsconfig.json` 0 · ยังไม่ commit · สถานะ deploy เติมหลัง merge**
 
 - **ทำ:** `document_types.print_font_size smallint null` (migration `erp_report`) · `GET /document-types/print-settings` · `GET|PUT /document-types/:id/print-settings` `{ font_size: 8–32 | null }` · response มี `default_font_size` (ขนาดฐานของแม่แบบ อ่านจาก `PRINT_TEMPLATE_BASE_FONT_SIZES` ต่อ `print_templates.code` — 11 ทั่วไป, 10 สลิปใบลดหนี้/คืน, 10.5 ภ.พ.30) · กติกาที่ srs-p6 `#be66-print-font-size` · API ที่ api-workflow-guide `#print-font-size`
