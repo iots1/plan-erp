@@ -684,7 +684,7 @@ flowchart TD
               <tr><td class="mono">1</td><td class="mono text-[11.5px]">GET /inventory-bc/v1/goods-receipts?filter=status||$eq||SUBMITTED</td><td class="mono text-[11px]">goods_receipt:view</td><td>หา GRN ที่ยังไม่ได้ตั้งหนี้</td></tr>
               <tr><td class="mono">2</td><td class="mono text-[11.5px]">POST /finance-bc/v1/ap-invoices</td><td class="mono text-[11px]">ap_invoice:create</td><td><b>DRAFT</b> · ได้เลขภายใน APINV-{ปี}-{ลำดับ} · ยังไม่กระทบบัญชี · ส่ง <span class="mono">document_type=CREDIT_NOTE</span> = ใบลดหนี้ (เลขชุด APCN)</td></tr>
               <tr><td class="mono">3</td><td class="mono text-[11.5px]">POST /finance-bc/v1/ap-invoices/{id}/submit</td><td class="mono text-[11px]">ap_invoice:submit</td><td><b>รับรู้หนี้ + โพสต์ GL</b> (Dr สินค้าคงเหลือ + ภาษีซื้อ / Cr เจ้าหนี้การค้า) · <b>ตั้งเดือนที่ใช้สิทธิภาษีซื้อ</b> <span class="mono text-[12px]">vat_claim_period_start</span> (BE-60 · ม.82/3): body ว่าง = เดือนของ <span class="mono text-[12px]">document_date</span> ถ้ายังไม่ปิด ไม่อย่างนั้นเดือนแรกที่ยังเปิด · body <span class="mono text-[12px]">{ vat_claim_year, vat_claim_month }</span> = เลือกเองภายในเดือนของใบถึง +6 เดือน และต้องยังไม่ปิด · ใบลดหนี้เลือกไม่ได้ · ทุกเดือนในกรอบปิด → 400 <span class="mono text-[12px]">VAT_CLAIM_WINDOW_EXPIRED</span> ไม่โพสต์อะไร</td></tr>
-              <tr><td class="mono">—</td><td class="mono text-[11.5px]">PUT /finance-bc/v1/ap-invoices/{id}</td><td class="mono text-[11px]">ap_invoice:update</td><td>แก้ได้เฉพาะ DRAFT · เปลี่ยน supplier_id ไม่ได้</td></tr>
+              <tr><td class="mono">—</td><td class="mono text-[11.5px]">PUT /finance-bc/v1/ap-invoices/{id}</td><td class="mono text-[11px]">ap_invoice:update</td><td>แก้ได้เฉพาะ DRAFT · เปลี่ยน supplier_id ไม่ได้ · <span class="mono text-[12px]">supplier_branch</span> ไม่ส่ง = คงค่าเดิม, <span class="mono text-[12px]">null</span> = ล้าง (BE-61)</td></tr>
               <tr><td class="mono">—</td><td class="mono text-[11.5px]">POST /finance-bc/v1/ap-invoices/{id}/cancel</td><td class="mono text-[11px]">ap_invoice:cancel</td><td>โพสต์ GL กลับด้าน · <b>ทำไม่ได้ถ้ามีการจ่ายตัดใบนี้ไปแล้ว</b> (ยกเลิกใบจ่ายก่อน)</td></tr>
             </tbody>
           </table>
@@ -694,6 +694,7 @@ flowchart TD
 {
   <span class="s">"supplier_id"</span>: <span class="s">"a3f1…"</span>,
   <span class="s">"vendor_document_number"</span>: <span class="s">"INV-2026-8842"</span>,   <span class="c">// เลขบนใบกระดาษของผู้ขาย — คนละเลขกับ APINV ของเรา</span>
+  <span class="s">"supplier_branch"</span>: <span class="s">"สาขาที่ 00001"</span>,        <span class="c">// BE-61 · สาขาผู้ขายตามใบกำกับ (ข้อความอิสระ ≤ 100) · ไม่ส่ง = suppliers.branch (ใบลดหนี้ = ของใบที่อ้างถึง) · null = ไม่ทราบ</span>
   <span class="s">"document_date"</span>: <span class="s">"2026-08-30T00:00:00+07:00"</span>, <span class="c">// วันที่บนใบผู้ขาย ไม่ใช่วันที่เรากรอก — กำหนดงวดบัญชี + อัตรา VAT</span>
   <span class="s">"document_type"</span>: <span class="s">"VENDOR_BILL"</span>,       <span class="c">// หรือ "CREDIT_NOTE" = ใบลดหนี้ (ต้องส่ง reference_ap_invoice_id ด้วย)</span>
   <span class="s">"reference_ap_invoice_id"</span>: <span class="k">null</span>,       <span class="c">// ใบแจ้งหนี้เดิมที่ปรับปรุง — บังคับเมื่อ CREDIT_NOTE, ห้ามส่งเมื่อ VENDOR_BILL</span>
@@ -2125,7 +2126,7 @@ sequenceDiagram
   <span class="s">"prior_month_cancels"</span>: [
     { <span class="s">"ap_invoice_id"</span>: <span class="s">"…"</span>, <span class="s">"document_number"</span>: <span class="s">"APINV-2026-00012"</span>, <span class="s">"vendor_document_number"</span>: <span class="s">"INV-8842"</span>,
       <span class="s">"document_type"</span>: <span class="s">"VENDOR_BILL"</span>, <span class="s">"document_date"</span>: <span class="s">"2026-07-20T03:00:00.000Z"</span>, <span class="s">"cancelled_at"</span>: <span class="s">"2026-08-12T04:12:00.000Z"</span>,
-      <span class="s">"supplier_name"</span>: { <span class="s">"th"</span>: <span class="s">"บริษัท ผู้ขาย จำกัด"</span>, <span class="s">"en"</span>: <span class="k">null</span> }, <span class="s">"supplier_tax_id"</span>: <span class="s">"0105558000001"</span>,
+      <span class="s">"supplier_name"</span>: { <span class="s">"th"</span>: <span class="s">"บริษัท ผู้ขาย จำกัด"</span>, <span class="s">"en"</span>: <span class="k">null</span> }, <span class="s">"supplier_tax_id"</span>: <span class="s">"0105558000001"</span>, <span class="s">"supplier_branch"</span>: <span class="s">"สำนักงานใหญ่"</span>,
       <span class="s">"standard_vat_price"</span>: <span class="t">-200</span>, <span class="s">"zero_vat_price"</span>: <span class="t">0</span>, <span class="s">"exempt_vat_price"</span>: <span class="t">0</span>, <span class="s">"vat_amount"</span>: <span class="t">-14</span> }
   ],
   <span class="s">"net_payable"</span>:                  <span class="t">56</span>,     <span class="c">// output_vat − input_vat · ลบ = ชำระเกิน</span>
@@ -2204,6 +2205,7 @@ sequenceDiagram
 <span class="c">// GET /finance-bc/v1/vat-returns/purchase-documents — data[].attributes</span>
 <span class="c">// ap_invoice_id, document_number, vendor_document_number, document_type, document_date,</span>
 <span class="c">// placement (current | voided_later | prior_month_void), voided_at (= cancelled_at), supplier_name {th,en}, supplier_tax_id,</span>
+<span class="c">// supplier_branch (BE-61 · ข้อความอิสระ · null = ไม่ทราบ) — รายงานภาษีซื้อ: เล่มที่/เลขที่ = vendor_document_number, วันที่ = document_date,</span>
 <span class="c">// standard_vat_price, zero_vat_price, exempt_vat_price, vat_amount</span>
 <span class="c">// meta.totals: purchases_standard_vat_price, purchases_zero_vat_price, purchases_exempt_vat_price, input_vat (เท่ากับ GET /vat-returns)</span></pre>
         </div>
