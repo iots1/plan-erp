@@ -892,11 +892,9 @@ C:\erp-infra\             <span class="c"># install-infra.ps1</span>
           </table>
         </div>
         <div class="rulebox" style="border-color:var(--signal)">
-          <div class="rc mb-1" style="color:var(--signal)">ยังไม่ได้ทำ</div>
+          <div class="rc mb-1">ปิดแล้ว (2026-12-08)</div>
           <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
-            <b>สิทธิ์ต่ำสุดของบัญชี infra</b> — erp-api ใช้ root key ของ RustFS, RabbitMQ user เป็น administrator, Postgres มักเป็น superuser
-            (ต้องตกลงกับทีม erp-api ว่า migration / storage ต้องการสิทธิ์อะไร) ·
-            <b>Console ผ่าน TLS</b> เมื่อเปิดให้ LAN — ตอนนี้ <span class="mono text-[12px]">CONSOLE_PASSWORD</span> ส่งเป็น HTTP ธรรมดา
+            ~~สิทธิ์ต่ำสุดของบัญชี infra~~ → <b>ทำแล้ว 2026-12-08:</b> ERP ต่อ RabbitMQ เป็น <span class="mono text-[12px]">erp-app</span> (ไม่มี tag admin, vhost / เท่านั้น), RustFS ด้วย key ที่ใช้ได้แค่ bucket <span class="mono text-[12px]">erp-storage</span> (<span class="mono text-[12px]">infra/docker/app-users.sh</span>), PostgreSQL เป็น role <span class="mono text-[12px]">erp_app</span> ที่ไม่ใช่ superuser แต่เป็นเจ้าของ DB ERP ทั้งหมด (<span class="mono text-[12px]">erp db-role</span>, <span class="mono text-[12px]">erp finish</span> เรียกให้) — สิ่งที่ erp-api ต้องใช้จริง: S3 แค่ Get/Put/Head/Delete object ใน bucket เดียว, RabbitMQ ประกาศ queue/exchange เอง, migration สร้าง extension แบบ trusted (uuid-ossp, pgcrypto) ได้ในฐานะเจ้าของ DB · ~~Console ผ่าน TLS~~ → ทำแล้ว 2026-12-08 (<span class="mono text-[12px]">CONSOLE_PUBLIC_PORT</span>)
           </p>
         </div>
         <div class="rulebox mt-6">
