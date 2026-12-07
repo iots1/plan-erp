@@ -97,7 +97,7 @@
 
           <div class="edge mt-4" style="background:rgba(37,99,235,.06);border-color:rgba(37,99,235,.22)">
             <div class="tag mb-1" style="color:#2563EB">iam Admin Console · ระบบแยกต่างหากสำหรับ Security Admin/Superadmin เท่านั้น</div>
-            <p class="text-[13px]">นอกจาก JSON:API ที่ client อื่นเรียก <span class="mono text-[12px]">iam-bc</span> ยังเสิร์ฟเว็บแอดมิน NestJS-rendered EJS (ไม่มี SPA framework) แยกต่างหากที่ <span class="mono text-[12px]">/iam/v1/views/*</span> — เจาะจงให้ <b>Security Admin</b> ใช้จัดการแกนความปลอดภัยล้วน ๆ ไม่ได้มีไว้ให้ End User ทั่วไปเข้า: <span class="mono text-[12px]">dashboard · users · roles · policies · permissions · permission-sync-logs · access-keys · sessions · audit-logs · print-templates · document-types · uoms · warehouses · system-setting</span> (รายละเอียด route/permission แต่ละหน้าดู §08) — โครงสร้างนี้เป็น reference implementation ให้ BC อื่นทำ admin UI ของตัวเองตามได้ ไม่ใช่จุดเดียวที่ทุกบริการต้องพึ่ง</p>
+            <p class="text-[13px]">นอกจาก JSON:API ที่ client อื่นเรียก <span class="mono text-[12px]">iam-bc</span> ยังเสิร์ฟเว็บแอดมิน NestJS-rendered EJS (ไม่มี SPA framework) แยกต่างหากที่ <span class="mono text-[12px]">/iam/v1/views/*</span> — เจาะจงให้ <b>Security Admin</b> ใช้จัดการแกนความปลอดภัยล้วน ๆ ไม่ได้มีไว้ให้ End User ทั่วไปเข้า: <span class="mono text-[12px]">dashboard · users · roles · policies · permissions · permission-sync-logs · access-keys · sessions · audit-logs · print-templates · document-types · uoms · warehouses · system-setting · branding · themes</span> (รายละเอียด route/permission แต่ละหน้าดู §08) — โครงสร้างนี้เป็น reference implementation ให้ BC อื่นทำ admin UI ของตัวเองตามได้ ไม่ใช่จุดเดียวที่ทุกบริการต้องพึ่ง</p>
           </div>
         </div>
 
@@ -971,7 +971,8 @@ sequenceDiagram
                 <b>ที่ client เห็น:</b> <span class="mono text-[12px]">GET /branding</span> (ไม่ต้อง login) ตอบชื่อ + path ของภาพ + ธีมที่ใช้พร้อม token ครบ · cache ใน Redis 5 นาที (iam รัน 2 worker จึงไม่ใช้ cache ใน process) และล้างทุกครั้งที่บันทึก · ล้ม Redis = อ่านจาก DB ต่อ ไม่ทำให้หน้า login พัง
               </p>
             </div>
-            <p class="text-[12.5px]"><b style="color:var(--ink)">สถานะ:</b> API ✅ (A1) · สิทธิ์ <span class="mono text-[12px]">theme:*</span> / <span class="mono text-[12px]">branding_setting:*</span> ได้เฉพาะ superadmin อัตโนมัติ — grant ให้ policy อื่นเป็น migration แยกใน deploy ถัดไป (A2) · หน้า Admin Console จัดการธีม/แบรนด์ (B) และ frontend ดึงไปใช้ (C) ⏳ ยังไม่ทำ</p>
+            <p class="text-[12.5px]"><b style="color:var(--ink)">Admin Console:</b> หน้า <span class="mono text-[12px]">/views/branding</span> (ชื่อระบบ · ธีมที่ใช้ · อัปโหลดโลโก้/favicon — อัปโหลดแล้วมีผลทันที) และ <span class="mono text-[12px]">/views/themes</span> (รายการ · ทำสำเนา · ใช้ธีม · ลบ · ตัวแก้สีสว่าง/มืดพร้อมพรีวิวและเตือน contrast) · สิทธิ์หน้า <span class="mono text-[12px]">page:view_branding</span> / <span class="mono text-[12px]">page:view_themes</span> · Console เองสวมชื่อ/โลโก้/favicon ที่ตั้งไว้ (แท็บ · แถบด้านข้าง · หน้า login) แต่ <b>สีของ Console ยังเป็นของเดิม</b> ไม่เปลี่ยนตามธีม — ถ้าอ่านแบรนด์ไม่ได้ (DB/Redis ล่ม) ใช้ค่าในตัวเดิม หน้า login ไม่พัง</p>
+            <p class="text-[12.5px] mt-2"><b style="color:var(--ink)">สถานะ:</b> API ✅ (A1) · หน้า Admin Console ✅ (B) · สิทธิ์ <span class="mono text-[12px]">theme:*</span> / <span class="mono text-[12px]">branding_setting:*</span> / <span class="mono text-[12px]">page:view_branding</span> / <span class="mono text-[12px]">page:view_themes</span> ได้เฉพาะ superadmin อัตโนมัติ — grant ให้ policy อื่นเป็น migration แยกใน deploy ถัดไป (A2) · ฝั่ง frontend ดึงไปใช้ (C) ⏳ แยกเป็น issue ของ erp-frontend</p>
           </div>
         </div>
 
