@@ -773,8 +773,9 @@ C:\erp-infra\             <span class="c"># install-infra.ps1</span>
         <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-4 leading-[1.85]">
           เปิดได้เฉพาะบนเครื่อง server โดยค่าเริ่มต้น (<span class="mono text-[12px]">127.0.0.1:3399</span>, ตอบเฉพาะชื่อ <span class="mono text-[12px]">127.0.0.1</span> / <span class="mono text-[12px]">localhost</span> — กัน DNS rebinding) ·
           ดูได้ทุกคน แต่สั่งงานต้องปลดล็อกด้วย admin token (<span class="mono text-[12px]">erp console-token</span>) ·
-          เปิดจากเครื่องอื่นในออฟฟิศต้องตั้ง <span class="mono text-[12px]">CONSOLE_HOST=0.0.0.0</span> + <span class="mono text-[12px]">CONSOLE_PASSWORD</span> —
-          <b>รหัสวิ่งเป็น HTTP ธรรมดา</b> (ยังไม่ผ่าน Caddy / TLS) ใช้เฉพาะ LAN ที่ไว้ใจได้ หรือเปิดชั่วคราว
+          เปิดจากเครื่องอื่นในออฟฟิศ: ตั้ง <span class="mono text-[12px]">CONSOLE_PUBLIC_PORT</span> (เช่น 9444) + <span class="mono text-[12px]">CONSOLE_PASSWORD</span> แล้ว <span class="mono text-[12px]">erp caddy</span> —
+          Caddy เปิด <span class="mono text-[12px]">https://&lt;ERP_DOMAIN&gt;:&lt;port&gt;</span> ด้วย CA เดียวกับ ERP แล้วส่งต่อเข้า console ที่ยังฟังแค่ loopback · request ที่มาทางนี้ต้องใส่รหัสเสมอ (ตั้งแต่ 2026-12-08) ·
+          <span class="mono text-[12px]">CONSOLE_HOST=0.0.0.0</span> แบบเดิมยังใช้ได้แต่<b>รหัสวิ่งเป็น HTTP ธรรมดา</b> — <span class="mono text-[12px]">erp status</span> ขึ้น fail
         </p>
         <p class="text-[var(--ink-soft)] text-[15px] max-w-3xl mb-4 leading-[1.85]">
           หน้าตา: Console (เว็บ) และหน้าของแอป desktop ใช้ <span class="mono text-[12px]">@erp/ui</span> (Fluent UI v9) ชุดเดียวกัน —
