@@ -48,6 +48,7 @@
       <div class="navsub">10 · Session Sync &amp; Revocation</div>
       <div class="navsub">11 · CSRF &amp; Cookie Auth</div>
       <div class="navsub">12 · Glossary</div>
+      <div class="navsub">13 · Branding &amp; Themes</div>
     </nav>
     <div slot="footnote">NESTJS 11 · POSTGRESQL<br>JWT · REDIS · RABBITMQ</div>
   </erp-sidebar>
@@ -944,6 +945,33 @@ sequenceDiagram
                 <tr><td>must_change_password</td><td>flag บน <span class="mono text-[12px]">credentials</span> (+ session ใน Redis) บังคับให้ผู้ใช้ตั้งรหัสผ่านใหม่ก่อนใช้งานส่วนอื่นได้ — ตั้งเป็น true เสมอตอนสร้างบัญชีใหม่และตอน admin รีเซ็ตรหัสผ่าน (§04 UC-1.4)</td></tr>
               </tbody>
             </table>
+          </div>
+        </div>
+
+        <!-- 1.13 Branding & Themes -->
+        <div>
+          <div class="part-label mb-5"><span class="part-num" style="background:rgba(37,99,235,.14);color:#2563EB">13</span><h3 class="text-xl font-semibold">Branding &amp; Themes · ชื่อระบบ โลโก้ favicon และธีมสี (iam-bc · 2026-12-07)</h3></div>
+          <div class="card p-5 text-[13.5px]" style="color:var(--ink-soft)">
+            <p class="mb-3">แนวคิดแบบ WordPress — ผู้ดูแลตั้ง <b>ชื่อระบบ · โลโก้ · favicon</b> และ <b>เลือก/สร้างธีมสี</b> ได้เอง โดยไม่ต้องแก้โค้ดหรือ deploy ใหม่ · อยู่ใน <span class="mono text-[12px]">iam-bc</span> (db <span class="mono text-[12px]">erp_iam</span>) ไม่ใช่ microservice ใหม่ เพราะ iam เป็นตัวที่ถูกเปิดคู่กับ auth เสมอและเสิร์ฟหน้าก่อน login อยู่แล้ว · <b>ธีม = ชุดสี (light + dark) เท่านั้น</b> ไม่ใช่การสลับ layout</p>
+            <div class="card overflow-hidden mb-4">
+              <table class="d">
+                <thead><tr><th style="width:170px">ตาราง</th><th>เก็บอะไร</th></tr></thead>
+                <tbody>
+                  <tr><td class="mono text-[12px]">themes</td><td>ธีมสี · <span class="mono text-[12px]">code</span> (unique เฉพาะแถวที่ยังไม่ลบ · เปลี่ยนไม่ได้) · <span class="mono text-[12px]">name_th/name_en</span> · <span class="mono text-[12px]">description_th/en</span> · <span class="mono text-[12px]">is_system</span> · <span class="mono text-[12px]">tokens</span> jsonb <span class="mono text-[12px]">{ schema_version: 1, light, dark }</span> — แต่ละโหมดมี 13 token เป็น <span class="mono text-[12px]">#RRGGBB</span>: <span class="mono text-[12px]">primary</span> · <span class="mono text-[12px]">primary_contrast</span> · <span class="mono text-[12px]">secondary</span> · <span class="mono text-[12px]">secondary_contrast</span> · <span class="mono text-[12px]">background</span> · <span class="mono text-[12px]">surface</span> · <span class="mono text-[12px]">text_primary</span> · <span class="mono text-[12px]">text_secondary</span> · <span class="mono text-[12px]">border</span> · <span class="mono text-[12px]">success</span> · <span class="mono text-[12px]">warning</span> · <span class="mono text-[12px]">error</span> · <span class="mono text-[12px]">info</span> (ตรงกับ <span class="mono text-[12px]">palette.*</span> ของ MUI ที่ frontend ใช้)</td></tr>
+                  <tr><td class="mono text-[12px]">branding_settings</td><td>แถวเดียว (สร้างเองตอนอ่านครั้งแรก) · <span class="mono text-[12px]">system_name_th</span> (บังคับ) · <span class="mono text-[12px]">system_name_en</span> · <span class="mono text-[12px]">logo_bucket/logo_path</span> · <span class="mono text-[12px]">favicon_bucket/favicon_path</span> (เก็บ bucket + object key ไม่เก็บ URL) · <span class="mono text-[12px]">active_theme_id</span> → <span class="mono text-[12px]">themes.id</span> (FK, RESTRICT)</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="rulebox mb-3"><div class="rc mb-1">กติกา</div>
+              <p>
+                <b>ธีมสำเร็จรูป 2 ชุด</b> (migration <span class="mono text-[12px]">SeedBuiltInThemes</span>, <span class="mono text-[12px]">is_system = true</span>): <span class="mono text-[12px]">io-flow-erp</span> = หน้าตาที่ frontend ใช้อยู่ตอนนี้ (MUI stock + ตัวอักษรเข้มของ FE-55) เป็นค่าเริ่มต้น · <span class="mono text-[12px]">brand</span> = โทนกรมท่า/เขียวมรกต/ฟ้าของ Admin Console · แก้/ลบไม่ได้ (<span class="mono text-[12px]">403</span>) ทำได้แค่ <b>ทำสำเนา</b> (<span class="mono text-[12px]">POST /themes/:id/duplicate</span>) แล้วแก้สำเนา<br>
+                <b>ลบธีมที่กำลังใช้ไม่ได้</b> (<span class="mono text-[12px]">409</span>) — ต้องเปลี่ยนไปใช้ธีมอื่นก่อน<br>
+                <b>ตรวจ token ตอนบันทึก:</b> ทุกสีต้องเป็น <span class="mono text-[12px]">#RRGGBB</span> · ต้องมีครบทั้ง light และ dark · คู่ <span class="mono text-[12px]">primary</span>/<span class="mono text-[12px]">primary_contrast</span>, <span class="mono text-[12px]">secondary</span>/<span class="mono text-[12px]">secondary_contrast</span>, <span class="mono text-[12px]">background</span>/<span class="mono text-[12px]">text_primary</span>, <span class="mono text-[12px]">surface</span>/<span class="mono text-[12px]">text_primary</span> ต้อง contrast ≥ 4.5:1 (WCAG AA) ทั้งสองโหมด ไม่ผ่าน = <span class="mono text-[12px]">400</span> ระบุคู่ที่ตก (ตอนรีแบรนด์ Admin Console เคยได้ตัวอักษรขาวบนเขียวมรกตแค่ 2.5:1)<br>
+                <b>ภาพ:</b> โลโก้ PNG/JPEG/WebP ≤ 2 MB · favicon PNG/ICO ≤ 512 KB · ไม่รับ SVG (ฝัง script ได้ และเสิร์ฟจาก origin เรา) · favicon ไฟล์เดียวใช้กับทุก <span class="mono text-[12px]">&lt;link rel="icon"&gt;</span> (ยังไม่มีการย่อขนาด) · แยกจากโลโก้บริษัทบนใบกำกับภาษี (<span class="mono text-[12px]">company_profiles</span> ของ finance-bc) โดยตั้งใจ<br>
+                <b>ที่ client เห็น:</b> <span class="mono text-[12px]">GET /branding</span> (ไม่ต้อง login) ตอบชื่อ + path ของภาพ + ธีมที่ใช้พร้อม token ครบ · cache ใน Redis 5 นาที (iam รัน 2 worker จึงไม่ใช้ cache ใน process) และล้างทุกครั้งที่บันทึก · ล้ม Redis = อ่านจาก DB ต่อ ไม่ทำให้หน้า login พัง
+              </p>
+            </div>
+            <p class="text-[12.5px]"><b style="color:var(--ink)">สถานะ:</b> API ✅ (A1) · สิทธิ์ <span class="mono text-[12px]">theme:*</span> / <span class="mono text-[12px]">branding_setting:*</span> ได้เฉพาะ superadmin อัตโนมัติ — grant ให้ policy อื่นเป็น migration แยกใน deploy ถัดไป (A2) · หน้า Admin Console จัดการธีม/แบรนด์ (B) และ frontend ดึงไปใช้ (C) ⏳ ยังไม่ทำ</p>
           </div>
         </div>
 
