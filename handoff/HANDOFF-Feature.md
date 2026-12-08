@@ -217,6 +217,31 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-08 · คลังหน้า/คลังหลัง: guard ลบ/เปลี่ยนคลัง · restore · rebuild-tree · `stock_settings` เป็น singleton (`feat/warehouse-guards-restore-rebuild-tree` จาก main `bc57a63d`) — 🟡 **`pnpm verify inventory-bc` typecheck/lint/unit/e2e/build ผ่าน · smoke ใหม่ `warehouse-stock-guards.smoke.mjs` ผ่าน + ทุกไฟล์เดิมผ่าน ยกเว้น `goods-receipt-cancel-guard` (ดูด้านล่าง ไม่เกี่ยวกับงานนี้) · migration 2 ตัวรันบน DB ร่วมแล้ว generate ซ้ำ "No changes" · ยังไม่ merge/deploy**
+
+ที่มา: handoff "คลังหน้า / คลังหลัง และระบบโอนย้ายคลัง" (Claude Doc, 2026-12-08) — เครื่องลูกค้าถูกแก้ด้วย SQL ตรง เพราะ API ปล่อยให้ลบคลังที่ยังมีสต็อก และปล่อยให้ `stock_settings` มีหลายแถว ฝั่ง backend ของเอกสารนี้ทำแล้ว **US-1 ถึง US-4** · **ยังไม่ทำ:** US-7 (event `inventory.warehouse.updated` → report-bc), ปุ่มในหน้า admin ของ iam, และงาน erp-frontend ทั้งหมด (หน้าโอนสต็อก US-5, POS ใช้ `default_warehouse_id` US-6)
+
+- **guard ลบ/เปลี่ยน `is_group`** อยู่ใน facade ใหม่ `WarehouseOperationsModule` (ย้าย `WarehousesController` มาไว้ที่นั่น) เพราะ Stock/StockEntry/GoodsReceipt/StockAdjustment/StockSetting ต่าง import `WarehouseModule` อยู่แล้ว — `WarehousesService` จึงเรียกพวกมันตรง ๆ ไม่ได้โดยไม่เกิด cycle · `WarehousesService.deleteGuarded/updateGuarded` รับ callback ที่รัน **ใน transaction เดียวกับ tree write** · แต่ละ service เจ้าของข้อมูลเพิ่ม method นับแบบแคบ (`LotsService.countWithBalanceInWarehouse/countAllInWarehouse`, `*.countDraftsForWarehouse`, `StockAdjustmentsService.countOpenForWarehouse`, `StockSettingsService.isDefaultWarehouse`)
+- **error ใช้ `code` + `meta` ตาม api-contract** (`WAREHOUSE_IN_USE`, `WAREHOUSE_GROUP_CHANGE_BLOCKED`, `WAREHOUSE_NOT_DELETED`, `WAREHOUSE_RESTORE_PARENT_UNAVAILABLE`) — ไม่ได้ทำข้อความไทย+อังกฤษตามที่เอกสารต้นทางขอ เพราะ `detail` ต้องเป็น prose ที่ client ไม่ parse
+- **ไม่มี permission ใหม่** (restore/rebuild-tree ใช้ `warehouse:update`) → ไม่ติดกับดัก grant migration
+
+**กับดักที่เจอ (อ่านก่อนแตะเรื่องนี้อีก):**
+1. **dedupe `stock_settings` ให้เก็บแถวที่แอปอ่านอยู่ ไม่ใช่แถว `updated_at` ล่าสุด** (เอกสารต้นทางว่าไว้อย่างหลัง) — `getOrCreate()` อ่าน `created_at ASC, id ASC` และ `PUT` แก้แถวนั้นเสมอ เลือกแถวอื่นจะสลับค่าที่ตั้งจริงด้วยแถวที่ไม่มีใครแตะ · migration `DedupeStockSettings` (เขียนมือ เพราะเป็นข้อมูล) ต้องอยู่ก่อน migration ที่ generate (`is_singleton` + unique + check) — timestamp จึงเรียงตามนี้
+2. **`lft`/`rgt` ของแถวที่ถูกลบไม่ตรงกับ parent ไม่ใช่ข้อมูลเสีย** — `rebuildNestedSetTable` อ่านเฉพาะ `is_deleted = false` แถวที่ลบจึงเก็บค่าเก่าไว้ (กรณีในเอกสารต้นทางที่ lft/rgt ของคลังแม่ไม่ตรงกับคลังลูกคือลูกที่ถูกลบ) · restore rebuild ให้อีกครั้ง
+3. **UPDATE ของ TypeORM ข้ามแถวที่ `deleted_at` ไม่ว่าง** (และ `UpdateQueryBuilder` ไม่มี `withDeleted()`) → restore ใช้ `repo.restore()` ก่อน แล้ว `repo.update()` ที่เหลือ
+4. **`?filter=is_deleted||$eq||true` ใช้เปิดดูแถวที่ลบไม่ได้** — base list ตรึง `deleted_at IS NULL` ไว้ จึงต้องมี `findPaginatedIncludingDeleted` (ผ่าน `TypeOrmQueryBuilder` ตัวเดียวกัน)
+5. **`@ResourceType` ระดับ method ถูกเมินเงียบ ๆ** (interceptor อ่านจาก class) → `rebuild-tree` เป็น controller ของตัวเอง ตอบ `warehouse-tree-rebuilds` ไม่ใช่ `warehouses`
+6. **`MATERIAL_TRANSFER` ต้องมี `source_lot_id` ทุกบรรทัด** — ปฏิเสธคลังกลุ่ม/คลังที่ถูกลบ/ต้นทาง = ปลายทางอยู่แล้ว (ยืนยันด้วย smoke) · US-5 ฝั่ง backend จึงไม่ต้องสร้าง endpoint ใหม่
+7. **smoke อ่าน DB ได้อย่างเดียว** (`db.query` ปฏิเสธ non-SELECT เพราะ DB ร่วมกับเครื่องจริง) — จึงทดสอบ rebuild-tree ด้วยการตรวจว่า tree ถูกและรอบสองได้ `rows_fixed = 0` ทดสอบกรณี lft/rgt เพี้ยนจริงได้เฉพาะใน unit
+
+**ช่องว่างที่ยังเปิด:**
+- guard เช็กแล้ว commit แต่ stock posting ไม่ได้ล็อกแถวคลัง จึงมีหน้าต่างเล็กมากที่ lot ใหม่เข้ามาระหว่างเช็กกับ commit
+- บิล POS ที่พักไว้ (เอกสารต้นทางอ้าง) อยู่ฝั่ง sales-bc และ `pos_sales` ไม่มีสถานะ DRAFT → ไม่ได้นับ
+- `erp-frontend` ยังมี fallback `selectStockWarehouses` ที่ใช้ทุกคลังเมื่อหาคลังปกติไม่เจอ ควรตัดพร้อมกับ guard ใหม่ ไม่งั้นข้อมูลเสียจะยังไม่มีใครเห็น
+- ข้อมูลบนเครื่องลูกค้าที่แก้ด้วย SQL ไปแล้วไม่มีประวัติใน audit log — migration `DedupeStockSettings` จะรันบนเครื่องนั้นตอน deploy และเป็น no-op ถ้าเหลือแถวเดียว
+
+**smoke ที่ตกและไม่เกี่ยว:** `goods-receipt-cancel-guard.smoke.mjs` ยืม AP invoice ที่ SUBMITTED จาก `erp_finance` มาใช้ (ไม่สร้างเอง) แต่ DB ร่วมตอนนี้ไม่มี → ตก precondition "need one SUBMITTED AP invoice" ไม่แตะโค้ดคลัง · เป็นรูปเดียวกับ "fixture ที่ยืมมาหายไป" ใน rules/testing.md
+
 ### 2026-12-07 · ยอดคงเหลือที่ยังตั้งหนี้ได้ของบรรทัดใบรับสินค้า สำหรับหน้าใบตั้งหนี้ (BE-71, `feat/be-71-ap-invoice-billable-grn-items` จาก main `fed0dd34`) — 🟡 **`pnpm verify finance-bc` + `pnpm verify inventory-bc` ครบ 6 ขั้นบน local (smoke ใหม่ `ap-invoice-billable-grn-items.smoke.mjs` + `goods-receipt-billable-by-supplier.smoke.mjs`) · `tsc -p tsconfig.json` 0 · ยังไม่ commit · สถานะ deploy เติมหลัง merge**
 
 - **ทำ:** `GET /finance-bc/v1/ap-invoices/billable-grn-items?supplier_id=&exclude_ap_invoice_id=&s=&page=&limit=` (สิทธิ์ `ap_invoice:create` เดิม · ประกาศก่อน `:id`) · RPC ใหม่ฝั่ง inventory-bc `GoodsReceiptResources.GetSubmittedItemsBySupplier` (อ่านอย่างเดียว · ไม่มี migration) · สูตร "เหลือเท่าไร" แยกเป็น `remainingBillableQty()` (`ap-invoice/utils/billable-qty.util.ts`) ให้ create, update, submit และ endpoint ใช้ตัวเดียวกัน · `invoiced_qty` มาจาก `sumAlreadyInvoiced()` เดิม (SUBMITTED เท่านั้น สุทธิใบลดหนี้)

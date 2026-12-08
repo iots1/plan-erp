@@ -3220,7 +3220,7 @@ sequenceDiagram
             </tbody>
           </table>
         </div>
-        <h3 class="display text-xl mt-10 mb-4">inventory-bc · สินค้า · คลัง · สต็อก <span class="mono text-[13px] text-[var(--muted)]">— 132 endpoints</span></h3>
+        <h3 class="display text-xl mt-10 mb-4">inventory-bc · สินค้า · คลัง · สต็อก <span class="mono text-[13px] text-[var(--muted)]">— 134 endpoints</span></h3>
         <div class="card overflow-hidden mb-4">
           <table class="d">
             <thead><tr><th style="width:74px">Method</th><th>Path</th><th style="width:230px">สิทธิ์</th></tr></thead>
@@ -3365,6 +3365,8 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">DELETE</td><td class="mono text-[11.5px]">/inventory-bc/v1/warehouses/{id}</td><td class="mono text-[11px]">warehouse:update</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/inventory-bc/v1/warehouses/{id}</td><td class="mono text-[11px]">warehouse:view</td></tr>
               <tr><td class="mono text-[11.5px]">PUT</td><td class="mono text-[11.5px]">/inventory-bc/v1/warehouses/{id}</td><td class="mono text-[11px]">warehouse:update</td></tr>
+              <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/inventory-bc/v1/warehouses/{id}/restore</td><td class="mono text-[11px]">warehouse:update</td></tr>
+              <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/inventory-bc/v1/warehouses/rebuild-tree</td><td class="mono text-[11px]">warehouse:update</td></tr>
             </tbody>
           </table>
         </div>
