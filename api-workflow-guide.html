@@ -2960,6 +2960,17 @@ sequenceDiagram
             แก้แล้ววันเดียวกัน (ดู srs-p6.html §06) — <span class="mono text-[12px]">low_stocks</span> ใหม่ใช้ pattern ที่ถูกต้องตั้งแต่แรก
           </p>
         </div>
+        <div class="rulebox ok mb-4">
+          <div class="rc ok mb-1">เปลี่ยนชื่อคลัง → ชื่อบน low_stocks / expiry_alerts เปลี่ยนตาม (2026-12-08 · US-7)</div>
+          <p class="text-[13.5px]">
+            <span class="mono text-[12px]">PUT /inventory-bc/v1/warehouses/{id}</span> ที่เปลี่ยน <span class="mono text-[12px]">name_th</span>/<span class="mono text-[12px]">name_en</span>
+            ยิง <span class="mono text-[12px]">inventory.warehouse.updated</span> (payload <span class="mono text-[12px]">{ warehouse_id, name_th, name_en }</span>) ผ่าน outbox — stage ใน transaction เดียวกับการแก้ชื่อ
+            ส่งหลัง commit — report-bc จึงอัปเดต <span class="mono text-[12px]">warehouse_name_th/en</span> ของทุกแถวของคลังนั้นเอง ไม่ต้องรอสแกนรายคืน
+            (แก้เฉพาะคลังแม่/ประเภท/<span class="mono text-[12px]">is_group</span> ไม่ยิง) · รายการต่ำกว่าจุดสั่งซื้อกรองตามคลังได้อยู่แล้ว —
+            <span class="mono text-[12px]">GET /inventory-bc/v1/reorder-alerts?warehouse_id=</span> และ
+            <span class="mono text-[12px]">GET /report-bc/v1/low-stocks?filter=warehouse_id||$eq||&lt;id&gt;</span>
+          </p>
+        </div>
         <div class="rulebox mb-4">
           <div class="rc mb-1">คนละ endpoint กับ inventory-bc's GET /expiry-alerts แม้ permission ชื่อเดียวกัน</div>
           <p class="text-[13.5px]">
