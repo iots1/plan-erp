@@ -756,9 +756,9 @@ sequenceDiagram
     INV->>SUP: getPurchaseOrderById (RPC sync) — อ่าน qty/received_qty ไปคิด over-receipt
     SUP-->>INV: PO + items
     INV->>INV: สร้าง lots + stock_movements (RECEIPT) ในทรานแซกชันเดียว
-    INV->>SUP: applyGoodsReceipt(po_id, grn_id, APPLY, lines[grn_item_id, po_item_id, qty]) — RPC sync
+    INV->>SUP: applyGoodsReceipt(po_id, grn_id, APPLY, lines[grn_item_id, po_item_id, qty, warehouse_id]) — RPC sync
     Note over INV,SUP: ไม่ใช่ event fire-and-forget แล้ว — เรียกหลังสต็อกที่ inventory-bc commit จริง
-    SUP->>DB: INSERT purchase_order_receipts (ON CONFLICT DO NOTHING ตาม grn_item_id) — กันเรียกซ้ำนับซ้ำ
+    SUP->>DB: INSERT purchase_order_receipts พร้อม warehouse_id ที่รับเข้า BE-72 (ON CONFLICT DO NOTHING ตาม grn_item_id) — กันเรียกซ้ำนับซ้ำ
     SUP->>DB: recompute received_qty = SUM(ledger ที่ยังไม่ reverse) → สรุปสถานะ PARTIAL/RECEIVED
     SUP-->>INV: 200 · PO อัปเดตแล้ว
     Note over INV,SUP: SUP ไม่ตอบ (network) → inventory-bc ไม่ rollback สต็อก แค่บันทึกว่า sync ค้าง แล้วให้ operator เรียกซ้ำทีหลังได้ (idempotent)

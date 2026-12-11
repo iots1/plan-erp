@@ -703,9 +703,9 @@ sequenceDiagram
     INV->>DB: UPDATE status=SUBMITTED, submitted_by/at · po_synced_at = null (ยังไม่ยืนยันฝั่ง PO)
     INV-->>WH: 200 · SUBMITTED — เห็นเลขล็อตที่สร้างทันที (สต็อกที่นี่คือความจริงแล้ว)
 
-    INV->>SUP: applyGoodsReceipt(po_id, grn_id, APPLY, lines[grn_item_id, po_item_id, qty]) — RPC sync
+    INV->>SUP: applyGoodsReceipt(po_id, grn_id, APPLY, lines[grn_item_id, po_item_id, qty, warehouse_id]) — RPC sync
     alt supplier-bc ตอบสำเร็จ
-        SUP->>SDB: INSERT purchase_order_receipts (ON CONFLICT DO NOTHING ตาม grn_item_id — กันเรียกซ้ำนับซ้ำ)
+        SUP->>SDB: INSERT purchase_order_receipts พร้อม warehouse_id ที่รับเข้า BE-72 (ON CONFLICT DO NOTHING ตาม grn_item_id — กันเรียกซ้ำนับซ้ำ)
         SUP->>SDB: recompute received_qty = SUM(ledger ที่ยัง reversed_at IS NULL) ต่อบรรทัด
         SUP->>SDB: สรุปสถานะใหม่จากทุกบรรทัด → SENT/PARTIAL/RECEIVED
         SUP-->>INV: 200 · PO อัปเดตแล้ว
