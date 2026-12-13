@@ -22,6 +22,7 @@ class ErpDocnav extends HTMLElement {
     { href: 'ha-failover-operations-guide.html', icon: '⚡', label: 'HA & Failover Operations', desc: 'เครื่องไหนดับแล้วเกิดอะไร · Triage สำหรับ Junior' },
     { href: 'rabbitmq-reliability-guide.html', icon: '🐰', label: 'RabbitMQ Reliability Guide', desc: 'Ack Contract · Head-of-Line Block · Dead-Letter Exchange' },
     { href: 'deployment-guide.html', icon: '🚀', label: 'Deployment Guide', desc: 'On-Premise · Docker Compose · Kong · Cloudflare Tunnel' },
+    { href: 'ci-cd-guide.html', icon: '🔁', label: 'CI/CD Guide', desc: 'GitHub Actions · Self-hosted Runner · nx · turbo · Cache' },
     { href: 'caddy-reverse-proxy-guide.html', icon: '🌀', label: 'Caddy Reverse Proxy Guide', desc: 'Local Dev Setup · Caddy vs Kong สำหรับ Production' },
     { href: 'erp-installer-guide.html', icon: '📦', label: 'ERP Installer Guide', desc: 'On-Premise · PM2 + infra Docker (WSL2) · Release (erp-releases) → ERP Console → เครื่องลูกค้า' },
     { href: 'lan-setup-guide.html', icon: '🖧', label: 'LAN Setup Guide', desc: 'Server + Client · Firewall · hosts / DNS · HTTPS ภายใน' },

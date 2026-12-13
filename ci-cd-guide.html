@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<script>
+(function(){try{var t=localStorage.getItem('erp-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();
+</script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CI/CD Guide: GitHub Actions · nx · turbo — Technical Guide · ERP</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@12.0.0/dist/mermaid.min.js"></script>
+<script src="mermaid-init.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="components.js" defer></script>
+<script src="theme-toggle.js" defer></script>
+</head>
+<body>
+
+<erp-docnav></erp-docnav>
+
+<div class="flex min-h-screen">
+
+  <!-- ============ SIDEBAR ============ -->
+  <erp-sidebar badge="⚙️" title="CI/CD" subtitle="GITHUB ACTIONS · NX · TURBO · SELF-HOSTED RUNNER" width="280">
+    <nav slot="nav">
+      <a href="#overview"   class="navlink"><span class="n">01</span> ภาพรวม · ใครรันอะไรที่ไหน</a>
+      <a href="#runners"    class="navlink"><span class="n">02</span> Self-hosted runner</a>
+      <a href="#api-ci"     class="navlink"><span class="n">03</span> erp-api CI (nx)</a>
+      <a href="#api-deploy" class="navlink"><span class="n">04</span> erp-api Deploy (nx)</a>
+      <a href="#fe"         class="navlink"><span class="n">05</span> erp-frontend (turbo)</a>
+      <a href="#cache"      class="navlink"><span class="n">06</span> Cache ที่ใช้ได้จริง</a>
+      <a href="#optimize"   class="navlink"><span class="n">07</span> Optimize 2026-12 · ตัวเลข</a>
+      <a href="#diagnose"   class="navlink"><span class="n">08</span> CI ช้า — ไล่ยังไง</a>
+      <a href="#traps"      class="navlink"><span class="n">09</span> กับดักที่จ่ายไปแล้ว</a>
+      <a href="#reference"  class="navlink"><span class="n">10</span> Reference</a>
+    </nav>
+    <div slot="footnote">
+      <a href="deployment-guide.html" class="mono text-[10px] leading-relaxed text-[#7FE3DE] hover:text-white transition-colors">← Deployment Guide (ฝั่ง server)</a>
+    </div>
+  </erp-sidebar>
+
+  <!-- ============ MAIN ============ -->
+  <main class="flex-1 min-w-0">
+
+    <!-- HERO -->
+    <header class="blueprint-bg text-white relative overflow-hidden">
+      <div class="absolute inset-0" style="background:radial-gradient(120% 90% at 85% -10%, rgba(10,162,160,.28), transparent 55%);"></div>
+      <div class="relative max-w-[900px] mx-auto px-6 sm:px-10 py-16 sm:py-20">
+        <a href="deployment-guide.html" class="inline-flex items-center gap-2 mono text-[11px] text-[#9FB0C6] hover:text-white transition-colors mb-6">
+          ← Deployment Guide (ฝั่ง server · deploy-app.sh)
+        </a>
+        <div class="eyebrow text-[#7FE3DE] mb-5">Team Knowledge · CI/CD</div>
+        <h1 class="display text-3xl sm:text-[42px] leading-[1.15] max-w-3xl">
+          CI/CD บน GitHub Actions<br>
+          <span class="text-[#7FE3DE]">(erp-api · nx &nbsp;/&nbsp; erp-frontend · turbo)</span>
+        </h1>
+        <p class="mt-6 text-[#C6D4EA] text-[15.5px] max-w-2xl leading-relaxed">
+          workflow แต่ละตัวทำอะไร รันบน runner ตัวไหน cache อยู่ตรงไหนและทำไมมันถึงต้องอยู่ตรงนั้น
+          และบทเรียนจากการไล่ "ทำไม CI ช้า" เมื่อ 2026-12-13 — PR run หนึ่งใช้ <b class="text-white font-medium">32 นาที</b>
+          ทั้งที่ตัวงานจริงแค่ 11 นาที
+        </p>
+        <div class="mt-9 flex flex-wrap gap-2.5">
+          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#7FE3DE"></span>GitHub Actions</span>
+          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#7FE3DE"></span>self-hosted × 2</span>
+          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#E9A06B"></span>nx affected</span>
+          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#E9A06B"></span>turbo</span>
+          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#7FE3DE"></span>pnpm</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="max-w-[900px] mx-auto px-6 sm:px-10">
+
+      <!-- ========== 01 OVERVIEW ========== -->
+      <section id="overview" class="section pt-16 pb-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">01 — ภาพรวม</div>
+        <h2 class="display text-3xl mb-6">ใครรันอะไร ที่ไหน</h2>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-8 leading-[1.85]">
+          ทุก repo ใน org <span class="mono text-[13px]">iotechsoft-company</span> ใช้ <b>self-hosted runner ชุดเดียวกัน</b>
+          (จดที่ระดับ org) — CI, deploy และ release ของทุก repo จึงแย่งคิวกันบนเครื่องเดียว
+          มีแค่ workflow แจ้งเตือนเล็ก ๆ (<span class="mono text-[13px]">notify-erp-installer.yml</span>) ที่รันบน
+          <span class="mono text-[13px]">ubuntu-latest</span> ของ GitHub
+        </p>
+
+        <div class="diagram">
+<pre class="mermaid">
+flowchart LR
+    subgraph GH["GitHub (org iotechsoft-company)"]
+      A1["erp-api<br/>ci.yml · deploy.yml"]
+      A2["erp-frontend<br/>ci.yml · deploy.yml"]
+      A3["erp-installer<br/>ci.yml · release.yml"]
+    end
+    subgraph BOX["เครื่อง runner (16 cores · 15 GB)"]
+      R1["runner1<br/>OS user: runner"]
+      R2["runner2<br/>OS user: runner2"]
+    end
+    A1 --> R1
+    A1 --> R2
+    A2 --> R1
+    A2 --> R2
+    A3 --> R1
+    A3 --> R2
+    R1 -->|"deploy: ssh ผ่าน<br/>cloudflared access"| APP["app server<br/>(pm2)"]
+    R2 -->|"deploy"| APP
+</pre>
+        </div>
+
+        <table class="d mt-6">
+          <thead><tr><th>Repo</th><th>Workflow</th><th>รันเมื่อ</th><th>เครื่องมือ</th></tr></thead>
+          <tbody>
+            <tr><td rowspan="2"><b>erp-api</b></td><td><span class="mono text-[12px]">ci.yml</span></td><td>push ทุก branch ยกเว้น main/develop · PR เข้า main/develop · กดเอง</td><td>nx affected</td></tr>
+            <tr><td><span class="mono text-[12px]">deploy.yml</span></td><td>push main (production) / develop (development)</td><td>nx run-many + deploy-app.sh</td></tr>
+            <tr><td rowspan="2"><b>erp-frontend</b></td><td><span class="mono text-[12px]">ci.yml</span></td><td><b>PR เท่านั้น</b> (ไม่มี push trigger) · กดเอง</td><td>turbo</td></tr>
+            <tr><td><span class="mono text-[12px]">deploy.yml</span></td><td>push main / develop</td><td>deploy-app.sh (pm2 ตัวเดียว)</td></tr>
+            <tr><td rowspan="2"><b>erp-installer</b></td><td><span class="mono text-[12px]">ci.yml</span></td><td>push / PR</td><td>pnpm</td></tr>
+            <tr><td><span class="mono text-[12px]">release.yml</span></td><td>dispatch · concurrency <span class="mono text-[12px]">release</span></td><td>ใช้เวลาหลายนาที — แย่งคิวกับ CI ของ repo อื่น</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- ========== 02 RUNNERS ========== -->
+      <section id="runners" class="section pt-16 pb-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">02 — Self-hosted runner</div>
+        <h2 class="display text-3xl mb-6">runner 2 ตัว บนเครื่องเดียว · คนละ OS user</h2>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
+          จนถึง 2026-12-13 มี runner ตัวเดียว ทุก job ทั้ง org จึงเข้าคิวเรียงกัน — วันนั้น erp-api PR run รอคิว
+          <b>21 นาที</b> และ erp-installer Release รอหลัง CI ของ erp-api <b>18 นาที</b> ทั้งที่เครื่อง idle 90%+
+          (คอขวดคือจำนวน runner ไม่ใช่ CPU) ตัวที่สองเพิ่มเมื่อ 2026-12-14 และพิสูจน์แล้วว่ารับ job พร้อมกันได้
+          (สอง dispatch เริ่มภายใน 2–3 วินาทีทั้งคู่)
+        </p>
+
+        <table class="d mb-6">
+          <thead><tr><th></th><th>runner1</th><th>runner2</th></tr></thead>
+          <tbody>
+            <tr><td>ชื่อใน GitHub</td><td class="mono text-[12px]">…-github-runner1</td><td class="mono text-[12px]">…-github-runner2</td></tr>
+            <tr><td>OS user / โฟลเดอร์</td><td class="mono text-[12px]">runner · ~/actions-runner</td><td class="mono text-[12px]">runner2 · ~/actions-runner</td></tr>
+            <tr><td>systemd service</td><td colspan="2" class="mono text-[12px]">actions.runner.iotechsoft-company.&lt;ชื่อ runner&gt;.service</td></tr>
+            <tr><td>labels</td><td colspan="2"><span class="mono text-[12px]">self-hosted, Linux, X64</span> (default) — ตรงกับ <span class="mono text-[12px]">runs-on</span> ของทุก repo</td></tr>
+            <tr><td>รุ่น runner</td><td colspan="2">2.338.x — อัปเดตตัวเอง</td></tr>
+          </tbody>
+        </table>
+
+        <div class="rulebox mb-6">
+          <div class="rc mb-1">RULE</div>
+          <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
+            <b>runner ตัวใหม่ต้องเป็น OS user ใหม่ — ห้ามรันสอง runner ด้วย user เดียวกัน</b>
+            job เขียน <span class="mono text-[12px]">$HOME</span> หลายที่: <span class="mono text-[12px]">pnpm/action-setup</span>
+            ลง pnpm ใหม่ลง <span class="mono text-[12px]">~/setup-pnpm</span> <b>ทุก job</b> (erp-api ปัก pnpm 10, erp-frontend pnpm 11
+            ผ่าน <span class="mono text-[12px]">packageManager</span>) และ deploy เขียนทับ <span class="mono text-[12px]">~/.ssh/config</span> ทุกครั้ง
+            — user เดียวกันสอง job พร้อมกันจะเปลี่ยน pnpm ใต้เท้า job อีกตัวกลางคัน
+          </p>
+        </div>
+
+        <h3 class="font-semibold text-[17px] mb-3 mt-8">เพิ่ม runner ตัวใหม่</h3>
+        <div class="step mb-3"><span class="sn">1</span><div>
+          <b>ขอ registration token</b> (อายุ 1 ชั่วโมง, ต้องเป็น org admin) — หน้าเว็บ: org → Settings → Actions → Runners →
+          New self-hosted runner → คัดลอกค่าหลัง <span class="mono text-[12px]">--token</span> หรือ
+          <span class="mono text-[12px]">gh api -X POST orgs/iotechsoft-company/actions/runners/registration-token --jq .token</span>
+          (gh ต้องมี scope <span class="mono text-[12px]">admin:org</span>: <span class="mono text-[12px]">gh auth refresh -s admin:org</span>)
+        </div></div>
+        <div class="step mb-3"><span class="sn">2</span><div>
+          <b>สร้าง user + คัดลอกของที่ job ต้องใช้จาก home ของ runner1</b> — deploy key
+          <span class="mono text-[12px]">~/.ssh/github_iots1</span> (+ <span class="mono text-[12px]">.pub</span>),
+          <span class="mono text-[12px]">~/.ssh/known_hosts</span>, <span class="mono text-[12px]">~/.cloudflared/cert.pem</span>
+          ขาดตัวไหน deploy จะตายที่ "Configure SSH" / "Verify SSH connectivity" ตอนที่ job ตกไปที่ runner ตัวนั้นเท่านั้น
+          (อาการแบบ "บางทีผ่านบางทีไม่ผ่าน")
+        </div></div>
+        <div class="step mb-3"><span class="sn">3</span><div>
+          <b>ติดตั้ง runner เวอร์ชันเดียวกับตัวเดิม แล้ว config + service</b> (ต้อง root)
+        </div></div>
+        <div class="code p-5 mb-4">
+<pre><span class="c"># ในฐานะ root — U = user ใหม่, VER = เวอร์ชันของ runner1 (ls ~runner/actions-runner/bin.*)</span>
+useradd -m -s /bin/bash $U
+install -d -m700 -o $U -g $U /home/$U/.ssh /home/$U/.cloudflared
+install -m600 -o $U -g $U /home/runner/.ssh/{github_iots1,known_hosts} /home/$U/.ssh/
+install -m644 -o $U -g $U /home/runner/.ssh/github_iots1.pub /home/$U/.ssh/
+install -m600 -o $U -g $U /home/runner/.cloudflared/cert.pem /home/$U/.cloudflared/
+
+sudo -u $U -H bash -c "mkdir -p ~/actions-runner &amp;&amp; cd ~/actions-runner &amp;&amp;
+  curl -fsSL https://github.com/actions/runner/releases/download/v$VER/actions-runner-linux-x64-$VER.tar.gz | tar xz &amp;&amp;
+  ./config.sh --unattended --replace --url https://github.com/iotechsoft-company --token &lt;TOKEN&gt; --name &lt;ชื่อ&gt; --work _work"
+
+cd /home/$U/actions-runner &amp;&amp; ./svc.sh install $U &amp;&amp; ./svc.sh start</pre>
+        </div>
+        <div class="step mb-3"><span class="sn">4</span><div>
+          <b>พิสูจน์ว่ารับงานได้จริง</b> — <span class="mono text-[12px]">journalctl -u actions.runner.…</span> ต้องเห็น
+          <span class="mono text-[12px]">Connected to GitHub</span> + <span class="mono text-[12px]">Listening for Jobs</span>
+          แล้วสั่ง CI สองตัวพร้อมกันคนละ branch (คนละ concurrency group):
+          <span class="mono text-[12px]">gh workflow run CI --ref main</span> + <span class="mono text-[12px]">--ref &lt;branch&gt;</span>
+          แล้วดู <span class="mono text-[12px]">runner_name</span> ของแต่ละ job (ข้อ 08) — job แรกของ runner ใหม่เป็น cold start ต้องรอดูจนจบ
+        </div></div>
+      </section>
+
+      <!-- ========== 03 ERP-API CI ========== -->
+      <section id="api-ci" class="section pt-16 pb-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">03 — erp-api · ci.yml</div>
+        <h2 class="display text-3xl mb-6">CI ของ erp-api — nx affected</h2>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
+          job เดียวชื่อ <span class="mono text-[13px]">checks</span> ทำทุกอย่างตามลำดับ หยุดที่ขั้นแรกที่แดง
+          ทุกขั้นหลัง Branch check ใช้ <span class="mono text-[13px]">nx affected --base=origin/&lt;base&gt;</span> — แตะแค่ BC เดียวก็รันแค่ BC นั้น
+          แต่แตะ <span class="mono text-[13px]">libs/</span> หรือ <span class="mono text-[13px]">nx.json</span> = ทุกโปรเจกต์ affected
+        </p>
+        <div class="code p-5 mb-4">
+<pre>checkout (fetch-depth: 0 — nx affected ต้องหา merge base)
+pnpm install --frozen-lockfile          <span class="c"># ~15 s: store อยู่นอก workspace แค่ re-link</span>
+pnpm analyze:circular                   <span class="c"># continue-on-error — เห็นแต่ไม่ทำให้แดง</span>
+NX_BASE=origin/${base_ref || main}
+NX_CACHE_DIRECTORY=$HOME/.cache/nx/erp-api   <span class="c"># ← ข้อ 06</span>
+node scripts/check-branch.mjs           <span class="c"># docs pin, convention rules, smoke-per-BC, typecheck รวม spec</span>
+nx affected -t lint                     <span class="c"># ขั้นที่หนักที่สุด</span>
+nx affected -t test
+nx affected -t test:e2e
+nx affected -t build
+npm run build:assets:iam                <span class="c"># เฉพาะเมื่อ iam affected</span></pre>
+        </div>
+
+        <table class="d mb-6">
+          <thead><tr><th>ค่า</th><th>ตั้งไว้</th><th>ทำไม</th></tr></thead>
+          <tbody>
+            <tr><td class="mono text-[12px]">concurrency.group</td><td class="mono text-[12px]">ci-${{ github.head_ref || github.ref_name }}</td><td>push + PR ของ branch เดียวกันอยู่กลุ่มเดียว → ตัวหลังยกเลิกตัวแรก (เดิม key ด้วย <span class="mono text-[12px]">github.ref</span> ซึ่งต่างกัน: <span class="mono text-[12px]">refs/heads/x</span> vs <span class="mono text-[12px]">refs/pull/n/merge</span> → commit เดียวรันสองรอบ)</td></tr>
+            <tr><td class="mono text-[12px]">NX_PARALLEL</td><td class="mono text-[12px]">3</td><td>runner สองตัวอาจ lint พร้อมกัน: 2 × 3 eslint ≈ 2.7 GB — ถ้า 6 จะเป็น 12 ตัว ≈ 5.4 GB บวก test/build</td></tr>
+            <tr><td class="mono text-[12px]">nx.json lint</td><td><b>ไม่มี</b> <span class="mono text-[12px]">parallelism: false</span></td><td>เคยตั้งไว้ → lint ทีละโปรเจกต์ไม่ว่า <span class="mono text-[12px]">--parallel</span> จะเป็นเท่าไร (430 s → 179 s เมื่อเอาออก)</td></tr>
+            <tr><td class="mono text-[12px]">NX_DAEMON</td><td class="mono text-[12px]">false</td><td>job สั้นและ workspace ถูกล้างทุกรอบ daemon ไม่คุ้ม</td></tr>
+            <tr><td class="mono text-[12px]">timeout-minutes</td><td class="mono text-[12px]">45</td><td>headroom ของ cold start บน runner ใหม่</td></tr>
+          </tbody>
+        </table>
+
+        <div class="edge mb-4">
+          <div class="tag mb-1">Branch check รันใน CI <b>ไม่มี override</b></div>
+          <p class="text-[13px]">
+            แดงที่ Branch check = Lint/Test/E2E/Build ถูก skip ทั้งหมด (เห็นใน run 2026-12-13 ที่ "fail ใน 1.5 นาที")
+            รันเองก่อน push ด้วย <span class="mono text-[12px]">pnpm check:branch</span> — ผลเหมือนกัน รวม warning
+            ชื่อ commit ที่ "names 3 changes in one subject"
+          </p>
+        </div>
+      </section>
+
+      <!-- ========== 04 ERP-API DEPLOY ========== -->
+      <section id="api-deploy" class="section pt-16 pb-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">04 — erp-api · deploy.yml</div>
+        <h2 class="display text-3xl mb-6">Deploy ของ erp-api — scope จาก diff, build จาก cache</h2>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
+          สอง job — <b>resolve</b> หาว่า push นี้แตะ BC ไหน (<span class="mono text-[13px]">scripts/resolve-deploy-scope.mjs</span> →
+          <span class="mono text-[13px]">nx affected</span>) แล้ว <b>deploy</b> build ทุก app และส่งเฉพาะ app ใน scope ขึ้น server
+          รายละเอียดฝั่ง server (rsync, migrate, pm2 reload, health gate) อยู่ใน
+          <a href="deployment-guide.html#app" class="underline">Deployment Guide §05</a>
+        </p>
+
+        <table class="d mb-6">
+          <thead><tr><th>diff แตะ…</th><th>ผลต่อ deploy</th></tr></thead>
+          <tbody>
+            <tr><td>โค้ดใน <span class="mono text-[12px]">apps/&lt;bc&gt;</span></td><td>deploy + migrate เฉพาะ BC นั้น</td></tr>
+            <tr><td><span class="mono text-[12px]">libs/**</span>, <span class="mono text-[12px]">nx.json</span></td><td>nx ถือว่าทุกโปรเจกต์ affected → ทุก BC</td></tr>
+            <tr><td><span class="mono text-[12px]">INFRA_PREFIXES</span>: <span class="mono text-[12px]">deploy.yml</span> (แม้แค่ comment), <span class="mono text-[12px]">ecosystem.config.js</span>, <span class="mono text-[12px]">deploy-app.sh</span>, <span class="mono text-[12px]">deploy-health-urls.mjs</span>, <span class="mono text-[12px]">resolve-deploy-scope.mjs</span>, <span class="mono text-[12px]">pnpm-lock.yaml</span></td><td><b>full deploy</b> — ทุก BC + migrate ทุก DB</td></tr>
+            <tr><td>แค่ <span class="mono text-[12px]">ci.yml</span>, docs pin, <span class="mono text-[12px]">scripts/hooks</span></td><td>ไม่มี app ใน scope → job deploy ถูก skip</td></tr>
+          </tbody>
+        </table>
+
+        <div class="rulebox mb-6">
+          <div class="rc mb-1">RULE</div>
+          <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
+            <b>deploy ส่งของที่ replay จาก nx cache ขึ้น production — hash ของ build ต้องครบทุกอย่างที่เปลี่ยนผล build ได้</b>
+            ค่า default ของ nx นับแค่ไฟล์ในโปรเจกต์ + <span class="mono text-[12px]">nx.json</span>/<span class="mono text-[12px]">tsconfig.json</span> ที่ root
+            จึงต้องประกาศ <span class="mono text-[12px]">targetDefaults.build.inputs</span> ให้ครอบ
+            <span class="mono text-[12px]">webpack.config.js</span>, <span class="mono text-[12px]">nest-cli.json</span> และ
+            <span class="mono text-[12px]">externalDependencies</span> ของตัว build เอง (<span class="mono text-[12px]">@nestjs/cli</span>,
+            <span class="mono text-[12px]">webpack</span>, <span class="mono text-[12px]">webpack-node-externals</span>, <span class="mono text-[12px]">ts-loader</span>,
+            <span class="mono text-[12px]">typescript</span>) — <b>เพิ่มไฟล์ root ใหม่ที่มีผลต่อ build ต้องเพิ่มเข้ารายการนี้</b>
+            ตรวจด้วย <span class="mono text-[12px]">pnpm nx show target inputs iam:build</span>
+          </p>
+        </div>
+        <div class="code p-5 mb-4">
+<pre><span class="c">// nx.json — targetDefaults.build</span>
+<span class="s">"inputs"</span>: [
+  <span class="s">"default"</span>, <span class="s">"^default"</span>,
+  <span class="s">"{workspaceRoot}/webpack.config.js"</span>,
+  <span class="s">"{workspaceRoot}/nest-cli.json"</span>,
+  { <span class="s">"externalDependencies"</span>: [<span class="s">"@nestjs/cli"</span>, <span class="s">"webpack"</span>, <span class="s">"webpack-node-externals"</span>, <span class="s">"ts-loader"</span>, <span class="s">"typescript"</span>] }
+]</pre>
+        </div>
+        <p class="text-sm mb-4" style="color:var(--ink-soft)">
+          พิสูจน์แล้ว (2026-12-14, <span class="mono text-[12px]">storage:build</span>): build ซ้ำ → <span class="mono text-[12px]">[local cache]</span>;
+          ลบ <span class="mono text-[12px]">dist/apps/storage</span> → replay คืนไฟล์ครบ; แก้ <span class="mono text-[12px]">webpack.config.js</span> → cache miss build ใหม่;
+          revert → hit อีกครั้ง · <span class="mono text-[12px]">outputs</span> ของทุก app ชี้
+          <span class="mono text-[12px]">{workspaceRoot}/dist/apps/&lt;app&gt;</span> ตรงกับที่ <span class="mono text-[12px]">nest build</span> เขียนจริง
+          (ถ้าไม่ตรง replay จะ "สำเร็จ" แต่ไม่คืนไฟล์ แล้ว deploy ส่งของว่างขึ้นไป)
+        </p>
+      </section>
+
+      <!-- ========== 05 ERP-FRONTEND ========== -->
+      <section id="fe" class="section pt-16 pb-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">05 — erp-frontend · turbo</div>
+        <h2 class="display text-3xl mb-6">erp-frontend — turbo แบบไม่ scope</h2>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
+          Turborepo (apps/web, apps/docs, apps/storybook + packages/*) — CI รัน <b>ทุก package ทุกครั้ง</b>
+          (<span class="mono text-[13px]">turbo run lint / check-types / test / build --concurrency=3</span>) และพึ่ง content-hash cache ของ turbo
+          ให้ข้าม package ที่ไม่เปลี่ยน · ต่างจาก erp-api ตรงที่ <b>CI รันเฉพาะ PR</b> (ไม่มี push trigger) จึงไม่มีปัญหา push + PR รันซ้ำ
+          — <span class="mono text-[13px]">ci-${{ github.ref }}</span> = หนึ่งกลุ่มต่อ PR ถูกต้องแล้ว
+        </p>
+        <table class="d mb-6">
+          <thead><tr><th></th><th>erp-api (nx)</th><th>erp-frontend (turbo)</th></tr></thead>
+          <tbody>
+            <tr><td>เลือกงาน</td><td><span class="mono text-[12px]">nx affected --base</span></td><td>ทุก package (cache ตัดเอง)</td></tr>
+            <tr><td>ที่เก็บ cache</td><td><span class="mono text-[12px]">NX_CACHE_DIRECTORY</span></td><td><span class="mono text-[12px]">TURBO_CACHE_DIR</span> → <span class="mono text-[12px]">$HOME/.cache/turbo/erp-frontend</span></td></tr>
+            <tr><td>ไล่ทิ้งของเก่า</td><td>nx ไล่เองตาม <span class="mono text-[12px]">NX_MAX_CACHE_SIZE=4GB</span></td><td><b>turbo ไม่ไล่เลย</b> → workflow ลบไฟล์ที่ไม่ถูกแตะเกิน 7 วัน (<span class="mono text-[12px]">find -mtime +7 -delete</span>)</td></tr>
+            <tr><td>hash ของ build</td><td>ต้องประกาศ inputs เอง (ข้อ 04)</td><td><span class="mono text-[12px]">$TURBO_DEFAULT$</span> + <span class="mono text-[12px]">.env*</span> ใน <span class="mono text-[12px]">turbo.json</span></td></tr>
+            <tr><td>deploy</td><td>build บน runner แล้ว rsync (<span class="mono text-[12px]">--prebuilt</span>)</td><td><span class="mono text-[12px]">deploy-app.sh</span> รัน checks บน runner (<span class="mono text-[12px]">--checks=local</span>) แล้ว build/reload pm2 ตัวเดียว (<span class="mono text-[12px]">erp-web</span>)</td></tr>
+          </tbody>
+        </table>
+        <div class="edge mb-4">
+          <div class="tag mb-1">deploy ของ erp-api กับ erp-frontend ใช้ <b>flock ตัวเดียวกัน</b> บน server</div>
+          <p class="text-[13px]">
+            ทั้งสอง repo deploy ไป app server เครื่องเดียวกัน — <span class="mono text-[12px]">deploy-app.sh</span> ของทั้งคู่ใช้ lock file เดียวกัน
+            (ชื่อเก่า <span class="mono text-[12px]">/tmp/ovh-dev-pm2-deploy.lock</span> ตั้งใจไม่เปลี่ยน) ตอนนี้มี runner 2 ตัว deploy สอง repo
+            <b>เริ่มพร้อมกันได้แล้ว</b> — lock นี้คือสิ่งเดียวที่ทำให้มันไม่เหยียบกันฝั่ง server
+          </p>
+        </div>
+      </section>
+
+      <!-- ========== 06 CACHE ========== -->
+      <section id="cache" class="section pt-16 pb-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">06 — Cache</div>
+        <h2 class="display text-3xl mb-6">cache ต้องอยู่<span class="text-[var(--accent)]">นอก</span> workspace</h2>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
+          <span class="mono text-[13px]">actions/checkout</span> มีค่า default <span class="mono text-[13px]">clean: true</span> = รัน
+          <span class="mono text-[13px]">git clean -ffdx</span> ก่อนทุก job ซึ่ง<b>ลบไฟล์ที่ gitignore ทั้งหมด</b> — รวม
+          <span class="mono text-[13px]">.nx/</span>, <span class="mono text-[13px]">.turbo/</span>, <span class="mono text-[13px]">node_modules/</span>
+          ทั้งสอง repo มี comment บอกว่า cache "อยู่รอดข้ามรอบบน runner ถาวร" — <b>ไม่จริงตั้งแต่วันแรก</b>
+          log ยืนยัน: <span class="mono text-[13px]">Removing .nx/</span> ทุก run ของ erp-api, และ erp-frontend
+          <span class="mono text-[13px]">Cached: 0 cached, 12 total</span> ทุก step
+        </p>
+        <table class="d mb-6">
+          <thead><tr><th>ของ</th><th>อยู่ที่</th><th>รอด clean ไหม</th></tr></thead>
+          <tbody>
+            <tr><td>pnpm store</td><td class="mono text-[12px]">~/.local/share/pnpm/store</td><td>✅ อยู่นอก workspace — install แค่ re-link (~15 s)</td></tr>
+            <tr><td>Node (setup-node)</td><td class="mono text-[12px]">~/actions-runner/_work/_tool</td><td>✅ — runner ใหม่โหลดครั้งแรก ~12 s</td></tr>
+            <tr><td>nx cache (erp-api)</td><td class="mono text-[12px]">$HOME/.cache/nx/erp-api</td><td>✅ ตั้งแต่ 2026-12-14 (CI + deploy ใช้ร่วม ต่อ runner)</td></tr>
+            <tr><td>turbo cache (erp-frontend)</td><td class="mono text-[12px]">$HOME/.cache/turbo/erp-frontend</td><td>✅ ตั้งแต่ 2026-12-14 (CI)</td></tr>
+            <tr><td>node_modules, .nx/, .turbo/ ใน workspace</td><td class="mono text-[12px]">_work/&lt;repo&gt;/&lt;repo&gt;</td><td>❌ ถูกลบทุก job — อย่าพึ่ง</td></tr>
+          </tbody>
+        </table>
+        <div class="code p-5 mb-4">
+<pre><span class="c"># ใส่เป็น step หลัง install — ใช้ $HOME (env ระดับ job ใช้ context runner ไม่ได้, และ path ตายตัว
+# /home/runner/... runner2 เขียนไม่ได้)</span>
+- name: Point the nx cache outside the workspace
+  run: |
+    echo "NX_CACHE_DIRECTORY=$HOME/.cache/nx/erp-api" &gt;&gt; "$GITHUB_ENV"
+    echo "NX_MAX_CACHE_SIZE=4GB" &gt;&gt; "$GITHUB_ENV"</pre>
+        </div>
+        <p class="text-sm mb-4" style="color:var(--ink-soft)">
+          ทางเลือกที่ <b>ไม่</b> เลือก: <span class="mono text-[12px]">checkout clean: false</span> — ทำให้ไฟล์ค้างจาก job ก่อน (branch อื่น) ปนเข้า build ได้;
+          <span class="mono text-[12px]">actions/cache</span> / <span class="mono text-[12px]">cache: pnpm</span> — tar แล้วอัปโหลดผ่านเน็ตทุก run เพื่อแทนของที่ไม่เคยออกจากดิสก์
+        </p>
+      </section>
+
+      <!-- ========== 07 OPTIMIZE ========== -->
+      <section id="optimize" class="section pt-16 pb-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">07 — Optimize 2026-12-13/14</div>
+        <h2 class="display text-3xl mb-6">32 นาทีหายไปไหน และแก้อะไรไปแล้ว</h2>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
+          PR run ของ <span class="mono text-[13px]">feat/print-template-designer-p1-p2</span>: <b>รอคิว 21 นาที + รัน 11 นาที</b>
+          — commit เดียวกันถูกรันสามครั้ง (push สอง branch + PR) เรียงกันบน runner ตัวเดียว · ในส่วนที่รัน lint กิน 6.5 จาก 11 นาที
+        </p>
+        <table class="d mb-6">
+          <thead><tr><th>ต้นเหตุ</th><th>หลักฐาน</th><th>แก้</th><th>ผล</th></tr></thead>
+          <tbody>
+            <tr><td>runner ตัวเดียวทั้ง org</td><td>job สร้าง 16:50 เริ่ม 17:12 · เครื่อง idle 90%+</td><td>runner2 (OS user แยก)</td><td>สอง job เริ่มพร้อมกันใน 2–3 s</td></tr>
+            <tr><td>push + PR รัน commit เดียวกันซ้ำ</td><td>concurrency key = <span class="mono text-[12px]">github.ref</span></td><td>key ด้วยชื่อ branch</td><td>ตัวหลังยกเลิกตัวแรก (ยืนยันแล้ว: push run ถูก cancel)</td></tr>
+            <tr><td>lint รันทีละโปรเจกต์</td><td><span class="mono text-[12px]">"parallelism": false</span> ใน nx.json</td><td>เอาออก</td><td>12 โปรเจกต์: <b>430 s → 179 s</b> (วัดบน runner)</td></tr>
+            <tr><td>nx/turbo cache ไม่เคย hit</td><td><span class="mono text-[12px]">Removing .nx/</span> · <span class="mono text-[12px]">0 cached</span></td><td>cache dir นอก workspace</td><td>commit เดิมรันซ้ำ / deploy หลัง CI replay ได้</td></tr>
+            <tr><td>deploy build ทุก app ทุกครั้ง</td><td>"Build every app (nx cache)" ~2 นาทีทุก run</td><td>cache dir เดียวกับ CI + build inputs ครบ</td><td>app ที่ไม่เปลี่ยน replay</td></tr>
+          </tbody>
+        </table>
+        <div class="edge mb-4">
+          <div class="tag mb-1">ตัวเลข lint วัดยังไง · ข้อจำกัด</div>
+          <p class="text-[13px]">
+            clone แยกบน runner (ไม่แตะ <span class="mono text-[12px]">_work</span>), <span class="mono text-[12px]">nx run-many -t lint --skip-nx-cache</span>
+            ทั้ง 12 โปรเจกต์ สลับ <span class="mono text-[12px]">parallelism</span> · <b>ไม่ได้วัดบนเครื่องว่างล้วน</b> — CI จริง 2 job เข้ามาระหว่างทาง
+            และรอบ parallel 3 เจอโหลดหนักกว่ารอบ serial แต่ยังเร็วกว่า 2.4× · eslint (type-aware, <span class="mono text-[12px]">projectService</span>)
+            ใช้ ~450 MB ต่อ process · parallel 6 ถูกหยุดกลางคันเพราะเริ่มถ่วง CI ของทีม
+          </p>
+        </div>
+      </section>
+
+      <!-- ========== 08 DIAGNOSE ========== -->
+      <section id="diagnose" class="section pt-16 pb-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">08 — Playbook</div>
+        <h2 class="display text-3xl mb-6">CI ช้า — ไล่ยังไง</h2>
+        <div class="step mb-3"><span class="sn">1</span><div>
+          <b>แยก "รอคิว" ออกจาก "รันงาน" ก่อนเสมอ</b> — run <span class="mono text-[12px]">createdAt</span> เทียบกับ job <span class="mono text-[12px]">startedAt</span>
+          ถ้าห่างมาก ปัญหาคือ runner ไม่ใช่โค้ด
+        </div></div>
+        <div class="code p-5 mb-4">
+<pre>gh run view &lt;id&gt; --json createdAt,jobs --jq \
+  '"created \(.createdAt)", (.jobs[] | "\(.name) \(.startedAt)→\(.completedAt)",
+   (.steps[] | "  \(.name): \(.startedAt[11:19])→\(.completedAt[11:19])"))'
+
+<span class="c"># runner ตัวไหนรับ job (gh run view แสดง runnerName เป็น null — ใช้ API)</span>
+gh api repos/iotechsoft-company/&lt;repo&gt;/actions/runs/&lt;id&gt;/jobs --jq '.jobs[]|[.name,.runner_name,.started_at]|@tsv'
+
+<span class="c"># ใครแย่งคิว — ดูทุก repo ไม่ใช่แค่ repo ตัวเอง</span>
+for r in erp-api erp-frontend erp-installer; do
+  gh api "repos/iotechsoft-company/$r/actions/runs?per_page=5" \
+    --jq ".workflow_runs[]|[\"$r\",.name,.status,.created_at,.updated_at]|@tsv"; done</pre>
+        </div>
+        <div class="step mb-3"><span class="sn">2</span><div>
+          <b>ถ้าเป็นเวลารัน: หา step ที่กินเวลา แล้วอ่าน log ของ step นั้น</b> —
+          <span class="mono text-[12px]">gh run view &lt;id&gt; --log</span> แล้ว grep: nx พิมพ์ <span class="mono text-[12px]">[local cache]</span> /
+          <span class="mono text-[12px]">existing outputs</span> เมื่อ hit, turbo พิมพ์ <span class="mono text-[12px]">Cached: N cached, M total</span>
+          · โปรเจกต์ที่เสร็จ "ทีละตัว ห่างกัน 30–60 s" ทั้งที่สั่ง parallel = มีอะไรบังคับ serial
+        </div></div>
+        <div class="step mb-3"><span class="sn">3</span><div>
+          <b>ดูเครื่อง runner</b> — <span class="mono text-[12px]">uptime</span>, <span class="mono text-[12px]">vmstat 1 5</span>,
+          <span class="mono text-[12px]">cat /proc/pressure/{cpu,memory,io}</span> (PSI ~0 = เครื่องไม่ใช่คอขวด),
+          <span class="mono text-[12px]">journalctl -u actions.runner.…</span> (user <span class="mono text-[12px]">runner</span> อยู่กลุ่ม <span class="mono text-[12px]">adm</span> อ่านได้),
+          job ไหนรันอยู่: <span class="mono text-[12px]">pgrep -fa '[R]unner.Worker'</span>
+        </div></div>
+        <div class="step mb-3"><span class="sn">4</span><div>
+          <b>วัดก่อนแก้ ด้วยวิธีที่ CI รันจริง</b> — clone แยกบน runner, รอให้ไม่มี job (<span class="mono text-[12px]">[R]unner.Worker</span>),
+          <span class="mono text-[12px]">--skip-nx-cache</span>, เขียนผลพร้อมข้อจำกัด (มี job อื่นเข้ามาไหม) แล้วลบ clone ทิ้ง
+        </div></div>
+      </section>
+
+      <!-- ========== 09 TRAPS ========== -->
+      <section id="traps" class="section pt-16 pb-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">09 — กับดัก</div>
+        <h2 class="display text-3xl mb-6">กับดักที่จ่ายไปแล้ว</h2>
+        <div class="edge mb-4">
+          <div class="tag mb-1">comment ใน workflow บอกว่า cache อยู่รอด — ไม่เคยจริง</div>
+          <p class="text-[13px]">เชื่อ log ไม่ใช่ comment: <span class="mono text-[12px]">Removing .nx/</span>, <span class="mono text-[12px]">0 cached</span> · comment
+          "runner คือ app server ที่มี Postgres/pm2" ก็ล้าสมัย — เครื่อง runner ไม่มี DB/broker/pm2 ของตัวเอง</p>
+        </div>
+        <div class="edge mb-4">
+          <div class="tag mb-1">เปิด cache แล้ว build hash ไม่ครบ = deploy build เก่าเงียบ ๆ</div>
+          <p class="text-[13px]">ช่วงระหว่าง commit ที่เปิด cache ให้ CI กับ commit ที่เพิ่ม build inputs (2026-12-14) การแก้ <span class="mono text-[12px]">webpack.config.js</span>
+          จะทำให้ CI "Build ผ่าน" ด้วยของจาก cache · เปิด cache เมื่อไรให้ตรวจ <span class="mono text-[12px]">nx show target inputs</span> ก่อนเสมอ</p>
+        </div>
+        <div class="edge mb-4">
+          <div class="tag mb-1"><span class="mono text-[11px]">ssh host 'pgrep -f Runner.Worker'</span> เจอตัวเองเสมอ</div>
+          <p class="text-[13px]">command line ของ <span class="mono text-[12px]">bash -c</span> ที่ ssh สร้างมีคำนั้นอยู่ → loop "รอจน runner ว่าง" ไม่จบ และ
+          <span class="mono text-[12px]">pkill -f &lt;pattern&gt;</span> ฆ่า ssh session ตัวเอง (exit 255) · ใช้ <span class="mono text-[12px]">'[R]unner.Worker'</span> หรือ kill ด้วย PID</p>
+        </div>
+        <div class="edge mb-4">
+          <div class="tag mb-1">แก้ <span class="mono text-[11px]">nx.json</span> หรือ <span class="mono text-[11px]">deploy.yml</span> = deploy ทุก BC</div>
+          <p class="text-[13px]">งาน CI tuning ที่แตะสองไฟล์นี้ให้รวบเป็น push เดียว จะได้ full deploy รอบเดียว — และ hash build เปลี่ยน cache เก่าใช้ไม่ได้ รอบแรกหลังแก้จึง build เต็ม</p>
+        </div>
+        <div class="edge mb-4">
+          <div class="tag mb-1"><span class="mono text-[11px]">commit-guard</span> เคยบล็อก commit ของ repo อื่น</div>
+          <p class="text-[13px]">hook ของ erp-api ตัดสิน commit ใน clone ของ erp-frontend ด้วยสถานะ verify ของ checkout หลัก erp-api — แก้แล้ว
+          (repo อื่น = ผ่าน, path ที่ resolve ไม่ได้ = ยังตัดสิน) · hook ที่ทำงานคือไฟล์ใน checkout ที่ session เปิด ถ้า checkout นั้นอยู่บน branch ที่ยังไม่ merge main จะยังเป็นตัวเก่า</p>
+        </div>
+      </section>
+
+      <!-- ========== 10 REFERENCE ========== -->
+      <section id="reference" class="section pt-16 pb-16">
+        <div class="eyebrow text-[var(--accent)] mb-3">10 — Reference</div>
+        <h2 class="display text-3xl mb-6">ไฟล์และตัวแปร</h2>
+        <table class="d mb-6">
+          <thead><tr><th>ไฟล์</th><th>เรื่อง</th></tr></thead>
+          <tbody>
+            <tr><td class="mono text-[12px]">erp-api/.github/workflows/ci.yml</td><td>CI (ข้อ 03)</td></tr>
+            <tr><td class="mono text-[12px]">erp-api/.github/workflows/deploy.yml</td><td>resolve + deploy (ข้อ 04) — อยู่ใน INFRA_PREFIXES</td></tr>
+            <tr><td class="mono text-[12px]">erp-api/nx.json</td><td>targetDefaults: build inputs, lint/test cache</td></tr>
+            <tr><td class="mono text-[12px]">erp-api/scripts/resolve-deploy-scope.mjs</td><td>diff → apps/migrate/full</td></tr>
+            <tr><td class="mono text-[12px]">erp-api/scripts/check-branch.mjs</td><td>Branch check (CI + <span class="mono text-[12px]">pnpm check:branch</span>)</td></tr>
+            <tr><td class="mono text-[12px]">erp-frontend/.github/workflows/ci.yml</td><td>turbo CI + TURBO_CACHE_DIR</td></tr>
+            <tr><td class="mono text-[12px]">erp-frontend/turbo.json</td><td>task graph, build inputs/outputs</td></tr>
+          </tbody>
+        </table>
+        <table class="d mb-6">
+          <thead><tr><th>ตัวแปร</th><th>ค่า</th><th>ที่</th></tr></thead>
+          <tbody>
+            <tr><td class="mono text-[12px]">NX_CACHE_DIRECTORY</td><td class="mono text-[12px]">$HOME/.cache/nx/erp-api</td><td>erp-api ci + deploy</td></tr>
+            <tr><td class="mono text-[12px]">NX_MAX_CACHE_SIZE</td><td class="mono text-[12px]">4GB</td><td>erp-api ci + deploy</td></tr>
+            <tr><td class="mono text-[12px]">NX_PARALLEL</td><td class="mono text-[12px]">3</td><td>erp-api ci + deploy</td></tr>
+            <tr><td class="mono text-[12px]">NX_DAEMON</td><td class="mono text-[12px]">false</td><td>erp-api ci + deploy</td></tr>
+            <tr><td class="mono text-[12px]">TURBO_CACHE_DIR</td><td class="mono text-[12px]">$HOME/.cache/turbo/erp-frontend</td><td>erp-frontend ci</td></tr>
+            <tr><td class="mono text-[12px]">TURBO_CONCURRENCY</td><td class="mono text-[12px]">3</td><td>erp-frontend ci</td></tr>
+          </tbody>
+        </table>
+        <p class="text-sm" style="color:var(--ink-soft)">
+          ที่เกี่ยวข้อง: <a href="deployment-guide.html#app" class="underline">Deployment Guide §05</a> (secrets, deploy-app.sh, ฝั่ง server) ·
+          <a href="erp-installer-guide.html" class="underline">ERP Installer Guide</a> (release pipeline)
+        </p>
+      </section>
+
+      <!-- FOOTER -->
+      <erp-footer
+        line1="ERP SYSTEM · CI/CD GUIDE"
+        line2="GitHub Actions · self-hosted runner · nx · turbo">
+      </erp-footer>
+
+    </div>
+  </main>
+</div>
+
+<script>
+
+  // Scroll-spy active nav
+  const links = [...document.querySelectorAll('#nav .navlink')];
+  const map = new Map(links.map(l => [l.getAttribute('href').slice(1), l]));
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        links.forEach(l => l.classList.remove('active'));
+        const link = map.get(e.target.id);
+        if (link) link.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+  document.querySelectorAll('section[id]').forEach(s => obs.observe(s));
+</script>
+
+</body>
+</html>
