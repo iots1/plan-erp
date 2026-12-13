@@ -198,6 +198,12 @@ designer + mock data ของ P1 ใช้ได้กับทั้งสอ�
 
 ### 4.3 รูปร่างของ design JSON (schema v1 — ร่าง)
 
+> **ที่ implement จริงใน P1 ต่างจากร่างข้างล่าง (2026-12-13)** — ของจริงคือ `interfaces/report-design.interface.ts` + `REPORT_DESIGN_EXAMPLE` ใน Swagger:
+> ชื่อ boolean ตามกฎ prefix ของ repo → `should_wrap` (ไม่ใช่ `wrap`), `style.is_bold` / `is_italic` / `is_underlined` (ไม่ใช่ `bold`) ·
+> `page.font_family` **ตัดออก** (ใบพิมพ์ฝัง TH Sarabun New ตัวเดียว — BE-39) · คอลัมน์ไม่มี `flex`: คอลัมน์ที่ไม่ใส่ `width_mm` กินที่ที่เหลือ ·
+> `detail` มี `has_header` / `has_filler_rows` · `page_number` ใช้ `text` ที่มี `{page}` `{pages}` `{next_page}` (ไม่ใช่ `format`) ·
+> `overflow` มีแค่ `ellipsis` | `clip` (`shrink` ยังไม่ทำ) · `detail.bind` ต้องเป็น `items` เท่านั้น · รูปรับเฉพาะ `data:` หรือ `bind`
+
 หน่วยเป็น **มิลลิเมตร** ทั้งหมด (กระดาษจริงเป็น mm · `layout_config.margin_mm` เดิมก็เป็น mm)
 
 ```jsonc
@@ -609,27 +615,30 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 ### P1 — แท็บ + Designer MVP (ข้อมูลจาก `params`/mock เท่านั้น)
 
 **Backend (report-bc)**
-- [ ] entity: `print_templates` (+`editor_mode`, `design_*`, `data_sources`), `print_template_histories` (+`design_*`) → `migration:generate:report`
+- [x] entity: `print_templates` (+`editor_mode`, `design_*`, `data_sources`), `print_template_histories` (+`design_*`) → `migration:generate:report`
       (ตรวจ SQL: ต้องเป็น `ADD COLUMN` ล้วน, default ครบ — ระวัง NOT NULL ไม่มี DEFAULT บนแถวเดิม)
-- [ ] `IPrintTemplateHistorySnapshot` + `buildSnapshot()` + `restoreVersion()` + response DTO
-- [ ] `ReportDesignValidatorService`, `ReportDesignCompilerService` (+ golden-file spec)
-- [ ] `PUT /print-templates/:id/design` · `preview` รับ `design` · `findById` hydrate `design` · กฎ eject บน `PUT /:id`
-- [ ] `resolvePrintFontScale()` / `resolveVisibleItemColumns()` รองรับเทมเพลตโหมด designer (§4.4)
-- [ ] `_README.md`: runbook `PUT` ต้องเช็ก `editor_mode` ก่อน (แถว `designer` = ของลูกค้า ห้ามทับ)
-- [ ] `@RequirePermission('report:print_template_design', …)` (deploy ที่ 1) → grant migration (deploy ที่ 2)
+- [x] `IPrintTemplateHistorySnapshot` + `buildSnapshot()` + `restoreVersion()` + response DTO
+- [x] `ReportDesignValidatorService`, `ReportDesignCompilerService` (+ golden-file spec)
+- [x] `PUT /print-templates/:id/design` + **`POST /print-templates/designs`** (สร้างใหม่ — แยก path เพราะ `POST /print-templates` บังคับ `html_content`) · `preview` รับ `design` · `GET /:id` hydrate `design` (แยกเป็น `findByIdWithDesign()` — `findById()` ที่การพิมพ์จริงใช้ไม่ดึงแบบ) · กฎ eject บน `PUT /:id`
+- [x] `resolvePrintFontScale()` / `resolveVisibleItemColumns()` รองรับเทมเพลตโหมด designer (§4.4) — อ่าน `layout_config.base_font_size_px` / `item_column_keys` ที่ server เขียนตอนบันทึกแบบ · clamp 9–16px ตอนพิมพ์ (D-7 ตามข้อเสนอ — **ยังรอยืนยัน**)
+- [x] `_README.md`: runbook `PUT` ต้องเช็ก `editor_mode` ก่อน (แถว `designer` = ของลูกค้า ห้ามทับ)
+- [x] `@RequirePermission('report:print_template_design', …)` (deploy ที่ 1) · [ ] grant migration (deploy ที่ 2 — ยังไม่ทำ โดยตั้งใจ)
 
 **Admin UI (iam)**
-- [ ] `form.ejs`: 3 แท็บ · panel `report` → `advanced` (ย้าย ไม่เขียนใหม่) · panel `designer` ใหม่
-- [ ] โมดูล `designer/` : state + command stack, canvas, band resize, palette P1, properties, outline, แผงข้อมูล (field tree จาก `parameters[]` + `mock_data` + ตัวแปรระบบ), ตัวออกแบบคอลัมน์ของ Detail
-- [ ] โหมด: แบนเนอร์/เริ่มออกแบบใหม่/eject (ใช้ `showConfirmDialog`) · แท็บขั้นสูงอ่านอย่างเดียวเมื่อ `designer`
-- [ ] ประวัติ/กู้คืน ทำงานกับเวอร์ชันโหมด designer (preview เวอร์ชันเก่าใช้ HTML ที่ compile เก็บไว้ — ไม่ต้องแก้)
-- [ ] manifest: `component:print_template_designer`, `component:print_template_html_editor`
+- [x] `form.ejs`: 3 แท็บ · panel `report` → `advanced` (ย้าย ไม่เขียนใหม่) · panel `designer` ใหม่
+- [x] โมดูล `designer/` (`design-model.js` + `report-designer.js`): state + undo/redo, canvas (Pointer Events + CSSOM), band resize, palette P1, properties, แผงข้อมูล (จาก `mock_data` + ตัวแปรระบบ), ตัวออกแบบคอลัมน์ของ Detail, ดูตัวอย่าง PDF, อัปโหลดรูปคงที่
+      · **ยังไม่ทำใน P1:** outline (รายการกล่องเป็น tree), เลือกหลายกล่อง/จัดแนว/snap เส้นนำ, copy-paste, handle ปรับขนาดมีมุมเดียว (ล่างขวา), field tree จาก `parameters[]` (ใช้ `mock_data` อย่างเดียว — Mock Data ยังแก้ที่แท็บขั้นสูง)
+- [x] โหมด: แบนเนอร์/เริ่มออกแบบใหม่/eject (ใช้ `showConfirmDialog`) · แท็บขั้นสูงอ่านอย่างเดียวเมื่อ `designer` (ล็อก HTML/JS + ขนาดกระดาษ/แนว/เอนจินในแท็บรายละเอียด) · บันทึกในโหมด designer ไปเส้น `/design` / `/designs`
+- [x] ประวัติ/กู้คืน ทำงานกับเวอร์ชันโหมด designer (preview เวอร์ชันเก่าใช้ HTML ที่ compile เก็บไว้ — ไม่ต้องแก้)
+- [ ] manifest: `component:print_template_designer`, `component:print_template_html_editor` — **เลื่อนออกจาก P1 โดยตั้งใจ**: ถ้าครอบแท็บขั้นสูงด้วย `component:*` ใหม่ บทบาทเดิมที่ไม่ใช่ super admin จะมองไม่เห็น HTML editor ทันทีจนกว่าจะมี grant (ถอยหลัง) · ตอนนี้ปุ่ม "เริ่มออกแบบ" ซ่อนตามสิทธิ์ api `report:print_template_design` ฝั่ง client และ server บังคับจริง — ทำ manifest พร้อม grant migration ใน deploy ที่สอง
 
 **Verify / Docs**
-- [ ] smoke `apps/report-bc/test/smoke/print-template-designer.smoke.mjs`: สร้างเทมเพลตโหมด designer → preview ได้ PDF →
+- [x] smoke `apps/report-bc/test/smoke/print-template-designer.smoke.mjs`: สร้างเทมเพลตโหมด designer → preview ได้ PDF →
       save → `GET` ได้ `editor_mode=designer` + `html_hash` → render ผ่าน `/render` → eject → restore กลับ designer ·
       ตรวจ `PUT /:id` + `html_content` บนแถว designer โดยไม่ส่ง `editor_mode` = 400 · ตรวจ font scale + ซ่อนคอลัมน์ยังทำงาน
-- [ ] `pnpm verify report-bc` + `pnpm verify iam`
+      · **smoke ยังไม่ครอบ:** การซ่อนคอลัมน์ต่อประเภทเอกสารบนเทมเพลตโหมด designer (unit spec เท่านั้น — ส่วนการพิมพ์ใบเสนอราคาจริงผ่านเทมเพลตโหมด designer + clamp 20→16px มีใน smoke แล้ว) และการกู้คืน snapshot รุ่นก่อนมี `editor_mode` (ครอบด้วย default ในโค้ด ไม่มีข้อมูลเก่าให้ยิง)
+- [x] `pnpm verify report-bc` + `pnpm verify iam` — เขียวทั้งคู่ 2026-12-13 (+ smoke หน้าจอ `apps/iam/test/smoke/print-template-designer-page.smoke.mjs`: headless Chrome ออกแบบ → ลาก → undo → บันทึก → เปิดใหม่ → preview)
+      · ⚠️ **กับดักที่เจอ 2026-12-13:** DB ใช้ร่วมกับ main — ทุก deploy ของ main รัน `permissions:sync` จาก tree ที่ยังไม่มี decorator ของ branch นี้ แล้ว **soft-delete `report:print_template_design`** (เกิดจริง 2 นาทีหลัง sync จาก branch → smoke 403) · ก่อน verify ต้อง sync จาก branch ใหม่ทุกครั้งที่ main deploy (ตรวจ diff ก่อนว่าไม่ลบของ main) จนกว่า branch นี้จะ merge
 - [ ] `srs-p6.html` (โมเดล design, `editor_mode`) · `api-workflow-guide.html` (เส้นใหม่) · `_README.md` (หัวข้อ designer + กฎ runbook `PUT`) · ตารางเฟสในไฟล์นี้
 
 **เกณฑ์จบ P1**: ผู้ใช้ที่ไม่มีสิทธิ์ HTML สร้างใบเสนอราคาหน้าตาใช้งานได้จาก mock data, ผูกกับ document type แล้ว
