@@ -433,7 +433,7 @@ pm2 save</pre>
             <thead><tr><th></th><th>① CI/CD · self-hosted runner</th><th>② manual · deploy-app.sh</th></tr></thead>
             <tbody>
               <tr><td>สั่งด้วย</td><td>push <span class="mono text-[12px]">main</span>/<span class="mono text-[12px]">develop</span> หรือกด Run workflow</td><td>รันคำสั่งจากเครื่อง dev</td></tr>
-              <tr><td>build ที่ไหน</td><td><b>บน runner</b> — nx cache ข้ามรอบได้เฉพาะ <span class="mono text-[12px]">ci.yml</span> (ดูกล่อง runner ด้านล่าง)</td><td>เครื่อง dev (default) หรือบน server (<span class="mono text-[12px]">--checks=server</span>)</td></tr>
+              <tr><td>build ที่ไหน</td><td><b>บน runner</b> — ติด nx cache ข้ามรอบ (ใช้ cache ชุดเดียวกับ <span class="mono text-[12px]">ci.yml</span> ดูกล่อง runner ด้านล่าง)</td><td>เครื่อง dev (default) หรือบน server (<span class="mono text-[12px]">--checks=server</span>)</td></tr>
               <tr><td>ส่งของยังไง</td><td><span class="mono text-[12px]">rsync</span> artifact ขึ้นไป (<span class="mono text-[12px]">--prebuilt</span>)</td><td>ไม่ส่ง — server build เอง</td></tr>
               <tr><td>ขอบเขต</td><td>คิดให้อัตโนมัติจาก diff (<span class="mono text-[12px]">resolve-deploy-scope.mjs</span>)</td><td>ระบุเอง <span class="mono text-[12px]">--only</span> / <span class="mono text-[12px]">--migrate</span></td></tr>
               <tr><td>lint / test</td><td>อยู่คนละ workflow (<span class="mono text-[12px]">ci.yml</span>)</td><td>รันในตัว script ก่อน ssh</td></tr>
@@ -455,7 +455,7 @@ pm2 save</pre>
   │
   └─ job <b>deploy</b>    (environment: main→production, อื่น→development)
        ├ pnpm install --frozen-lockfile
-       ├ <b>pnpm nx run-many -t build --all</b>   <span class="c"># ตั้งใจให้ replay จาก .nx/cache — แต่ยัง build เต็มทุกรอบ (กล่อง runner ด้านล่าง)</span>
+       ├ <b>pnpm nx run-many -t build --all</b>   <span class="c"># app ที่ไม่เปลี่ยน replay จาก nx cache ($HOME/.cache/nx/erp-api)</span>
        ├ npm run build:assets:iam            <span class="c"># esbuild — nest build ไม่ทำให้</span>
        ├ เขียน ~/.ssh/config  ProxyCommand cloudflared access ssh --hostname %h
        ├ ssh -T app-server 'echo ssh-ok'     <span class="c"># gate: ต่อไม่ได้ก็จบตรงนี้ ยังไม่แตะ server</span>
@@ -521,11 +521,20 @@ pm2 save</pre>
             <p class="text-[13px] mt-2">
               <b>nx cache:</b> <span class="mono text-[12px]">actions/checkout</span> (default <span class="mono text-[12px]">clean: true</span>)
               รัน <span class="mono text-[12px]">git clean -ffdx</span> ก่อนทุก job ซึ่งลบ <span class="mono text-[12px]">.nx/</span> ทิ้ง —
-              cache ไม่เคย hit เลย แม้รัน commit เดิมซ้ำ <span class="mono text-[12px]">ci.yml</span> จึงชี้
-              <span class="mono text-[12px]">NX_CACHE_DIRECTORY=$HOME/.cache/nx/erp-api</span> (แยกต่อ runner)
-              · <b>ยังค้าง:</b> <span class="mono text-[12px]">deploy.yml</span> ยังใช้ <span class="mono text-[12px]">.nx/cache</span> ใน workspace
-              จึง build เต็มทุกรอบ (~2 นาที) — แก้แบบเดียวกันได้ แต่ไฟล์นี้อยู่ใน <span class="mono text-[12px]">INFRA_PREFIXES</span>
-              การแก้ครั้งนั้นจะ deploy + migrate ทุก BC
+              cache ไม่เคย hit เลย แม้รัน commit เดิมซ้ำ ทั้ง <span class="mono text-[12px]">ci.yml</span> และ
+              <span class="mono text-[12px]">deploy.yml</span> จึงชี้ <span class="mono text-[12px]">NX_CACHE_DIRECTORY=$HOME/.cache/nx/erp-api</span>
+              (แยกต่อ runner, เพดาน <span class="mono text-[12px]">NX_MAX_CACHE_SIZE=4GB</span>) — build ที่ CI ทำไว้บน runner ตัวเดียวกัน
+              deploy replay ได้เลย
+            </p>
+            <p class="text-[13px] mt-2">
+              <b>เมื่อ deploy ส่งของจาก cache, hash ต้องครบ:</b> ค่า default ของ nx นับเฉพาะไฟล์ในโปรเจกต์ +
+              <span class="mono text-[12px]">nx.json</span>/<span class="mono text-[12px]">tsconfig.json</span> ที่ root —
+              <span class="mono text-[12px]">webpack.config.js</span>, <span class="mono text-[12px]">nest-cli.json</span> และตัว build tool
+              (<span class="mono text-[12px]">@nestjs/cli</span>, <span class="mono text-[12px]">webpack</span>, …) ไม่อยู่ใน hash
+              แก้แล้ว nx จะ replay build เก่าขึ้น production เงียบ ๆ — <span class="mono text-[12px]">nx.json</span>
+              จึงประกาศ <span class="mono text-[12px]">targetDefaults.build.inputs</span> ให้ครอบไฟล์/แพ็กเกจเหล่านี้
+              ไฟล์ root ใหม่ที่มีผลต่อผล build ต้องเพิ่มเข้าไปในรายการนี้ด้วย
+              (เช็กได้ด้วย <span class="mono text-[12px]">pnpm nx show target inputs iam:build</span>)
             </p>
           </div>
           <div class="edge mb-4">
