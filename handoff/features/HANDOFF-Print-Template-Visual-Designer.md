@@ -699,14 +699,21 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 
 ### P3 — พิมพ์จริงแบบ pull
 
-- [ ] entity `print_template_runs` → migration · `PrintTemplateRunsService` (resolve นอก transaction → render → เก็บ → insert)
-- [ ] `POST /print-templates/:id/runs` (+ idempotency) · `GET /print-template-runs`
+- [x] entity `print_template_runs` → migration · `PrintTemplateRunsService` (resolve นอก transaction → render → เก็บ → insert)
+- [x] `POST /print-templates/:id/runs` (+ idempotency) · `GET /print-template-runs` (+ `/:id` พร้อม params และ URL)
 - [ ] `PrintTemplateRunJobsController` (`@Cron`): ล้าง `params` + ลบ PDF ของแถวที่ `expires_at` ผ่านแล้ว → `purged_at` ·
       dep tree ต้อง static (`ModuleRef`) และ lock ต่อ tick เพราะ PM2 มี 2 worker · ลบไฟล์ผ่าน RPC `Storage.Remove` นอก transaction ·
       smoke: แถวที่ตั้ง `expires_at` ย้อนหลัง ถูกล้างและ `GET` ไม่คืน URL
 - [ ] ปุ่ม "พิมพ์ทดสอบด้วยข้อมูลจริง" ในหน้า admin · หน้า list ประวัติการรัน (ตาม convention list page)
 - [ ] FE: ส่ง issue ให้ทีม frontend — จุดเรียกใช้รายงานกำหนดเอง (เมนู/ปุ่มพิมพ์) + UI กรอก report parameter จาก `parameters[]`
 - [ ] permissions 2 ตัว (2 deploy) · smoke `print-template-runs.smoke.mjs` · docs
+
+**ผล P3 ชิ้นที่ 1 — พิมพ์แบบ pull (2026-12-14)**
+
+- โมดูลใหม่ `print-template-run` · ตาราง `print_template_runs` (migration `AddPrintTemplateRuns`) · PDF เก็บใต้ `reports/print-template-runs/` (`render()` รับ `storage_key_prefix`)
+- อายุเก็บ: env `PRINT_TEMPLATE_RUN_RETENTION_DAYS` (ไม่บังคับ, ค่าเริ่มต้น 90 — ตามข้อเสนอใน §10.1) · `expires_at` คิดตอนพิมพ์
+- idempotency: key ซ้ำ = คืนการพิมพ์เดิม (`is_replay`) · สองคำขอพร้อมกันที่ key เดียวกัน → ตัวที่ insert ไม่ทันได้ผลของตัวที่ชนะ (PDF ของตัวแพ้ค้างใน storage โดยไม่มีแถวอ้าง — ยอมรับ)
+- smoke `print-template-runs.smoke.mjs`
 
 ### P4 — ความสามารถขั้นสูง (แบ่งส่งทีละชิ้น ไม่ต้องครบ)
 
