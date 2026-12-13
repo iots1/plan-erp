@@ -646,8 +646,9 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 
 ### P2 — API Catalog + Dataset + Preview ข้อมูลจริง
 
-- [ ] `@lib/common`: สร้าง OpenAPI document เสมอ + RPC `GetOpenApiDocument` (handler ติด `RmqAckInterceptor`) + (ถ้าทัน) `x-permission`
-- [ ] โมดูลใหม่ `api-catalog` ใน report-bc: entity 2 ตัว → `migration:generate:report` · sync service (กรอง `GET`, deref `$ref`,
+- [x] `@lib/common`: สร้าง OpenAPI document เสมอ (lazy — สร้างตอนมีคนขอครั้งแรก) + RPC `common.api-catalog.get-open-api-catalog` (`ApiCatalogEventsController` ใน `CommonModule` · `RmqAckInterceptor` + `RpcExceptionsFilter`) · ตอบเฉพาะ GET + schema ที่อ้างถึง (sales-bc ≈ 242 KB) · `x-permission` ไม่ต้องทำ — มี `x-required-permission` อยู่แล้ว
+      · **พบระหว่างทาง (แก้แล้ว):** `TRANSPORT=tcp` (fallback ที่ rule บอกว่ามี) ใช้ไม่ได้เลยสักเส้น — `RmqAckInterceptor` เรียก `getChannelRef()` บน TcpContext → ทุก RPC ตอบ 500 · แก้ให้ข้ามเมื่อไม่มี channel + unit test
+- [x] โมดูลใหม่ `api-catalog` ใน report-bc: entity 2 ตัว → `migration:generate:report` · sync service (กรอง `GET`, deref `$ref`,
       จำแนก `response_kind`, flatten field tree, `spec_hash`, mark `is_available`) · controller 2 ตัว · proxy-service ต่อ BC ใต้ `integrations/`
 - [ ] `DatasetResolverService` + formatter ชุดปิด (unit spec ต่อ formatter — โดยเฉพาะวันที่ข้ามเที่ยงคืน/17:00 UTC) + `POST /print-templates/data-previews`
 - [ ] DTO validate `data_sources` (ซ้อนชั้น, DAG, ขีดจำกัด) · กฎ "เทมเพลตที่ผูก document type ห้ามมี `api`" (ทั้งตอน save เทมเพลต **และ** ตอนผูก document type → `DocumentTypesService`)
@@ -655,11 +656,21 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - [ ] UI: "เพิ่มชุดข้อมูลจาก API" (เลือก BC → ค้น operation → ผูก param → ติ๊ก field/ตั้งชื่อ/format → "ทดสอบดึงข้อมูล") ·
       ปุ่ม "ใช้เป็นข้อมูลตัวอย่าง" (เขียนลง `mock_data`) · ป้าย drift · ปุ่ม sync catalog
 - [ ] `scripts/deploy-app.sh`: sync catalog หลัง deploy (best-effort)
-- [ ] permissions 3 ตัว (2 deploy) + manifest
+- [ ] permissions 3 ตัว (2 deploy) + manifest — ทำแล้ว 2 ตัว (`report:api_catalog_read`, `report:api_catalog_sync`, deploy ที่ 1) · `report:print_template_data_preview` มากับชิ้น dataset
 - [ ] smoke `api-catalog.smoke.mjs` (`needs: ['sales-bc', 'inventory-bc']`): sync → เจอ `GET /quotations/{id}` →
       data-preview ด้วย token จริง ได้ field ตาม format · token ที่ไม่มี `quotation:view` → 403 · path param ที่ไม่ใช่ uuid → 400 ·
       **SSRF**: พยายามใส่ `api_catalog_operation_id` ปลอม / param ที่มี `../` / host → ถูกปฏิเสธ
 - [ ] docs: `srs-p6.html`, `api-workflow-guide.html`, `backend-convention.html` (ถ้าเพิ่ม `x-permission`), ไฟล์นี้
+
+**ผล P2 ชิ้นที่ 1 — API catalog (2026-12-13)**
+
+- sync จริงครั้งแรก: **211 GET endpoint จาก 6 BC** · sync ซ้ำบนโค้ดเดิม = ไม่เพิ่ม/ไม่ลบอะไร (smoke `api-catalog.smoke.mjs`)
+- ตาราง `api_catalog_operations` เพิ่ม `required_permission` (ไม่อยู่ใน §5.2 เดิม — ใช้บอกผู้ออกแบบว่าผู้พิมพ์ต้องมีสิทธิ์อะไร) · `api_catalog_syncs` เพิ่ม `unchanged_count`
+- RPC ของ catalog ยิง **ครั้งเดียว ไม่ retry** (timeout 30 วิ) — sync ถามทุก BC พร้อมกันและตอบทาง HTTP จึงต้องจบใต้ read timeout 60 วิ ของ gateway
+- ⚠️ **verify ต้องใช้ TCP:** broker ที่ใช้ร่วมกันมี consumer ของโค้ด main อยู่ด้วย — คำขอ catalog ที่ไปตกที่ consumer ที่ยังไม่มี handler จะถูก nack แล้ว timeout ·
+  ใช้ `TRANSPORT=tcp` + `*_MODULE_MICROSERVICE_HOST=127.0.0.1` + iam แยกพอร์ต (3402/4402) ตอนรัน smoke จนกว่า branch นี้จะ deploy
+- ⚠️ **แก้ข้อสรุป §14.3:** `*_MODULE_MICROSERVICE_HOST` **ไม่ใช่**ที่อยู่ที่ report-bc เรียก BC ทาง HTTP ได้เสมอ — ใน `.env` ของเครื่อง dev ค่าเหล่านี้ชี้ไปเครื่องอื่น ·
+  executor ของ dataset (ชิ้นถัดไป) จะใช้ `<PREFIX>_INTERNAL_URL` ค่าเริ่มต้น `http://127.0.0.1:<PREFIX>_MODULE_HTTP_PORT` (PM2 เครื่องเดียว) และ deploy หลายเครื่องต้องตั้งเอง
 
 ### P3 — พิมพ์จริงแบบ pull
 
