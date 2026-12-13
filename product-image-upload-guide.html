@@ -173,6 +173,7 @@ CREATE UNIQUE INDEX <span class="s">"uq_product_images_primary"</span> ON <span 
             <tbody>
               <tr><td>GeneratePresignedUpload</td><td>bucket, key, original_name, mime_type</td><td>{ bucket, path, upload_url } — PUT URL อายุ 5 นาที</td></tr>
               <tr><td>HeadObject</td><td>bucket, key</td><td>{ size, content_type, etag } | null — null = <b>404 ที่ยืนยันได้</b> เท่านั้น (ยังไม่มีการอัปโหลดจริง) · สถานะอื่นทั้งหมด throw ไม่คืน null</td></tr>
+              <tr><td>GetObject <span class="chip">2026-12-13</span></td><td>bucket, key, max_bytes?</td><td>{ content_base64, content_type, size } | null — อ่านผ่าน S3 client <b>ภายใน</b> ให้ BC ที่ต้องใช้เนื้อไฟล์เอง (print template, logo) · null = 404 · เกิน cap 5 MiB → 413 · ห้าม server fetch presigned URL แทน (ดู backend-convention §14)</td></tr>
             </tbody>
           </table>
         </div>
@@ -423,8 +424,8 @@ sequenceDiagram
           <span class="mono text-[13px]">GET .../images</span> และ <span class="mono text-[13px]">GET .../:id</span> คืนแค่
           <span class="mono text-[13px]">bucket</span>/<span class="mono text-[13px]">object_key</span> ดิบ — ไม่แนบ signed URL ให้อัตโนมัติ
           เพราะ URL หมดอายุใน 1 ชม. การ embed ไว้ในทุกแถวของตารางแบบ paginated จะเสียเปล่าสำหรับแถวที่ผู้ใช้ไม่ได้กดดู
-          และเสีย request ไป storage-bc เพิ่มทุกครั้งที่โหลดหน้า ตรงตาม pattern เดิมของ
-          <span class="mono text-[12px]">PrintTemplatesService.fetchTemplateAsset</span> ที่ resolve URL เฉพาะตอนจะใช้จริง
+          และเสีย request ไป storage-bc เพิ่มทุกครั้งที่โหลดหน้า — resolve URL เฉพาะตอนจะใช้จริงเท่านั้น
+          (URL นี้มีไว้ให้ <b>browser</b> เปิด · ถ้า server ต้องการเนื้อไฟล์เอง ให้ใช้ <span class="mono text-[12px]">GetObject</span> แทน ดู §03)
         </p>
         <div class="code p-5">
 <pre><span class="k">GET</span> /products/:product_id/images/:image_id/url

@@ -3720,6 +3720,17 @@ curl -s -X POST https://erp-api.<domain>/auth/v1/auth/login \
     `emitWithContext()` ส่ง **`{ cmd }`** ซึ่ง Nest ถือเป็นคนละ route key — handler ผูกผิดแบบก็ไม่มีวันแมตช์ (เจอแล้วกับ `expiry.approaching`) · (ข) relay อ่าน
     ปลายทางจากคอลัมน์ `destination` ของแถว ไม่ใช่ตาราง routing → ตัด routing หยุดได้แค่แถวใหม่ แถวเก่าที่ค้างยังถูกส่ง · (ค) event ที่ routing เป็น `[]` จะไม่มีแถว
     ใน outbox เลย ไม่ใช่มีแต่ส่งไม่ได้
+35. **(จาก 2026-12-13) server ห้าม `fetch()` presigned URL เอง — บน on-premise การพิมพ์ทุกใบได้ 503** —
+    report-bc เคยโหลด HTML/JS ของ print template (และ logo บริษัท) ด้วย `GenerateSignedUrls` แล้ว `fetch()` URL นั้นเอง · URL ถูกเซ็นด้วย
+    public endpoint และ SigV4 เซ็น host ไปด้วย (เปลี่ยน host เป็น endpoint ภายในไม่ได้) → request วิ่งออกไป public edge ซึ่งบนเครื่องลูกค้าแบบ
+    on-premise คือ Caddy `tls internal` (private CA) ที่ Node ไม่เชื่อ → `unable to get local issuer certificate` → `503 Failed to load the template HTML`
+    ทุกใบ (logo พังเงียบกว่า: PDF ออกมาไม่มี logo) · cloud ไม่เจอเพราะ public edge ใช้ cert สาธารณะ · **แก้ (erp-api `3a0089a`)**: RPC ใหม่
+    `storage.getObject` อ่านผ่าน S3 client ภายในแล้วส่ง bytes กลับ (base64, cap 5 MiB) ใช้ผ่าน `StorageObjectService.readObject()` เท่านั้น —
+    presigned URL เหลือไว้ส่งให้ browser อย่างเดียว · installer ยังใส่ `NODE_EXTRA_CA_CERTS` = root CA ของ Caddy ให้ทุก API เป็นชั้นสำรอง ·
+    ต้อง deploy storage + report-bc ใน release เดียวกัน (report-bc ใหม่ + storage เก่า = 503 เพราะ storage ไม่รู้จัก pattern) · ถ้าเจอ
+    `fetch(` ใน `apps/*/src` ที่ยิงไป URL จาก storage ให้ถือว่าเป็นบั๊กเดียวกัน
+    · ข้อที่พบคู่กัน: `print_templates` / `document_types` **ไม่มี migration seed** (HTML อยู่ใน MinIO) — install ใหม่ต้องรัน
+    `scripts/print-templates/seed-print-templates.mjs` ไม่งั้นพิมพ์ได้ 404 "document type not found"
 
 ---
 

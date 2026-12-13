@@ -892,8 +892,17 @@ microserviceInstance.useGlobalInterceptors(
         <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-7 leading-[1.85]">
           <span class="mono text-[13px]">apps/storage</span> เป็น wrapper ของ S3/MinIO ที่<b>ไม่มี Postgres ของตัวเอง</b> และเปิดให้ใช้ผ่าน RPC
           (<span class="mono text-[13px]">AppMicroservice.Storage.cmd</span>) เท่านั้น — <span class="mono text-[13px]">Upload</span>/<span class="mono text-[13px]">UploadWithMeta</span>,
-          <span class="mono text-[13px]">GeneratePresignedUpload</span>/<span class="mono text-[13px]">HeadObject</span>, <span class="mono text-[13px]">Remove</span>/<span class="mono text-[13px]">GetPath</span>/<span class="mono text-[13px]">GenerateSignedUrls</span>
+          <span class="mono text-[13px]">GeneratePresignedUpload</span>/<span class="mono text-[13px]">HeadObject</span>, <span class="mono text-[13px]">Remove</span>/<span class="mono text-[13px]">GetPath</span>/<span class="mono text-[13px]">GenerateSignedUrls</span>,
+          <span class="mono text-[13px]">GetObject</span>
         </p>
+
+        <div class="rulebox mb-4"><div class="rc mb-1">RULE · server ห้าม fetch presigned URL เอง — อ่านไฟล์ผ่าน <span class="mono text-[12px]">StorageObjectService.readObject</span></div><p class="text-[13.5px]">
+          presigned URL มีไว้<b>ส่งให้ browser เท่านั้น</b> · มันถูกเซ็นด้วย public endpoint (<span class="mono text-[12px]">STORAGE_S3_PUBLIC_ENDPOINT</span>) และ SigV4 เซ็น host ไปด้วย จึงเปลี่ยนไปชี้ endpoint ภายในไม่ได้
+          · ถ้า BC ใด <span class="mono text-[12px]">fetch()</span> URL นั้นเอง มันจะต้องวิ่งออกไป public edge — ซึ่งบนเครื่อง on-premise ใช้ cert จาก private CA ของ reverse proxy ที่ Node ไม่เชื่อ (<span class="mono text-[12px]">unable to get local issuer certificate</span>)
+          → การพิมพ์ทุกใบตอบ <span class="mono text-[12px]">503</span> (แก้ 2026-12-13)
+          <br>BC ที่ต้องการ<b>เนื้อไฟล์</b> (template HTML/JS, logo ที่ inline ลง PDF) ใช้ <span class="mono text-[12px]">readObject(logger, bucket, key, maxBytes?)</span> — storage อ่านผ่าน S3 client ภายในแล้วส่ง bytes กลับทาง RPC (base64)
+          · คืน <span class="mono text-[12px]">null</span> = ไม่มีไฟล์ · RPC ล้ม = <span class="mono text-[12px]">503</span> (มี sentinel แยกจาก null เหมือน <span class="mono text-[12px]">headObject</span>) · ใหญ่เกิน cap 5 MiB = storage ตอบ <span class="mono text-[12px]">413</span> → caller ได้ <span class="mono text-[12px]">503</span>
+        </p></div>
 
         <div class="rulebox mb-4"><div class="rc mb-1">RULE · BC เก็บแค่ bucket/object_key ห้ามเก็บ signed URL</div><p class="text-[13.5px]">
           signed URL หมดอายุ (1 ชม.) — เก็บลงคอลัมน์เมื่อไรก็กลายเป็นลิงก์ตายในฐานข้อมูล · ขอใหม่ตอนที่ต้องใช้จริงผ่าน <span class="mono text-[12px]">GenerateSignedUrls</span> และ<b>อย่าขอแบบ eager ในทุก list/get response</b> · ตัวอย่างอ้างอิงที่ทำครบทั้งสองโฟลว์: <span class="mono text-[12px]">ProductImagesService.getDownloadUrl</span>
