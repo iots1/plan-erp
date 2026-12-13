@@ -433,7 +433,7 @@ pm2 save</pre>
             <thead><tr><th></th><th>① CI/CD · self-hosted runner</th><th>② manual · deploy-app.sh</th></tr></thead>
             <tbody>
               <tr><td>สั่งด้วย</td><td>push <span class="mono text-[12px]">main</span>/<span class="mono text-[12px]">develop</span> หรือกด Run workflow</td><td>รันคำสั่งจากเครื่อง dev</td></tr>
-              <tr><td>build ที่ไหน</td><td><b>บน runner</b> — ติด nx cache ข้ามรอบ</td><td>เครื่อง dev (default) หรือบน server (<span class="mono text-[12px]">--checks=server</span>)</td></tr>
+              <tr><td>build ที่ไหน</td><td><b>บน runner</b> — nx cache ข้ามรอบได้เฉพาะ <span class="mono text-[12px]">ci.yml</span> (ดูกล่อง runner ด้านล่าง)</td><td>เครื่อง dev (default) หรือบน server (<span class="mono text-[12px]">--checks=server</span>)</td></tr>
               <tr><td>ส่งของยังไง</td><td><span class="mono text-[12px]">rsync</span> artifact ขึ้นไป (<span class="mono text-[12px]">--prebuilt</span>)</td><td>ไม่ส่ง — server build เอง</td></tr>
               <tr><td>ขอบเขต</td><td>คิดให้อัตโนมัติจาก diff (<span class="mono text-[12px]">resolve-deploy-scope.mjs</span>)</td><td>ระบุเอง <span class="mono text-[12px]">--only</span> / <span class="mono text-[12px]">--migrate</span></td></tr>
               <tr><td>lint / test</td><td>อยู่คนละ workflow (<span class="mono text-[12px]">ci.yml</span>)</td><td>รันในตัว script ก่อน ssh</td></tr>
@@ -455,7 +455,7 @@ pm2 save</pre>
   │
   └─ job <b>deploy</b>    (environment: main→production, อื่น→development)
        ├ pnpm install --frozen-lockfile
-       ├ <b>pnpm nx run-many -t build --all</b>   <span class="c"># app ที่ไม่เปลี่ยน replay จาก .nx/cache</span>
+       ├ <b>pnpm nx run-many -t build --all</b>   <span class="c"># ตั้งใจให้ replay จาก .nx/cache — แต่ยัง build เต็มทุกรอบ (กล่อง runner ด้านล่าง)</span>
        ├ npm run build:assets:iam            <span class="c"># esbuild — nest build ไม่ทำให้</span>
        ├ เขียน ~/.ssh/config  ProxyCommand cloudflared access ssh --hostname %h
        ├ ssh -T app-server 'echo ssh-ok'     <span class="c"># gate: ต่อไม่ได้ก็จบตรงนี้ ยังไม่แตะ server</span>
@@ -503,6 +503,29 @@ pm2 save</pre>
               <span class="mono text-[12px]">erp-frontend</span> จะไม่มีใครรับงานเลยทั้งที่ runner ว่างอยู่
               จดที่ระดับ org ทีเดียวแล้วทุก repo ใน org ใช้ร่วมกันได้ ส่วน workflow ใช้
               <span class="mono text-[12px]">runs-on: self-hosted</span> เหมือนเดิมไม่ต้องแก้
+            </p>
+          </div>
+          <div class="edge mb-4">
+            <div class="tag mb-1">runner มี <b>2 ตัวบนเครื่องเดียวกัน</b> — คนละ OS user (<span class="mono text-[11px]">runner</span>, <span class="mono text-[11px]">runner2</span>)</div>
+            <p class="text-[13px]">
+              ทั้ง org (<span class="mono text-[12px]">erp-api</span>, <span class="mono text-[12px]">erp-frontend</span>,
+              <span class="mono text-[12px]">erp-installer</span>) เคยใช้ runner ตัวเดียว ทุก job จึงต่อคิวกัน —
+              2026-12-13 PR run หนึ่งรอคิว 21 นาทีก่อนได้รันงาน 11 นาที และ deploy รอหลัง CI 18–34 นาที
+              ตัวที่สองเพิ่มเมื่อ 2026-12-14 เป็น <b>OS user แยก</b> โดยตั้งใจ: job อ่าน/เขียน
+              <span class="mono text-[12px]">$HOME</span> หลายที่ — <span class="mono text-[12px]">pnpm/action-setup</span>
+              ลง pnpm ใหม่ลง <span class="mono text-[12px]">~/setup-pnpm</span> ทุก job (แต่ละ repo ปักเวอร์ชันต่างกัน)
+              และ deploy เขียนทับ <span class="mono text-[12px]">~/.ssh/config</span> — user เดียวกันสอง job พร้อมกันจะเหยียบกัน
+              user ใหม่ต้องมี <span class="mono text-[12px]">~/.ssh/github_iots1</span>, <span class="mono text-[12px]">known_hosts</span>
+              และ <span class="mono text-[12px]">~/.cloudflared/cert.pem</span> ชุดเดียวกับตัวแรก ไม่งั้น deploy ต่อ server ไม่ได้
+            </p>
+            <p class="text-[13px] mt-2">
+              <b>nx cache:</b> <span class="mono text-[12px]">actions/checkout</span> (default <span class="mono text-[12px]">clean: true</span>)
+              รัน <span class="mono text-[12px]">git clean -ffdx</span> ก่อนทุก job ซึ่งลบ <span class="mono text-[12px]">.nx/</span> ทิ้ง —
+              cache ไม่เคย hit เลย แม้รัน commit เดิมซ้ำ <span class="mono text-[12px]">ci.yml</span> จึงชี้
+              <span class="mono text-[12px]">NX_CACHE_DIRECTORY=$HOME/.cache/nx/erp-api</span> (แยกต่อ runner)
+              · <b>ยังค้าง:</b> <span class="mono text-[12px]">deploy.yml</span> ยังใช้ <span class="mono text-[12px]">.nx/cache</span> ใน workspace
+              จึง build เต็มทุกรอบ (~2 นาที) — แก้แบบเดียวกันได้ แต่ไฟล์นี้อยู่ใน <span class="mono text-[12px]">INFRA_PREFIXES</span>
+              การแก้ครั้งนั้นจะ deploy + migrate ทุก BC
             </p>
           </div>
           <div class="edge mb-4">
