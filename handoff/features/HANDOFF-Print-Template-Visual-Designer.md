@@ -1,0 +1,774 @@
+# HANDOFF — Print Template Visual Designer (โหมดออกแบบรายงานแบบไม่ต้องเขียน HTML)
+
+> **เอกสารออกแบบ + แผนงานของฟีเจอร์เดียว** — ยังไม่มีโค้ดสักบรรทัด · เขียนเมื่อ **2026-12-13**
+> ตามคำขอ: หน้า admin console `…/iam/v1/views/print-templates/<id>/edit` ต้องมี "โหมดของ user"
+> ที่ออกแบบใบพิมพ์ได้โดยไม่แตะ HTML เลียนแบบ **Jaspersoft Studio** — แต่แทนที่จะลาก field มาจาก
+> **table ของฐานข้อมูล** ให้เลือกจาก **เส้น `GET` ใน Swagger (OpenAPI)** ของแต่ละ BC ว่าเอกสารชุดนี้
+> ต้องยิง API เส้นไหนบ้าง แล้ว map ผลลัพธ์ลง JSON → HTML
+>
+> **สถานะ: ⬜ ยังไม่เริ่ม** — เคาะแล้ว 2026-12-13: **D-1, D-3, D-4, D-5, D-6** → ไม่มีข้อไหนบล็อก P1–P3 แล้ว ·
+> ยังเปิด: D-2 (ไม่บล็อก) · ที่เหลือก่อนลงมือคือ spike ใน P0
+>
+> **อ่านคู่กับ**
+> - `HANDOFF-Document-Print-Pipeline.md` §2.2 / §2.3 — **ฟีเจอร์นี้ขัดกับข้อตัดสินใจเดิมตรงนั้นหนึ่งจุด** ดู §3
+> - `apps/report-bc/src/modules/print-template/assets/templates/_README.md` — สัญญาของ band, ตัวแปรที่
+>   report-bc ประกอบให้เอง (BE-17 … BE-67), runbook ลงทะเบียนเทมเพลต
+> - `apps/report-bc/src/modules/print-template/assets/paginator.inline.js` — เอนจิน banded ตัวจริง
+> - `.claude/rules/admin-ui-ejs.md`, `.claude/rules/permissions.md` (กับดักลำดับ deploy), `.claude/rules/module-boundaries.md`
+>
+> **โค้ดที่อ้างถึงตรวจกับ `origin/main` @ `13abf4e7` (2026-12-13)** — checkout ที่เป็น `develop`
+> ตามหลัง main ~900 commits และ **ไม่มี** `document-print`, `report-export`, `print-item-columns` ฯลฯ
+> อย่าใช้ `develop` เป็นฐานอ่านโค้ดของงานนี้ · ที่อ่านจริง: โมดูล `print-template` / `document-print` /
+> `document-type` ของ report-bc, `form.ejs`, `bootstrap.util.ts` (ส่วน docs), `_README.md` ของเทมเพลต ·
+> `print-templates.service.js` ดูแค่รายชื่อฟังก์ชัน ไม่ได้อ่านทั้งไฟล์
+>
+> ⚠️ **บทความ Jaspersoft เรื่อง Subreports ที่เจ้าของงานแนบมา เปิดไม่ได้ตอนเขียนแผน (HTTP 403)** —
+> ส่วน subreport ใน §2 เขียนจากความเข้าใจทั่วไปของ Jaspersoft Studio ไม่ได้เทียบกับบทความนั้นทีละข้อ
+> ก่อนเริ่ม P4 ให้เปิดบทความเทียบอีกรอบ (P0 checklist)
+
+---
+
+## 0 · สรุปสั้น (TL;DR)
+
+| หัวข้อ | ข้อสรุป |
+|---|---|
+| **หน้าจอ** | แท็บจาก 2 → 3: **รายละเอียด** · **ออกแบบรายงาน** (ใหม่ — visual designer) · **ออกแบบรายงาน (ขั้นสูง)** (= แท็บ "รายงาน" วันนี้ ย้ายมาทั้งก้อน ไม่แก้พฤติกรรม) |
+| **ไฟล์ออกแบบ** | เพิ่ม "report design" เป็น JSON (เทียบได้กับ `.jrxml`) — **compile ฝั่ง server เป็น `html_content` ของเอนจิน `banded` ที่มีอยู่แล้ว** → เส้นทาง render / Gotenberg / CSP / `document_prints` **ไม่เปลี่ยนเลย** |
+| **ข้อมูล** | Jasper "Data Adapter + Dataset + Fields" → **API Catalog** (รายการเส้น `GET` ที่ sync มาจาก OpenAPI ของทุก BC) + **Dataset** ต่อเทมเพลต (เลือก operation, ผูก path/query param, map field, ใส่ format) |
+| **ตารางใหม่** | `api_catalog_operations`, `api_catalog_syncs` (P2) · `print_template_runs` (P3) — ทั้งหมดใน `erp_report` |
+| **คอลัมน์ใหม่** | `print_templates`: `editor_mode`, `design_bucket`/`design_path`/`design_hash`, `data_sources` (jsonb) · `print_template_histories`: `design_bucket`/`design_path`/`design_hash` |
+| **ใครยิง `GET` ตอนพิมพ์จริง** | ✅ เคาะแล้ว (§3.3): report-bc ยิงเองด้วย **token ของผู้ที่กดพิมพ์** เฉพาะ "รายงานกำหนดเอง" · เอกสารภาษี 39 code เดิม**ยังพิมพ์ผ่าน mapper ของ BC เจ้าของเอกสารเหมือนเดิม** |
+| **Subreport** | แกนของ subreport (รายงานลูกมีข้อมูลของตัวเอง + รับ parameter จากแม่) = **dataset ลูกที่ param ผูกกับ field ของ dataset แม่ — ได้ตั้งแต่ P2** · ส่วนที่เลื่อนไป P4 คือการวนต่อแถว, fragment ที่ใช้ซ้ำ และค่าที่ลูกส่งกลับแม่ (return value → computed field) |
+| **ลำดับงาน** | P0 spike → **P1 designer + mock data** (ไม่ขึ้นกับข้อเคาะเรื่อง API) → P2 API catalog + dataset + preview ข้อมูลจริง → P3 พิมพ์จริงแบบ pull → P4 subreport/ตัวแปร/เงื่อนไข → P5 ย้ายเทมเพลตเดิม + เอกสาร |
+
+---
+
+## 1 · สถานะจริงวันนี้ (ตรวจโค้ด `origin/main` 2026-12-13)
+
+### 1.1 หน้าแก้ไขเทมเพลต
+
+| ของ | อยู่ที่ไหน | หมายเหตุ |
+|---|---|---|
+| view | `apps/iam/views/pages/print-templates/form.ejs` (232 บรรทัด) | 2 แท็บ: `details` / `report` (`data-on-click="switchPrintTemplateTab"` + `data-args`) · สร้างใหม่เปิดที่ `details`, แก้ไขเปิดที่ `report` · topbar: ประวัติ / ปรับใช้ / บันทึก ผ่าน `action` + `args` + `pass` (ไม่มี inline handler) |
+| logic | `apps/iam/public/pages/user-management/js/print-templates.service.js` (1,153 บรรทัด) | CodeMirror (HTML/JS/JSON), split/resizer, Live Preview, ประวัติ/กู้คืน |
+| API client | `…/js/report-api.js` → `window.__REPORT_API_BASE__` | cookie `access_token` เดียวกับ iam ใช้ข้าม BC ได้อยู่แล้ว |
+| แท็บ "รายงาน" | ตัวแปร (`parameters[]`) · Mock Data (JSON) · HTML editor · Paginator JS (ขั้นสูง) · Live Preview | preview = `POST /report-bc/v1/print-templates/preview` → PDF จริงจาก Gotenberg แสดงใน `<iframe>` (ไม่ใช่ HTML จำลอง) |
+| CSP ของ admin | `admin-content-security-policy.util.ts` | **`script-src 'self'` ไม่มี `'unsafe-inline'` ตั้งแต่ 2026-12-07** — designer ห้ามใช้ inline handler / `eval` / โหลด lib จาก CDN ต้อง bundle ผ่าน `build-assets.mjs` เท่านั้น |
+
+### 1.2 ฝั่ง report-bc
+
+| ของ | สถานะ |
+|---|---|
+| `print_templates` | HTML อยู่บน object storage (`reports/print-templates/<id>/…`) เก็บแค่ `html_bucket`/`html_path`/`html_hash` · `template_engine` = `simple` \| `banded` · `parameters` jsonb · `mock_data` jsonb · `layout_config` jsonb · `paper_size` (A4/A5/Letter/Legal/**Roll80**) |
+| versioning | `print_template_histories` — snapshot ทุก field ที่แก้ได้ (`IPrintTemplateHistorySnapshot`) + pointer ไฟล์ HTML/JS ของเวอร์ชันนั้น · restore ได้ |
+| เอนจิน `banded` | `<template data-band="page-header\|detail-header\|detail-row\|detail-extra\|filler-row\|summary\|page-footer[data-when=continuation\|last]">` · `{{path}}` + `<template data-repeat="key">` · ตัวแปรระบบ `__page`, `__pages`, `__next_page`, `__row_no` · **ไม่มีเงื่อนไข ไม่มี format ไม่มีสูตร** — ทุกค่ามาเป็น string ที่ mapper จัดรูปมาแล้ว |
+| ข้อจำกัดของ paginator | **หน้าหนึ่งมีตารางรายการได้ตารางเดียว** (`.rp-box`) — `data-repeat` ใน band อื่นวนได้แต่ **ไม่ตัดหน้า** |
+| พิมพ์เอกสารจริง | BC เจ้าของเอกสารประกอบ `params` เอง → RPC `report.printDocument` → `DocumentPrintsService` merge ค่าที่ server เป็นเจ้าของ (company profile, ลายน้ำ DRAFT, caption ผู้ทำรายการ, footer note, ต้นฉบับ/สำเนา, วันที่ พ.ศ., ขนาดตัวหนังสือ, คอลัมน์ที่ซ่อน) → render → เขียน `document_prints` (snapshot `params` + เวอร์ชันเทมเพลต) |
+| ตัวอย่าง "ข้อมูลจาก client" ที่มีอยู่แล้ว | `report-export` — docblock เขียนชัดว่า *"Renders a table the client already composed. report-bc knows none of the reports"* และไม่เขียน `document_prints` (ไม่มีเอกสารต้นทาง) |
+| ความปลอดภัยของ HTML | `GOTENBERG_CONTENT_SECURITY_POLICY` — `connect-src 'none'`, รูป/ฟอนต์จาก `data:` เท่านั้น · มี smoke `gotenberg-csp-ssrf.smoke.mjs` |
+
+### 1.3 Swagger / OpenAPI — สมมติฐาน "เลือกจาก Swagger" ใช้ตรง ๆ ไม่ได้
+
+ตรวจ `libs/common/src/utils/bootstrap.util.ts` (`setupApiDocs`):
+
+1. เอกสาร OpenAPI สร้าง**ต่อ BC** ที่ `/<bc>/v1/json-docs` — ไม่มีไฟล์รวม
+2. `resolveApiDocsExposure()` คืน `disabled` ใน staging/prod ที่ไม่ได้ตั้ง `SWAGGER_USERNAME`/`SWAGGER_PASSWORD` → **route ไม่ถูก mount เลย** · ถ้าตั้งไว้ก็ติด **basic auth**
+3. ตัวแปร `document` ถูกสร้าง*หลัง*ด่าน exposure — ปิด docs = ไม่มี document อยู่ในโปรเซส
+
+→ เบราว์เซอร์ของ admin **ดึง `json-docs` เองไม่ได้**ในสภาพแวดล้อมจริง ต้องมี **catalog ฝั่ง server** (§5)
+
+ข้อดีที่ตรวจพบ: response DTO ของระบบ**พิมพ์ type ครบ** (`@ApiJsonApiResponse('quotations', 200, QuotationResponseDTO)`
+มี field + description ไทย + nested `QuotationItemResponseDTO`) → **field tree ดึงจาก schema ได้จริง**
+สำหรับเส้นส่วนใหญ่ · เส้นที่คืน `Record<string, unknown>` ต้อง fallback เป็น "อนุมานจากผลตัวอย่าง" (แบบ JSON Data Adapter ของ Jasper)
+
+---
+
+## 2 · แนวคิด Jaspersoft Studio → ระบบเรา
+
+| Jaspersoft Studio | ในระบบนี้ | เฟส |
+|---|---|---|
+| Data Adapter (JDBC connection) | **BC หนึ่งตัว** ใน API Catalog (`sales-bc`, `finance-bc`, …) | P2 |
+| เลือก table / เขียน query | เลือก **operation `GET`** จาก catalog + ผูก path/query param | P2 |
+| Dataset + "Read Fields" | **Dataset** ของเทมเพลต · field tree จาก response schema (หรืออนุมานจากผลตัวอย่าง) | P2 |
+| Field `$F{…}` | `{{dataset.field}}` / ในแถวรายการ `{{row.field}}` | P1 |
+| Parameter `$P{…}` | **Report parameter** — ค่าที่ผู้พิมพ์ส่งมา เช่น `document_id`, ช่วงวันที่ (ต่อยอดจาก `parameters[]` เดิม) | P1 |
+| Variable `$V{PAGE_NUMBER}` / `REPORT_COUNT` | `__page`, `__pages`, `__next_page`, `__row_no` (มีแล้ว) · sum/count = **computed field** ฝั่ง server | P1 / P4 |
+| Pattern / Expression | **Format** ต่อ field (ตัวเลข, เงิน, วันที่ พ.ศ./ค.ศ., ภาษา th/en, ค่าเริ่มต้น) — ชุดปิด ไม่ใช่สูตรอิสระ | P2 |
+| Title + Page Header | band `page-header` | P1 |
+| Column Header | band `detail-header` | P1 |
+| Detail | band `detail-row` (+ `filler-row` ที่ compiler สร้างให้เอง) | P1 |
+| Summary | band `summary` | P1 |
+| Page Footer / Last Page Footer | `page-footer` `data-when="continuation"` / `"last"` | P1 |
+| Palette (Static Text, Text Field, Image, Line, Rectangle, Break) | Palette เดียวกัน — ชุดเล็กกว่า (§6.3) | P1 |
+| Outline / Properties | แผง Outline + Properties | P1 |
+| Preview | Live Preview เดิม (PDF จริงจาก Gotenberg) | P1 |
+| **Subreport** + parameter mapping (master → sub) | **Dataset ลูก** ที่ param ผูกกับ field ของ dataset แม่ + element "รายการย่อย" (`data-repeat`) · เทมเพลตย่อยใช้ซ้ำ (fragment) | P4 |
+| Compile `.jrxml` → `.jasper` | compile design JSON → `html_content` (banded) ตอน **save** | P1 |
+| Print When Expression / Group / Crosstab / Chart | เงื่อนไขแบบง่าย = P4 · ที่เหลือ **ไม่อยู่ในขอบเขต** | — |
+
+**เรื่อง Subreport (บทความที่อ้างถึง)**: ใน Jasper subreport คือรายงานอีกไฟล์ที่ฝังใน band ของ master
+มี datasource ของตัวเอง และรับ parameter จาก master ต่อแถว · สิ่งที่เทียบได้และทำได้จริงบนเอนจินนี้:
+
+1. **Dataset ลูกผูกกับแม่** — เช่น dataset `quotation` (`GET /quotations/{id}`) → dataset `customer`
+   (`GET /customers/{id}`) โดย `id` ← `quotation.customer_id` (P2 ทำได้เลย เพราะเป็นแค่ลำดับการยิง)
+2. **รายการย่อยใน band** — element "List" ที่ผูกกับ array → compile เป็น `<template data-repeat>` ·
+   **ข้อจำกัด**: ไม่ตัดหน้า จึงเหมาะกับรายการสั้น (ช่องทางชำระเงิน, หมายเหตุหลายข้อ) ไม่ใช่ตารางหลักตัวที่สอง
+3. **Fragment template** — ส่วนหัว/ท้ายที่ใช้ซ้ำหลายใบ (หัวบริษัท, ช่องลงนาม) เก็บเป็นเทมเพลตชนิด fragment
+   แล้ว inline ตอน compile (P4)
+4. **ตารางหลักสองตารางที่ต่างก็ตัดหน้าเอง** — ต้องแก้ paginator (วันนี้มี `.rp-box` เดียวต่อหน้า) = งานเอนจิน อยู่ท้าย P4 และยังไม่ผูกมัด
+
+---
+
+## 3 · 🔴 ข้อขัดแย้งกับดีไซน์เดิม — ใครยิง `GET` ตอนพิมพ์จริง
+
+`HANDOFF-Document-Print-Pipeline.md` ตัดสินไว้เมื่อ 2026-09-06 และโค้ดทั้งระบบเดินตามแล้ว:
+
+- §2.2 — **BC เจ้าของเอกสารเป็นคนประกอบ `params`** ไม่ใช่ report-bc วิ่งไปดึงข้าม BC (กัน report-bc ผูกกับทุก BC)
+- §2.3 — **ไม่ให้ FE ประกอบ `params` เอง**สำหรับเอกสารภาษี (เลขบน PDF ต้องมาจาก server)
+
+คำขอใหม่ ("เอกสารชุดนี้ต้องยิง API เส้นไหนบ้าง") คือทิศ **pull** ซึ่งเป็นสิ่งที่ §2.3 ปฏิเสธ → ต้องเลือกให้ชัด ไม่ใช่ปล่อยให้ implement ไปตามน้ำ
+
+### 3.1 ทำไมเอา pull ไปแทน mapper ของเอกสารภาษีไม่ได้
+
+ผลของ `GET /quotations/:id` **ไม่ใช่** `params` ที่เทมเพลตวันนี้ใช้ — ค่าต่อไปนี้ไม่มีอยู่ใน response ของเส้นไหนเลย
+เพราะ mapper / `DocumentPrintsService` ประกอบขึ้นตอนพิมพ์:
+
+`company_*` (ผู้ออกเอกสาร §86/4) · `draft_watermark_text` · `copy_label` + `__copies` (ต้นฉบับ/สำเนา นับจาก
+`document_prints` ใต้ lock) · `issued_at_display` / `issued_by_name` · `footer_note` · `vat_label` /
+`taxable_amount` / `non_taxable_amount` (จาก bucket ภ.พ.30 ที่ header **เก็บไว้** ห้ามคำนวณใหม่) ·
+`item_sub_line` · จำนวนเงินเป็นตัวอักษร · `revision_label` · วันที่ `DD/MM/YYYY` พ.ศ.
+
+ถ้าให้ designer ประกอบสิ่งเหล่านี้จาก raw API = เขียนกฎภาษีซ้ำเป็น "สูตรในเทมเพลต" ที่ลูกค้าแก้ได้ → ผิดตั้งแต่หลักการ
+
+### 3.2 ทางเลือกของการ execute dataset ตอนพิมพ์
+
+| | วิธี | ข้อดี | ข้อเสีย |
+|---|---|---|---|
+| **A** | **report-bc ยิง HTTP `GET` เอง โดย forward access token ของผู้ที่กดพิมพ์** | สิทธิ์ถูกตรวจโดย `AuthGuard`/`PermissionGuard` ของ BC ปลายทางตามปกติ — **ผู้พิมพ์เห็นได้เท่าที่ตัวเองมีสิทธิ์** · ไม่ต้องเขียนโค้ดต่อ BC · ข้อมูลประกอบฝั่ง server | report-bc ต้องรู้ base URL ของทุก BC (config ใหม่) · เป็น HTTP ไม่ใช่ RPC (ทางแรกของระบบที่ BC เรียก BC ผ่าน HTTP) · ต้องกัน SSRF เอง |
+| B | เบราว์เซอร์/FE ยิง `GET` เองแล้วส่ง `params` ให้ `/render` | ไม่มีโค้ด server เพิ่ม · มี precedent (`report-export`) | ตัวเลขบน PDF แก้ได้ที่ client · ไม่มี server รับประกันอะไร — **รับได้เฉพาะรายงานที่ไม่ใช่เอกสารทางการ** |
+| C | report-bc ยิงด้วย service account ของระบบ | ง่ายสุด | **คนออกแบบเทมเพลตพิมพ์ข้อมูลอะไรก็ได้ลง PDF** โดยผู้พิมพ์ไม่ต้องมีสิทธิ์ดูข้อมูลนั้น = ช่องยกระดับสิทธิ์ |
+| D | BC เจ้าของเอกสาร push (ของเดิม) | ถูกกฎหมาย/ถูก boundary อยู่แล้ว | เอกสารใหม่ต้องเขียน mapper ทุกครั้ง |
+
+### 3.3 ข้อตัดสิน (D-1 · ✅ เคาะ 2026-12-13 ตามที่เสนอ)
+
+**แยกเทมเพลตเป็น 2 ชนิดตาม "ที่มาของข้อมูล" และห้ามปนกัน:**
+
+| ชนิด (`data_sources[].source`) | ใช้กับ | ข้อมูลมาจาก | เส้นทางพิมพ์ | ผลต่อ designer |
+|---|---|---|---|---|
+| **`params`** (push) | **39 code เดิมทั้งหมด** + เอกสารทางการทุกใบในอนาคต | mapper ของ BC เจ้าของ ผ่าน `report.printDocument` — **ไม่เปลี่ยน** | เดิม (ทางเลือก D) | designer ใช้จัด **หน้าตา** อย่างเดียว · field tree มาจาก `parameters[]` + `mock_data` + ตัวแปรที่ report-bc ประกอบให้ (แสดงเป็นกลุ่ม "ระบบ" แก้ไม่ได้) |
+| **`api`** (pull) | **รายงานกำหนดเอง** ที่ไม่ใช่เอกสารภาษี/เอกสารมีเลขรัน (รายการสินค้าคงเหลือ, ทะเบียนลูกค้า, ใบสรุปภายใน, ฉลาก) | operation `GET` จาก catalog | ใหม่ (ทางเลือก **A**) | เลือก API, map field, ใส่ format |
+
+กฎบังคับฝั่ง server (ไม่ใช่แค่ UI):
+
+1. เทมเพลตที่มี `document_types.print_template_id` ชี้มา **ห้ามมี dataset ชนิด `api`** → 400 ตอน save
+   (เอกสารที่ผูกกับ document type คือเอกสารที่พิมพ์ผ่าน pipeline ทางการ)
+2. **ห้าม service account (ทางเลือก C) ทุกกรณี** — executor ไม่มี credential ของตัวเอง ไม่มี token = ไม่ยิง
+3. Operation ต้องอ้างด้วย **id จาก catalog** เท่านั้น — ไม่มีช่องให้พิมพ์ URL
+4. ผลที่ resolve แล้ว (params ที่ส่งเข้า render) ถูกบันทึกเสมอ (§7.3) — พิสูจน์ย้อนหลังได้ว่าพิมพ์จากข้อมูลอะไร
+
+> ถ้าเจ้าของงานต้องการให้เอกสารทางการ "เลือกจาก API" ได้ด้วยจริง ๆ ทางที่ไม่ทำลายกฎเดิมคือให้ BC เจ้าของ
+> เปิด **`GET /<resource>/:id/print-params`** (คืนผลของ mapper ตัวเดิม ใต้สิทธิ์ `<resource>:print`) —
+> เส้นนี้จะโผล่ใน catalog ให้เลือกเป็น dataset ได้ และ preview ด้วยข้อมูลจริงได้ โดย**ไม่**ย้ายกฎภาษีออกจาก BC ·
+> เป็นงานเสริมต่อเอกสาร ไม่อยู่ใน P1–P3 (D-2)
+
+designer + mock data ของ P1 ใช้ได้กับทั้งสองชนิด
+
+---
+
+## 4 · Report Design — โมเดลข้อมูล (JSON ของเรา = `.jrxml`)
+
+### 4.1 หลักการ
+
+1. **Design เป็นต้นฉบับ · HTML เป็นผล compile** — `ReportDesignCompilerService` (report-bc, TypeScript, pure function)
+   แปลง design → `html_content` แบบ deterministic แล้ว**เก็บ HTML ที่ได้ลง storage เหมือนเดิม**
+2. **ไม่ compile ตอนพิมพ์** — ตอนพิมพ์อ่าน `html_content` ที่เก็บไว้ตามเดิม → การแก้ compiler ภายหลัง
+   ไม่เปลี่ยนหน้าตาเอกสารที่ออกไปแล้ว และ `document_prints.print_template_version` ยังย้อนสร้างได้เหมือนเดิม
+3. **Compile ฝั่ง server ที่เดียว** — เบราว์เซอร์ไม่ generate HTML เอง (preview ส่ง `design` ไปให้ server compile)
+   → ผู้ใช้โหมด designer **ไม่มีทางส่ง HTML ดิบเข้ามา** ซึ่งเป็นเหตุผลที่แยกสิทธิ์สองโหมดได้จริง (§8)
+4. **ทางเดียว (one-way)** — ไม่มีการ parse HTML กลับเป็น design
+
+### 4.2 `editor_mode` — เทมเพลตหนึ่งใบอยู่ได้โหมดเดียว
+
+| `editor_mode` | ต้นฉบับ | แท็บ "ออกแบบรายงาน" | แท็บ "ขั้นสูง" |
+|---|---|---|---|
+| `html` (ค่าเริ่มต้น — **ทุกแถวที่มีอยู่วันนี้**) | `html_content` | แบนเนอร์ "เทมเพลตนี้ออกแบบด้วย HTML" + ปุ่ม **เริ่มออกแบบใหม่** (ยืนยันก่อน · HTML เดิมยังกู้ได้จากประวัติ) | ใช้งานเหมือนวันนี้ทุกอย่าง |
+| `designer` | design JSON | ใช้งานเต็ม | HTML ที่ compile แล้ว **อ่านอย่างเดียว** + ปุ่ม **แยกออกไปแก้ด้วย HTML** (eject → `editor_mode = 'html'`, design ถูกแช่ไว้ในประวัติ ไม่ sync ต่อ) |
+
+- เปลี่ยนโหมดทุกครั้ง = เวอร์ชันใหม่ใน `print_template_histories` (snapshot มี `editor_mode`) → restore พาโหมดกลับมาด้วย
+- เทมเพลต 39 ใบที่ส่งมอบไปแล้วเป็น `html` ทั้งหมด **ไม่มี design** — จะเข้า designer ได้ต้อง "เริ่มออกแบบใหม่" หรือรอ P5
+
+### 4.3 รูปร่างของ design JSON (schema v1 — ร่าง)
+
+หน่วยเป็น **มิลลิเมตร** ทั้งหมด (กระดาษจริงเป็น mm · `layout_config.margin_mm` เดิมก็เป็น mm)
+
+```jsonc
+{
+  "schema_version": 1,
+  "page": { "paper_size": "A4", "orientation": "portrait",
+            "margin_mm": { "top": 10, "right": 10, "bottom": 10, "left": 10 },
+            "base_font_size_px": 11, "font_family": "TH Sarabun New" },
+  "bands": {
+    "page_header": { "height_mm": 48, "elements": [
+      { "id": "e1", "type": "image", "x": 0, "y": 0, "w": 35, "h": 20, "bind": "company_logo_src" },
+      { "id": "e2", "type": "field", "x": 39, "y": 0, "w": 90, "h": 6, "bind": "company_name_th",
+        "style": { "font_size_px": 14, "bold": true },
+        "overflow": "ellipsis", "wrap": false },   // ค่าเริ่มต้นของทุก text/field (D-6)
+      { "id": "e3", "type": "text",  "x": 130, "y": 0, "w": 60, "h": 8, "text": "ใบเสนอราคา",
+        "style": { "font_size_px": 18, "bold": true, "align": "right" } },
+      { "id": "e4", "type": "field", "x": 130, "y": 10, "w": 60, "h": 5, "bind": "document_number",
+        "label": "เลขที่ / No." }
+    ] },
+    "detail": {                       // → detail-header + detail-row + filler-row
+      "bind": "items",                // array ใน params
+      "row_min_height_mm": 6,
+      "columns": [
+        { "id": "c1", "title": "#",            "width_mm": 8,  "bind": "__row_no", "align": "center" },
+        { "id": "c2", "title": "รายการ",        "flex": 1,      "bind": "row.name_th", "sub_bind": "row.item_sub_line" },
+        { "id": "c3", "title": "จำนวน",         "width_mm": 20, "bind": "row.qty", "align": "right" },
+        { "id": "c4", "title": "ราคา/หน่วย",     "width_mm": 26, "bind": "row.unit_price", "align": "right",
+          "column_key": "unit_price" }          // → class col-unit_price (BE-67)
+      ]
+    },
+    "summary":          { "height_mm": 55, "elements": [ /* … */ ] },
+    "page_footer":      { "height_mm": 10, "elements": [ { "id": "f1", "type": "page_number", "x": 150, "y": 2, "w": 40, "h": 5,
+                                                          "format": "หน้า {page}/{pages}" } ] },
+    "page_footer_last": null          // null = ใช้ page_footer ทั้งสองกรณี
+  }
+}
+```
+
+### 4.4 สิ่งที่ compiler ต้องปล่อยออกมาให้ครบ (ไม่งั้นฟีเจอร์เดิมพังเงียบ ๆ)
+
+| ต้องมีใน HTML ที่ compile | ทำไม | อ้างอิง |
+|---|---|---|
+| `font-size: calc(Npx * var(--print-font-scale, 1))` ทุกจุด + `:root { --print-font-scale: 1 }` | ร้านตั้งขนาดตัวหนังสือต่อ document type | BE-66 |
+| class `col-<key>` บน `<th>`, `<td>` **และ cell ของ `filler-row`** เมื่อคอลัมน์มี `column_key` | ซ่อนคอลัมน์ต่อ document type · filler เป็น positional | BE-67 |
+| `filler-row` สร้างอัตโนมัติจาก `columns` | ตารางต้องเต็มหน้า | paginator |
+| `.a4-page` (ขนาด/ขอบ/`page-break-after`) ตาม `page` | paginator สร้าง `div.a4-page.rp-page` เอง | paginator |
+| `{{draft_watermark_text}}` + `{{copy_label}}` เป็น element ที่ designer ใส่ให้อัตโนมัติ (ลบไม่ได้ในเทมเพลตที่ผูก document type) | ลายน้ำฉบับร่าง + ต้นฉบับ/สำเนา บังคับฝั่ง server | §6.3 เดิม / BE-22 |
+| ค่าทุกตัวผ่าน `{{…}}` เท่านั้น — static text ถูก HTML-escape ตอน compile | ไม่มีช่อง inject markup จาก designer | CSP |
+| ไม่มี `<script>` จาก design · ไม่มี URL ภายนอก (รูป = `data:` จาก upload หรือ bind กับ `company_logo_src`) | `connect-src 'none'`, `img-src data: blob:` | CSP |
+
+**จุดที่ต้องแก้ในโค้ดเดิม**: `resolvePrintFontScale()` อ่านขนาดฐานจาก `PRINT_TEMPLATE_BASE_FONT_SIZES`
+(map ตาม `code`, default 11) — เทมเพลตโหมด designer ต้องให้ขนาดฐานมาจาก `design.page.base_font_size_px`
+ไม่งั้น scale ผิดเมื่อผู้ใช้ตั้งฐานไม่ใช่ 11 · และ `resolveVisibleItemColumns()` map ตาม `code` เช่นกัน
+
+### 4.5 ⚠️ ความเสี่ยงของการวางแบบ absolute
+
+Jasper วาง element แบบพิกัดคงที่ + "stretch with overflow" · บนเอนจินเรา band เป็น HTML ธรรมดา:
+
+- ที่อยู่ลูกค้ายาว 3 บรรทัดในกล่องสูง 5mm = **ล้น/ทับ** element ข้างล่าง
+- **เคาะแล้ว (D-6 · 2026-12-13)**: band `page_header` / `summary` / `page_footer` เป็น **absolute ในกล่องสูงคงที่**
+  และ element ข้อความ/ฟิลด์ทุกตัวมี 2 ตัวเลือกใน Properties:
+
+  | คุณสมบัติ | ค่า | ค่าเริ่มต้น | compile เป็น |
+  |---|---|---|---|
+  | `overflow` (ข้อความยาวเกินกล่อง) | `ellipsis` · `clip` · `shrink` | **`ellipsis`** — ตัดแล้วต่อท้ายด้วย `…` | `overflow:hidden; text-overflow:ellipsis` |
+  | `wrap` (ขึ้นบรรทัดใหม่) | `true` · `false` | **`false`** — บรรทัดเดียว ผู้ใช้ต้องเปิดเอง | `false` → `white-space:nowrap` · `true` → ตัดคำตามความกว้างกล่อง |
+
+  - `wrap: true` + `ellipsis` → แสดงได้เท่าจำนวนบรรทัดที่กล่องสูงพอ บรรทัดสุดท้ายลงท้าย `…`
+    (`-webkit-line-clamp` — จำนวนบรรทัด compiler คำนวณจาก `h` ÷ line-height; Gotenberg เป็น Chromium จึงน่าจะใช้ได้ แต่**ให้ P0 spike ยืนยันกับฟอนต์ TH Sarabun New**)
+  - `wrap: true` ยัง**ไม่ดัน**ของข้างล่าง — กล่องสูงเท่าที่ผู้ใช้ลากไว้ อยากได้ 3 บรรทัดต้องลากกล่องให้สูงพอ
+  - การขึ้นบรรทัดที่ผู้ใช้พิมพ์เองในข้อความคงที่ (Enter) มีผลเมื่อ `wrap: true` เท่านั้น (`white-space: pre-line`)
+  - `shrink` = ย่อขนาดตัวหนังสือให้พอดีกล่อง (มีขนาดต่ำสุด) — ต้องมี script วัดในหน้า จึงทำ**หลัง** `ellipsis`/`clip` และอาจเลื่อนไป P4 ถ้า spike ชี้ว่ากระทบ paginator
+  - cell ของตารางรายการ (Detail) ใช้คู่ตัวเลือกเดียวกันต่อคอลัมน์ — แต่ค่าเริ่มต้นของคอลัมน์ชื่อสินค้าควรเป็น `wrap: true`
+    (แถวสูงตามเนื้อหาได้อยู่แล้ว เพราะ paginator วัดความสูงแถวจริง) ← **ข้อเสนอ ยังไม่ได้ถามเจ้าของงาน**
+- "ดันของข้างล่างลง" (flow layout / stretch) เป็น P4 — ต้อง spike ก่อนว่า paginator วัดความสูง header ที่ยืดได้ถูกไหม
+  (มันวัด `clientHeight` จริงอยู่แล้ว จึงน่าจะได้ แต่ยังไม่ได้พิสูจน์)
+
+---
+
+## 5 · API Catalog — "Swagger" ที่ admin console เลือกได้จริง
+
+### 5.1 แหล่งข้อมูล
+
+ทางที่เสนอ (**D-3**): **RPC กลางทุก BC** — `bootstrapApplication` สร้าง OpenAPI `document` **เสมอ**
+(แยกออกจากด่าน exposure ของหน้า docs) แล้วทุก BC ตอบ cmd ใหม่ `ApiCatalogResources.GetOpenApiDocument`
+→ report-bc เรียกทีละ BC ด้วย `sendWithContext` ตอน sync
+
+| ทางเลือก | ผล |
+|---|---|
+| **RPC กลาง (เสนอ)** | ใช้ได้ใน prod ที่ปิดหน้า docs · ไม่ต้องมี basic-auth credential ใน report-bc · ไม่ต้องเปิด `json-docs` ออกนอก · ต้อง spike ว่า register handler กลางจาก `@lib/common` ได้โดยไม่ต้องเพิ่ม controller ทุก BC (+ `RmqAckInterceptor` บังคับ) |
+| report-bc ยิง HTTP ไป `json-docs` | ต้องเปิด docs + เก็บ credential · ผูกกับ config ที่ prod ตั้งใจปิด |
+| export ไฟล์ OpenAPI ตอน build แล้วแพ็กไปกับ report-bc | ไม่ต้องมี runtime call · แต่ catalog ผูกกับเวอร์ชันของ report-bc ไม่ใช่ของ BC ที่ deploy จริง (deploy แยก BC ได้) |
+
+### 5.2 ตาราง `api_catalog_operations` (`erp_report`)
+
+หนึ่งแถว = operation `GET` หนึ่งเส้น · เจ้าของ = `ApiCatalogOperationsService` (inject repository ที่เดียว)
+
+| คอลัมน์ | ชนิด | หมายเหตุ |
+|---|---|---|
+| `id`, audit, soft-delete | `BaseEntity` | |
+| `service` | `varchar(50)` | ชื่อ BC ตาม `apps/` เช่น `sales-bc` — คัดลอกจากชื่อ BC ที่ตอบ RPC (คนละ database ไม่มี FK) |
+| `operation_id` | `varchar(200)` null | `operationId` จาก OpenAPI — **เก็บไว้แสดงผลเท่านั้น ไม่ใช่ตัวระบุ**: ไม่พบการตั้ง `operationIdFactory` ใน `bootstrap.util.ts` จึงน่าจะเป็นค่า default ของ Nest (`Controller_method`) ซึ่งเปลี่ยนเมื่อ rename method · ตัวระบุของ operation และกุญแจของ drift คือ **`service` + `method` + `path`** |
+| `method` | `varchar(10)` | `GET` เท่านั้น — `@Check('chk_api_catalog_operations_method', …)` (**ต้องมี `@Check()` บน entity** ไม่งั้น `migration:generate` รอบหน้าลบทิ้ง) |
+| `path` | `varchar(500)` | รูป OpenAPI: `/quotations/{id}` (ไม่รวม prefix `/<bc>/v1`) |
+| `tag`, `summary` | `varchar` | ใช้จัดกลุ่ม/ค้นใน UI — `summary` ไม่ใส่ suffix `_th` (ไม่มีคู่ `_en` · `LocalizationInterceptor` จะไม่ไปยุบ) |
+| `resource_type` | `varchar(100)` null | `type` ใน JSON:API (`quotations`) ถ้ารู้ |
+| `response_kind` | `varchar(20)` | `single` \| `collection` \| `paginated` \| `raw` — ตัดสินว่าแกะ envelope ยังไง |
+| `path_params` | `jsonb` | `[{ name, type, format, description }]` |
+| `query_params` | `jsonb` | รวม `filter`/`or`/`sort`/`limit`/`relations` ที่เส้นนั้นรับ |
+| `response_fields` | `jsonb` | field tree ที่ deref `$ref` แล้ว: `[{ path, type, format, is_localized, is_array, description, children }]` |
+| `spec_hash` | `varchar(64)` | SHA-256 ของ operation — ใช้รู้ว่า "สัญญาเปลี่ยน" |
+| `is_available` | `boolean` | `false` เมื่อ sync รอบล่าสุดไม่เจอเส้นนี้แล้ว (ไม่ลบ — เทมเพลตยังอ้างอยู่) |
+| `last_synced_at` | `timestamptz` | |
+
+- `uq_api_catalog_operations_service_method_path` · `idx_api_catalog_operations_service`
+- **ไม่เก็บ** เส้นที่ไม่ใช่ `GET`, เส้น `@Public()`, เส้นที่คืน binary (PDF/blob), และเส้นของ `auth`/`storage`
+  (denylist ต่อ service เป็น config — ไม่มีเหตุให้ใบพิมพ์อ่าน session หรือ signed URL)
+- สิทธิ์ที่เส้นนั้นต้องใช้ (`@RequirePermission`) **ไม่อยู่ใน OpenAPI วันนี้** — ถ้าอยากโชว์ใน UI ว่า "ผู้พิมพ์ต้องมีสิทธิ์อะไร"
+  ต้องเพิ่ม extension `x-permission` จาก decorator (งานเสริมเล็ก ๆ ใน `@lib/common` · P2 ถ้าทัน)
+
+### 5.3 ตาราง `api_catalog_syncs`
+
+รอบ sync หนึ่งครั้ง = หนึ่งแถว (รูปเดียวกับ `permission_sync_logs` / `POST /permission-syncs`):
+`services` (text[]), `added_count`, `changed_count`, `removed_count`, `failed_services` (jsonb — BC ที่ไม่ตอบ),
+`changes` (jsonb — รายการ operation ที่ `spec_hash` เปลี่ยน), `triggered_by`, `started_at`, `finished_at`
+
+### 5.4 Endpoint (report-bc)
+
+| Method · Path | Permission | ทำอะไร |
+|---|---|---|
+| `GET /api-catalog-operations` | `report:api_catalog_read` | list + `filter=service\|\|$eq\|\|sales-bc`, ค้น `summary`/`path` · paginated |
+| `GET /api-catalog-operations/:id` | `report:api_catalog_read` | รายละเอียด + `response_fields` เต็ม |
+| `POST /api-catalog-syncs` | `report:api_catalog_sync` | รัน sync (สร้างแถว log) |
+| `GET /api-catalog-syncs` | `report:api_catalog_read` | ประวัติ sync |
+
+### 5.5 Drift — เมื่อ API เปลี่ยนหลังออกแบบไปแล้ว
+
+- ทุก dataset ของเทมเพลตเก็บ `spec_hash` ณ ตอนผูก · หลัง sync เทียบ: hash ไม่ตรง / `is_available = false`
+  → หน้า list เทมเพลตขึ้นป้าย **"ต้องตรวจสอบ"** และ `GET /print-templates/:id` คืน `data_source_warnings`
+- ไม่บล็อกการพิมพ์อัตโนมัติ (field ที่หายแค่พิมพ์ว่าง ตามพฤติกรรม `{{path}}` เดิม) — แต่ต้องมองเห็นได้
+- sync ควรอยู่ใน `scripts/deploy-app.sh` หลัง deploy BC ใดก็ตาม (best-effort) + ปุ่มในหน้า admin
+
+---
+
+## 6 · หน้าจอ — 3 แท็บ
+
+### 6.1 โครง
+
+```
+[ รายละเอียด ]  [ ออกแบบรายงาน ]  [ ออกแบบรายงาน (ขั้นสูง) ]
+```
+
+| แท็บ | `data-tab` | เนื้อหา | สิทธิ์ UI (manifest) |
+|---|---|---|---|
+| รายละเอียด | `details` | เหมือนเดิม · ย้าย select "เอนจิน" ไปแท็บขั้นสูง (โหมด designer บังคับ `banded`) | `page:view_print_templates` |
+| ออกแบบรายงาน | `designer` | ใหม่ทั้งแท็บ (§6.2) | `component:print_template_designer` |
+| ออกแบบรายงาน (ขั้นสูง) | `advanced` | **panel `report` เดิมยกมาทั้งก้อน** — parameters, mock data, HTML/JS editor, preview · เปลี่ยนแค่ id แท็บ + โหมดอ่านอย่างเดียวเมื่อ `editor_mode = 'designer'` | `component:print_template_html_editor` |
+
+- แท็บเริ่มต้นตอนแก้ไข: ตาม `editor_mode` (`designer` → แท็บออกแบบ, `html` → แท็บขั้นสูง) · สร้างใหม่ → `details`
+  และมีตัวเลือก "เริ่มด้วย: ออกแบบ / HTML" (default ออกแบบ)
+- ปุ่ม topbar **ปรับใช้ / บันทึก / ประวัติ** ใช้ร่วมทั้ง 3 แท็บ — ยิงเส้นตามโหมด (§7.1)
+- ผู้ใช้ที่ไม่มี `component:print_template_html_editor` **ไม่เห็นแท็บขั้นสูงเลย** = "โหมดของ user" ตามคำขอ
+- ทุก handler ผูกแบบที่ `form.ejs` บน main ทำอยู่ (`data-on-click` / `data-on-submit` + `data-args` / `data-pass`, topbar ผ่าน `action`) — CSP เป็น `script-src 'self'` · `form.ejs` บน `develop` ยังเป็น `onclick` inline อย่าลอกจากตรงนั้น
+
+### 6.2 แท็บ "ออกแบบรายงาน" — layout
+
+```
+┌────────────┬───────────────────────────────────────────────┬──────────────┐
+│ ข้อมูล      │  [เลือก] [ข้อความ] [ฟิลด์] [รูป] [เส้น] [กรอบ]   │ คุณสมบัติ     │
+│ ─ ชุดข้อมูล  │  [เลขหน้า] [รายการย่อย]   ⟲ ⟳  🔍 100%  ▦ grid  │ (ของ element │
+│   ▸ quotation │ ┌───────────────────────────────────────────┐ │  ที่เลือก)    │
+│     • number  │ │ Page Header                        48 mm  │ │ ตำแหน่ง x,y   │
+│     • date    │ │   [โลโก้] [ชื่อบริษัท]     [ใบเสนอราคา]    │ │ ขนาด w,h      │
+│   ▸ items[]   │ ├───────────────────────────────────────────┤ │ ผูกกับฟิลด์   │
+│     • name    │ │ Detail (ตารางรายการ)                      │ │ รูปแบบ        │
+│     • qty     │ │   # │ รายการ │ จำนวน │ ราคา/หน่วย │ รวม  │ │ ฟอนต์/ขนาด    │
+│ ─ พารามิเตอร์ │ ├───────────────────────────────────────────┤ │ จัดแนว/เส้นขอบ│
+│ ─ ระบบ       │ │ Summary                            55 mm  │ │ ล้น: ตัด/ย่อ   │
+│   • เลขหน้า   │ ├───────────────────────────────────────────┤ ├──────────────┤
+│   • ลายน้ำ    │ │ Page Footer                        10 mm  │ │ Outline      │
+│ ─ ข้อมูลตัวอย่าง│ └───────────────────────────────────────────┘ │ (ต้นไม้ band │
+│              │  [ ออกแบบ | ตัวอย่าง PDF ]                     │  → element)  │
+└────────────┴───────────────────────────────────────────────┴──────────────┘
+```
+
+- **ซ้าย — ข้อมูล**: ชุดข้อมูล (field tree ลากลง canvas ได้) · พารามิเตอร์ของรายงาน · ตัวแปรระบบ · ข้อมูลตัวอย่าง
+  (`mock_data` เดิม — แก้เป็น JSON ได้ หรือกด "ดึงจาก API" ใน P2)
+- **กลาง — canvas**: กระดาษตามขนาดจริง (mm → px ตาม zoom), band เรียงบนลงล่าง ลากขอบปรับความสูง,
+  snap กับ grid 1mm + เส้นนำสายตา, เลือกหลายชิ้น, จัดชิด/กระจาย, คัดลอก/วาง, undo/redo, ปุ่มลูกศรขยับ 0.5mm
+- **Detail band ไม่ใช่ free-form** — เป็น **ตัวออกแบบคอลัมน์** (เพิ่ม/ลบ/ลากสลับ/ลากปรับกว้าง, หัวคอลัมน์, field,
+  จัดแนว, บรรทัดย่อยใต้ชื่อ) เพราะเอนจินวางแถวเป็น `<tr>` และต้องสร้าง `filler-row` ให้ตรงตำแหน่ง
+- **ขวา — คุณสมบัติ + Outline**
+- **สลับ "ออกแบบ / ตัวอย่าง PDF"** — ตัวอย่างใช้ pipeline เดิม (PDF จริง) ส่ง `design` แทน `html_content` · debounce + ปุ่ม refresh
+  (ไม่ re-render ทุกการลาก — Gotenberg รอบละ ~1–2 วิ และ `report-export` เคย 503 เมื่อ Gotenberg โดนใช้พร้อมกัน)
+- กระดาษ `Roll80` (สลิป 80mm): ไม่มี band — P1 **ยังไม่รองรับใน designer** (แสดงข้อความให้ใช้โหมดขั้นสูง) · พิจารณาใน P4
+
+### 6.3 Palette (P1)
+
+| Element | compile เป็น | หมายเหตุ |
+|---|---|---|
+| ข้อความ (Static Text) | `<div>` + ข้อความ escape แล้ว | สองภาษาในกล่องเดียวพิมพ์เองได้ |
+| ฟิลด์ (Text Field) | `<div>{{path}}</div>` | มี `label` นำหน้าได้ · ว่างแล้วซ่อนด้วย `:empty` (ต้องอยู่บรรทัดเดียว ไม่มี whitespace — บทเรียน BE-21) |
+| รูป | `<img src="{{bind}}">` หรือ `data:` ที่ upload | upload → แปลงเป็น data URI ฝังใน design (จำกัดขนาด เช่น 200KB) |
+| เส้น / กรอบ | `<div>` ที่มี border | สี `#000` เป็นค่าเริ่มต้น (BE-39: เทาหายบนกระดาษความร้อน) |
+| เลขหน้า | `{{__page}}` / `{{__pages}}` / `{{__next_page}}` | |
+| ตารางรายการ (Detail) | `detail-header` + `detail-row` + `filler-row` | หนึ่งตารางต่อเทมเพลต |
+| รายการย่อย (List) — P4 | `<template data-repeat>` | ไม่ตัดหน้า |
+| Fragment (subreport ใช้ซ้ำ) — P4 | inline ตอน compile | |
+
+### 6.4 การเลือกเทคโนโลยีฝั่ง UI
+
+- admin เป็น **EJS + vanilla JS bundle ด้วย esbuild** (`build-assets.mjs`) มี CodeMirror ใช้อยู่แล้ว — designer
+  ควรเป็น **โมดูล vanilla แยกไฟล์** ใต้ `apps/iam/public/pages/print-templates/js/designer/` ไม่ใช่ยัดเพิ่มใน
+  `print-templates.service.js` (1,153 บรรทัดแล้ว) และ **ไม่นำ framework เข้ามาเพื่อหน้าเดียว**
+- ลาก/ปรับขนาด: เขียนบน Pointer Events เอง หรือใช้ไลบรารีเล็กที่ bundle ได้ (เช่น interact.js) — **เลือกใน P0 spike**
+  เกณฑ์: ไม่มี `eval`/inline style ที่ชน CSP, bundle ได้, license เข้ากับโปรเจกต์
+- ไม่ใช้ page-builder สำเร็จรูป (เช่น GrapesJS) — โมเดลของมันคือหน้าเว็บไหลต่อเนื่อง ไม่ใช่ band + พิกัด mm
+  และ output เป็น HTML อิสระ ซึ่งขัดกับ "compile ฝั่ง server จาก design ที่ validate แล้ว"
+- State: `design` object ตัวเดียว + command stack (undo/redo) · render canvas จาก state ทุกครั้ง
+
+---
+
+## 7 · Backend — schema · endpoint · service
+
+### 7.1 `print_templates` / `print_template_histories` (P1)
+
+**schema เริ่มที่ entity แล้ว `pnpm run migration:generate:report --name=…` เท่านั้น — ไม่เขียน DDL มือ**
+
+| ตาราง | คอลัมน์ใหม่ | ชนิด | หมายเหตุ |
+|---|---|---|---|
+| `print_templates` | `editor_mode` | `varchar(20)` default `'html'` | `designer` \| `html` · `@Check('chk_print_templates_editor_mode', …)` · default ทำให้แถวเดิมทุกแถวถูกโดยไม่ต้อง backfill |
+| | `design_bucket` / `design_path` | `varchar(255)` / `varchar(500)` null | design JSON อยู่บน storage โฟลเดอร์เดียวกับ HTML (`reports/print-templates/<id>/`) — เหตุผลเดียวกับ HTML: ไม่เอา blob เข้า Postgres |
+| | `design_hash` | `varchar(64)` null | ข้าม upload เมื่อไม่เปลี่ยน (pattern เดียวกับ `html_hash`) |
+| | `data_sources` | `jsonb` default `'[]'` | dataset + field mapping (§7.2) — **อยู่ใน Postgres** เพราะต้องอ่านทุกครั้งที่พิมพ์ และ query ย้อนได้ (`data_sources @> …` หาว่าเทมเพลตไหนใช้ operation นี้) |
+| `print_template_histories` | `design_bucket` / `design_path` / `design_hash` | null | pointer ไฟล์ design ของเวอร์ชันนั้น (ไม่ลบ — เหมือน HTML) |
+
+`IPrintTemplateHistorySnapshot` เพิ่ม `editor_mode`, `data_sources` → restore พาครบทั้งโหมด, dataset และไฟล์ design
+(แก้ `buildSnapshot()`, `restoreVersion()`, `PrintTemplateHistoryResponseDTO`)
+
+**Endpoint ที่เพิ่ม/แก้**
+
+| Method · Path | Permission | หมายเหตุ |
+|---|---|---|
+| `PUT /print-templates/:id/design` | **`report:print_template_design`** (ใหม่) | รับ field ของแท็บรายละเอียด + `design` + `data_sources` + `mock_data` · **ไม่รับ** `html_content`/`js_content`/`template_engine` · server validate → compile → upload design + HTML → `editor_mode = 'designer'` → history |
+| `PUT /print-templates/:id` (เดิม) | `report:print_template_update` (เดิม) | พฤติกรรมเดิม · เพิ่มกฎ: ถ้าแถวเป็น `designer` และ body มี `html_content` ต้องส่ง `editor_mode: 'html'` มาด้วย (= eject อย่างตั้งใจ) ไม่งั้น 400 — กัน client เก่า/สคริปต์ `PUT` ทับ design โดยไม่รู้ตัว |
+| `POST /print-templates` (เดิม) | เดิม | รับ `editor_mode` + `design` ได้ (สร้างใหม่ในโหมด designer) — หรือแยก `POST /print-templates/designs`; เลือกตอน implement |
+| `POST /print-templates/preview` (เดิม) | `report:print_template_render` | DTO เพิ่ม `design` (ทางเลือกแทน `html_content` — ต้องมีอย่างใดอย่างหนึ่ง) |
+| `GET /print-templates/:id` (เดิม) | เดิม | hydrate `design` จาก storage (เหมือน `html_content`) + `data_source_warnings` |
+
+> ⚠️ ทางที่ทับ design ของลูกค้าได้คือ **runbook `PUT /:id` ด้วยมือใน `_README.md`** ("Upload … deliberately"
+> หลัง deploy แต่ละ BE-xx) — กฎ eject ข้างบนทำให้ `PUT` นั้นได้ 400 บนแถว `designer` แทนที่จะทับเงียบ ๆ ·
+> ต้องเพิ่มใน runbook ว่าแถว `editor_mode = 'designer'` คือการแก้ของลูกค้า (เทียบ `html_hash` ไม่ได้แล้ว ให้ดู
+> `editor_mode`) · `seed-print-templates.mjs` **ไม่ต้องแก้** — มันสร้างเฉพาะ code ที่ยังไม่มีแถว (`POST`) และไม่แตะแถวที่มีอยู่
+
+**Service ใหม่ (โมดูล `print-template`)**
+
+| Service | หน้าที่ |
+|---|---|
+| `ReportDesignValidatorService` | validate design ตาม schema v1: ชนิด element, พิกัดอยู่ในกระดาษ, `bind` เป็น path ที่ถูกรูป (`[\w.]+` — ตรงกับ regex ของ paginator), ขนาดรวม ≤ ขีดจำกัด, ไม่มี key แปลก |
+| `ReportDesignCompilerService` | design → HTML banded (pure, ไม่มี I/O) — **มี unit spec แบบ golden file** |
+
+### 7.2 `data_sources` — รูปร่าง (jsonb บน `print_templates`)
+
+```jsonc
+[
+  { "key": "doc", "source": "params" },                       // push: ข้อมูลจากผู้เรียก (ของเดิม)
+
+  { "key": "quotation", "source": "api",                      // pull (P2+)
+    "api_catalog_operation_id": "<api_catalog_operations.id>",   // uuid ของแถว catalog ไม่ใช่ operationId ของ OpenAPI
+    "spec_hash": "<hash ณ ตอนผูก>",
+    "path_params":  { "id": { "from": "parameter", "key": "document_id" } },
+    "query_params": { "relations": { "from": "constant", "value": "items" } },
+    "root": "data.attributes",                                // จุดเริ่มหลังแกะ JSON:API envelope
+    "fields": [
+      { "key": "number",   "path": "quotation_number",  "type": "string" },
+      { "key": "date",     "path": "document_date",     "type": "date",   "format": { "kind": "date", "calendar": "auto" } },
+      { "key": "customer", "path": "customer_name",     "type": "localized", "format": { "kind": "localized", "locale": "auto" } },
+      { "key": "total",    "path": "total",             "type": "number", "format": { "kind": "money", "decimals": 2 } },
+      { "key": "items",    "path": "items", "type": "array", "fields": [
+          { "key": "name", "path": "product_name", "type": "localized", "format": { "kind": "localized", "locale": "auto" } },
+          { "key": "qty",  "path": "qty",          "type": "number",    "format": { "kind": "number", "decimals": 2 } } ] }
+    ] },
+
+  { "key": "customer", "source": "api",                       // dataset ลูก — param ผูกกับ field ของแม่ (= subreport parameter)
+    "api_catalog_operation_id": "<…>",
+    "path_params": { "id": { "from": "field", "dataset": "quotation", "path": "customer_id" } },
+    "root": "data.attributes", "fields": [ /* … */ ] }
+]
+```
+
+- ผลลัพธ์รวมเป็น `params` ก้อนเดียว: `{ quotation: {...}, customer: {...} }` → `{{quotation.number}}`,
+  detail bind `quotation.items`
+- `from`: `parameter` (ค่าที่ผู้พิมพ์ส่ง) · `field` (จาก dataset อื่น — ต้องไม่วน: ตรวจ DAG ตอน save, ลึกสุด 3 ชั้น) · `constant`
+- **Format เป็นชุดปิด** (ไม่มีสูตรอิสระ ไม่มี `eval`): `text` · `number` · `money` · `date` / `datetime`
+  (ผ่าน `toBusinessDate()`/`formatBusinessDateTime()` — `BUSINESS_TIMEZONE`, พ.ศ. เมื่อ locale = th, รูป
+  `DD/MM/YYYY` ตาม BE-51) · `localized` (`{th,en}` → ตาม locale ของการพิมพ์, en ว่างถอยไป th) · `boolean`
+  (ข้อความจริง/เท็จ) · `default` · `enum_label` (map ค่า → ป้าย) · P4: `baht_text`, `sum`/`count` ของ array
+- validate ด้วย DTO ซ้อนชั้น (`class-validator`) — เป็น input จากผู้ใช้ที่ไป**ขับการเรียก API ภายใน**
+
+### 7.3 Dataset executor (P2 preview · P3 พิมพ์จริง)
+
+`DatasetResolverService` (report-bc) — รับ `data_sources` + report parameters + **token ของผู้เรียก** → คืน `params`
+
+กฎความปลอดภัย (ทุกข้อบังคับ ไม่ใช่ข้อแนะนำ):
+
+1. **URL ประกอบจาก catalog เท่านั้น**: `base_url[service]` (config allowlist) + prefix ของ BC + `path` ของ operation ·
+   ค่า path param ถูก `encodeURIComponent` และ validate ตาม `format` (uuid → `isUUID`) — ไม่มีทางใส่ host/`..`/query เอง
+2. **`GET` เท่านั้น** · ไม่ตาม redirect · timeout ต่อเส้น (เสนอ 10 วิ) · จำกัดขนาด response (เสนอ 5 MB) ·
+   จำกัดจำนวน dataset ต่อเทมเพลต (เสนอ 8) และจำนวน request รวมต่อการพิมพ์ (เสนอ 20)
+3. **Forward credential ของผู้เรียกเท่านั้น** (รูปแบบจริง — cookie หรือ Bearer — สรุปจาก spike ใน P0) — ไม่มี token = 401, ปลายทางตอบ 403 = ส่ง 403 ต่อพร้อมบอกว่า dataset ไหน
+   (ไม่กลืนเป็นค่าว่าง — ใบพิมพ์ที่ "ว่างเพราะไม่มีสิทธิ์" อันตรายกว่า error)
+4. **เส้น paginated**: ไล่หน้าจนครบหรือถึง `max_rows` (เสนอ default 500, เพดาน 5,000 — เท่ากับที่ `report-export` smoke ใช้) ·
+   เกินเพดาน = error ชัดเจน ไม่ตัดทิ้งเงียบ ๆ
+5. ยิง**นอก** transaction เสมอ (`.claude/rules/data-access.md` — ห้ามถือ pool slot ข้ามเครือข่าย)
+6. log ต่อ dataset: operation, status, จำนวนแถว, ระยะเวลา — **ไม่ log เนื้อข้อมูล**
+
+Config ใหม่ (report-bc): base URL ภายในของแต่ละ BC สำหรับ executor — เสนอ `<PREFIX>_INTERNAL_URL`
+(ต้องตรวจตอน P2 ว่า deployment แบบ PM2 + Caddy/Kong มี address ภายในที่ report-bc เรียกถึงได้โดยไม่วนออก gateway;
+ค่าจริงอยู่ใน `.env` เท่านั้น — ตัวอย่างในเอกสารใช้ `http://127.0.0.1:<port>` / `example.com`)
+
+**Endpoint**
+
+| Method · Path | Permission | เฟส |
+|---|---|---|
+| `POST /print-templates/data-previews` | `report:print_template_data_preview` | P2 — รับ `data_sources` (ยังไม่ save) + parameters → คืน `params` ที่ resolve แล้ว + สถิติต่อ dataset · ใช้เติม "ข้อมูลตัวอย่าง" และ preview ด้วยข้อมูลจริง |
+| `POST /print-templates/:id/runs` | `report:print_template_run` | P3 — พิมพ์จริงแบบ pull: resolve → render → เก็บไฟล์ → เขียน `print_template_runs` → คืน signed URL |
+| `GET /print-template-runs` | `report:print_template_run_read` | P3 — ประวัติการรัน |
+
+### 7.4 ตาราง `print_template_runs` (P3 · `erp_report`)
+
+ใช้กับเทมเพลตชนิด `api` เท่านั้น — เอกสารทางการยังเขียน `document_prints` ตามเดิม (สองตารางไม่ปนกัน:
+`document_prints` ผูก `document_type_id` + เอกสารต้นทาง + ลำดับต้นฉบับ/สำเนา ซึ่งรายงานกำหนดเองไม่มี)
+
+| คอลัมน์ | หมายเหตุ |
+|---|---|
+| `print_template_id` (FK ตารางเดียวกัน, `RESTRICT`), `print_template_version` | คัดลอกจาก `print_templates.current_version` ณ ตอนรัน |
+| `parameters` jsonb | ค่าที่ผู้พิมพ์ส่งมา |
+| `params` jsonb null | ข้อมูลที่ resolve แล้วและใช้ render จริง — **เก็บเต็ม 90 วัน** แล้ว job ล้างเป็น `null` (D-5) |
+| `params_hash` `varchar(64)` | SHA-256 ของ `params` — อยู่ถาวร แม้ `params` ถูกล้างแล้ว |
+| `expires_at` `timestamptz` | `run_at` + อายุเก็บ ณ ตอนรัน · `idx_print_template_runs_expires_at` |
+| `purged_at` `timestamptz` null | เวลาที่ job ล้าง `params` + ลบไฟล์ PDF จาก storage (`bucket`/`path` คงไว้เป็นร่องรอย · `GET` ของแถวที่ล้างแล้วไม่คืน signed URL) |
+| `dataset_stats` jsonb | ต่อ dataset: operation, status, rows, duration_ms |
+| `locale`, `bucket`, `path`, `file_size` | ไฟล์ PDF — ถูกลบจาก storage พร้อม `params` เมื่อครบอายุ |
+| `run_by` (อ้างอิง `users.id` ใน iam — คนละ database ไม่มี FK), `run_at` `timestamptz` | |
+| `idempotency_key` null + unique | กันกดรัว |
+
+---
+
+## 8 · Permission — 2 plane + กับดักลำดับ deploy
+
+### 8.1 api-plane (ใหม่ทั้งหมดอยู่ใน report-bc)
+
+| Permission | ชื่อ (th / en) | เฟส |
+|---|---|---|
+| `report:print_template_design` | ออกแบบเทมเพลตพิมพ์เอกสาร (โหมดออกแบบ) / Design print template | P1 |
+| `report:api_catalog_read` | ดูรายการ API สำหรับออกแบบรายงาน / View API catalog | P2 |
+| `report:api_catalog_sync` | อัปเดตรายการ API / Sync API catalog | P2 |
+| `report:print_template_data_preview` | ดึงข้อมูลตัวอย่างจาก API / Preview template data | P2 |
+| `report:print_template_run` | พิมพ์รายงานกำหนดเอง / Run custom report | P3 |
+| `report:print_template_run_read` | ดูประวัติการพิมพ์รายงานกำหนดเอง / View report runs | P3 |
+
+`report:print_template_update` (เดิม) = สิทธิ์แก้ **HTML/JS ดิบ** ต่อไป → บทบาท "ผู้ออกแบบ" ได้
+`_read` + `_design` + `_render` โดย**ไม่**ได้ `_update` — ฝั่ง server บังคับจริงเพราะเส้น `/design` ไม่รับ HTML
+
+### 8.2 ui-plane — `apps/iam/ui-permissions.manifest.json`
+
+ใต้ `page:view_print_templates` (component สืบ resource `page_print_templates` ของหน้า):
+`component:print_template_designer` · `component:print_template_html_editor` · `component:api_catalog_sync`
+
+### 8.3 ⚠️ ลำดับ deploy (`.claude/rules/permissions.md` — พังจริงมาแล้ว 2 รอบ)
+
+pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัวจริง → grant migration ที่ไปพร้อม decorator ใหม่
+หา row ใน `permissions` ไม่เจอ แล้ว **grant 0 แถวแบบเงียบ** ได้ 403 ตอนใช้งานจริง
+
+→ **ทุกเฟสที่เพิ่ม permission ต้อง 2 deploy**: (1) โค้ด + `@RequirePermission()` + manifest → รอ sync สร้าง catalog row
+(2) grant migration ใน `erp_iam` ให้ policy ที่ไม่ใช่ super admin (super admin ได้เองจาก sync) ·
+ระหว่างสอง deploy ฟีเจอร์ใช้ได้เฉพาะ super admin — ยอมรับได้เพราะเป็นของใหม่ทั้งหมด
+
+---
+
+## 9 · แผนงานเป็นเฟส
+
+ขนาดงานเป็น**ประมาณการหยาบ** (คน-วันของ dev 1 คนที่รู้โค้ดชุดนี้) — P0 จะปรับตัวเลขของ P1–P2 ให้
+
+| เฟส | ได้อะไร | ขึ้นกับ | ขนาด |
+|---|---|---|---|
+| **P0** | Spike + เคาะ §10 | — | 2–3 วัน |
+| **P1** | 3 แท็บ + designer ใช้งานได้กับ mock data + compile → banded | — (เคาะครบแล้ว) | 12–16 วัน |
+| **P2** | API catalog + dataset + format + preview ข้อมูลจริง | — | 10–14 วัน |
+| **P3** | พิมพ์จริงแบบ pull + ประวัติการรัน + job ล้างตามอายุ | P2 | 7–9 วัน |
+| **P4** | subreport / รายการย่อย / fragment / ตัวแปรรวม / เงื่อนไข / flow layout | P1–P3 | 10–15 วัน (แบ่งย่อยได้) |
+| **P5** | ย้ายเทมเพลตที่ส่งมอบแล้วมาเป็น design + เอกสาร + คู่มือ | P1 (+P4 บางส่วน) | 5–10 วัน |
+
+### P0 — Spike + ตัดสินใจ
+
+- [ ] เคาะที่เหลือ: D-2 (§10 — ไม่บล็อก) · spike ยืนยัน `-webkit-line-clamp` + ellipsis ใน Gotenberg (D-6)
+- [ ] **Spike compiler**: เขียน design ของ `quotation.html` ด้วยมือ → compile → เทียบ PDF กับของจริง
+      (เกณฑ์ผ่าน: จำนวนหน้า + ตำแหน่ง band ตรง, ต่างได้ระดับ sub-mm) — พิสูจน์ว่าโมเดล absolute + ตารางคอลัมน์พอ
+- [ ] **Spike canvas**: ลาก/ปรับขนาด/snap บนหน้า EJS ภายใต้ CSP `script-src 'self'` + เลือกไลบรารี (หรือเขียนเอง)
+- [ ] **Spike catalog RPC**: สร้าง OpenAPI document โดยไม่ mount docs + ตอบผ่าน RPC กลาง 1 BC ·
+      วัดขนาด document (ถ้าใหญ่เกิน payload RMQ ที่สบายใจ → ส่งเฉพาะ `GET` ที่กรองแล้วจากฝั่ง BC)
+- [ ] ยืนยัน base URL ภายในที่ report-bc เรียก BC อื่นผ่าน HTTP ได้ในทุกรูปแบบ deploy (dev, PM2+Caddy, HA)
+- [ ] **Spike credential forwarding** (ทางเลือก A ของ §3.2 ยืนอยู่บนข้อนี้): admin console ยืนยันตัวด้วย **cookie
+      `access_token`** ไม่ใช่ header `Authorization` และ OpenAPI ประกาศ `x-csrf-token` ไว้ด้วย — ต้องรู้ว่า executor
+      ดึง credential ของผู้เรียกจาก request ยังไง, ส่งต่อเป็น Bearer แล้ว `AuthGuard` ปลายทางรับไหม, `GET` ต้องใช้ CSRF ไหม,
+      และ access key (machine client) ผ่านทางเดียวกันได้ไหม
+- [ ] เปิดบทความ Jaspersoft "Subreports" ที่เจ้าของงานแนบ (เปิดจากเบราว์เซอร์ — เครื่องมืออัตโนมัติโดน 403) แล้วเทียบกับ §2
+
+### P1 — แท็บ + Designer MVP (ข้อมูลจาก `params`/mock เท่านั้น)
+
+**Backend (report-bc)**
+- [ ] entity: `print_templates` (+`editor_mode`, `design_*`, `data_sources`), `print_template_histories` (+`design_*`) → `migration:generate:report`
+      (ตรวจ SQL: ต้องเป็น `ADD COLUMN` ล้วน, default ครบ — ระวัง NOT NULL ไม่มี DEFAULT บนแถวเดิม)
+- [ ] `IPrintTemplateHistorySnapshot` + `buildSnapshot()` + `restoreVersion()` + response DTO
+- [ ] `ReportDesignValidatorService`, `ReportDesignCompilerService` (+ golden-file spec)
+- [ ] `PUT /print-templates/:id/design` · `preview` รับ `design` · `findById` hydrate `design` · กฎ eject บน `PUT /:id`
+- [ ] `resolvePrintFontScale()` / `resolveVisibleItemColumns()` รองรับเทมเพลตโหมด designer (§4.4)
+- [ ] `_README.md`: runbook `PUT` ต้องเช็ก `editor_mode` ก่อน (แถว `designer` = ของลูกค้า ห้ามทับ)
+- [ ] `@RequirePermission('report:print_template_design', …)` (deploy ที่ 1) → grant migration (deploy ที่ 2)
+
+**Admin UI (iam)**
+- [ ] `form.ejs`: 3 แท็บ · panel `report` → `advanced` (ย้าย ไม่เขียนใหม่) · panel `designer` ใหม่
+- [ ] โมดูล `designer/` : state + command stack, canvas, band resize, palette P1, properties, outline, แผงข้อมูล (field tree จาก `parameters[]` + `mock_data` + ตัวแปรระบบ), ตัวออกแบบคอลัมน์ของ Detail
+- [ ] โหมด: แบนเนอร์/เริ่มออกแบบใหม่/eject (ใช้ `showConfirmDialog`) · แท็บขั้นสูงอ่านอย่างเดียวเมื่อ `designer`
+- [ ] ประวัติ/กู้คืน ทำงานกับเวอร์ชันโหมด designer (preview เวอร์ชันเก่าใช้ HTML ที่ compile เก็บไว้ — ไม่ต้องแก้)
+- [ ] manifest: `component:print_template_designer`, `component:print_template_html_editor`
+
+**Verify / Docs**
+- [ ] smoke `apps/report-bc/test/smoke/print-template-designer.smoke.mjs`: สร้างเทมเพลตโหมด designer → preview ได้ PDF →
+      save → `GET` ได้ `editor_mode=designer` + `html_hash` → render ผ่าน `/render` → eject → restore กลับ designer ·
+      ตรวจ `PUT /:id` + `html_content` บนแถว designer โดยไม่ส่ง `editor_mode` = 400 · ตรวจ font scale + ซ่อนคอลัมน์ยังทำงาน
+- [ ] `pnpm verify report-bc` + `pnpm verify iam`
+- [ ] `srs-p6.html` (โมเดล design, `editor_mode`) · `api-workflow-guide.html` (เส้นใหม่) · `_README.md` (หัวข้อ designer + กฎ runbook `PUT`) · ตารางเฟสในไฟล์นี้
+
+**เกณฑ์จบ P1**: ผู้ใช้ที่ไม่มีสิทธิ์ HTML สร้างใบเสนอราคาหน้าตาใช้งานได้จาก mock data, ผูกกับ document type แล้ว
+พิมพ์ผ่าน `POST /quotations/:id/print` ได้จริง (ต้นฉบับ/สำเนา, ลายน้ำ DRAFT, ขนาดตัวหนังสือ ยังถูก)
+
+### P2 — API Catalog + Dataset + Preview ข้อมูลจริง
+
+- [ ] `@lib/common`: สร้าง OpenAPI document เสมอ + RPC `GetOpenApiDocument` (handler ติด `RmqAckInterceptor`) + (ถ้าทัน) `x-permission`
+- [ ] โมดูลใหม่ `api-catalog` ใน report-bc: entity 2 ตัว → `migration:generate:report` · sync service (กรอง `GET`, deref `$ref`,
+      จำแนก `response_kind`, flatten field tree, `spec_hash`, mark `is_available`) · controller 2 ตัว · proxy-service ต่อ BC ใต้ `integrations/`
+- [ ] `DatasetResolverService` + formatter ชุดปิด (unit spec ต่อ formatter — โดยเฉพาะวันที่ข้ามเที่ยงคืน/17:00 UTC) + `POST /print-templates/data-previews`
+- [ ] DTO validate `data_sources` (ซ้อนชั้น, DAG, ขีดจำกัด) · กฎ "เทมเพลตที่ผูก document type ห้ามมี `api`" (ทั้งตอน save เทมเพลต **และ** ตอนผูก document type → `DocumentTypesService`)
+- [ ] config `<PREFIX>_INTERNAL_URL` + `.env.example` + deny-list service
+- [ ] UI: "เพิ่มชุดข้อมูลจาก API" (เลือก BC → ค้น operation → ผูก param → ติ๊ก field/ตั้งชื่อ/format → "ทดสอบดึงข้อมูล") ·
+      ปุ่ม "ใช้เป็นข้อมูลตัวอย่าง" (เขียนลง `mock_data`) · ป้าย drift · ปุ่ม sync catalog
+- [ ] `scripts/deploy-app.sh`: sync catalog หลัง deploy (best-effort)
+- [ ] permissions 3 ตัว (2 deploy) + manifest
+- [ ] smoke `api-catalog.smoke.mjs` (`needs: ['sales-bc', 'inventory-bc']`): sync → เจอ `GET /quotations/{id}` →
+      data-preview ด้วย token จริง ได้ field ตาม format · token ที่ไม่มี `quotation:view` → 403 · path param ที่ไม่ใช่ uuid → 400 ·
+      **SSRF**: พยายามใส่ `api_catalog_operation_id` ปลอม / param ที่มี `../` / host → ถูกปฏิเสธ
+- [ ] docs: `srs-p6.html`, `api-workflow-guide.html`, `backend-convention.html` (ถ้าเพิ่ม `x-permission`), ไฟล์นี้
+
+### P3 — พิมพ์จริงแบบ pull
+
+- [ ] entity `print_template_runs` → migration · `PrintTemplateRunsService` (resolve นอก transaction → render → เก็บ → insert)
+- [ ] `POST /print-templates/:id/runs` (+ idempotency) · `GET /print-template-runs`
+- [ ] `PrintTemplateRunJobsController` (`@Cron`): ล้าง `params` + ลบ PDF ของแถวที่ `expires_at` ผ่านแล้ว → `purged_at` ·
+      dep tree ต้อง static (`ModuleRef`) และ lock ต่อ tick เพราะ PM2 มี 2 worker · ลบไฟล์ผ่าน RPC `Storage.Remove` นอก transaction ·
+      smoke: แถวที่ตั้ง `expires_at` ย้อนหลัง ถูกล้างและ `GET` ไม่คืน URL
+- [ ] ปุ่ม "พิมพ์ทดสอบด้วยข้อมูลจริง" ในหน้า admin · หน้า list ประวัติการรัน (ตาม convention list page)
+- [ ] FE: ส่ง issue ให้ทีม frontend — จุดเรียกใช้รายงานกำหนดเอง (เมนู/ปุ่มพิมพ์) + UI กรอก report parameter จาก `parameters[]`
+- [ ] permissions 2 ตัว (2 deploy) · smoke `print-template-runs.smoke.mjs` · docs
+
+### P4 — ความสามารถขั้นสูง (แบ่งส่งทีละชิ้น ไม่ต้องครบ)
+
+- [ ] Element **รายการย่อย** (`data-repeat`) + dataset ลูกแบบ **ต่อแถว** (N+1 — ต้องมีเพดาน request และ batch ผ่าน `filter=id||$in||…` เมื่อเส้นรองรับ)
+- [ ] **Fragment template** (subreport ใช้ซ้ำ): ชนิดเทมเพลตใหม่ + inline ตอน compile + pin เวอร์ชัน
+- [ ] Computed: `sum`/`count`/`baht_text` · เงื่อนไขแสดงผลแบบง่าย (field ว่าง/ไม่ว่าง → class ที่ resolver ใส่ให้ — เอนจินไม่มี if)
+- [ ] Flow layout / stretch-with-overflow (§4.5) · รองรับ `Roll80`
+- [ ] (ไม่ผูกมัด) ตารางหลักตัวที่สองที่ตัดหน้าเอง — แก้ `paginator.inline.js`
+
+### P5 — ย้ายของเดิม + ส่งมอบ
+
+- [ ] แปลงเทมเพลตที่ใช้บ่อย (ใบเสนอราคา, ใบสั่งซื้อ, ใบกำกับภาษี A4) เป็น design ที่ส่งมอบ — เก็บใน repo คู่กับ HTML
+      (`assets/templates/*.design.json`) + ให้ seed script รองรับ
+- [ ] ปุ่ม "ทำสำเนาเทมเพลต" / นำเข้า-ส่งออก design JSON
+- [ ] คู่มือผู้ใช้ (หน้า HTML ใน `docs/plan-erp` — ทำตาม `docs/plan-erp/CLAUDE.md`) + archive ไฟล์นี้เข้า `srs-p6.html`
+
+---
+
+## 10 · ข้อที่ต้องเคาะ
+
+| # | คำถาม | ข้อเสนอ | บล็อกเฟส |
+|---|---|---|---|
+| ~~D-1~~ | ตอนพิมพ์จริง ใครยิง `GET` ด้วยสิทธิ์ใคร · เอกสารภาษี 39 code เข้า pull ด้วยไหม | ✅ **เคาะ 2026-12-13**: report-bc ยิงด้วย credential ของผู้พิมพ์ เฉพาะรายงานกำหนดเอง · เอกสารทางการคง mapper เดิม (§3.3) | — |
+| **D-2** | เปิด `GET /<resource>/:id/print-params` ให้เอกสารทางการ preview ด้วยข้อมูลจริงใน designer ไหม | ยังไม่ทำ — ใช้ mock data + "พิมพ์จริง 1 ใบแล้วดู `document_prints.params`" ไปก่อน | — |
+| ~~D-3~~ | Catalog ได้ OpenAPI จากไหน | ✅ **เคาะ 2026-12-13: RPC กลางทุก BC** (§5.1) | — |
+| ~~D-4~~ | `PUT /:id/design` แยกเส้น + สิทธิ์ `report:print_template_design` แยกจาก `_update` | ✅ **เคาะ 2026-12-13: แยก** | — |
+| ~~D-5~~ | `print_template_runs.params` เก็บข้อมูลเต็มไหม | ✅ **เคาะ 2026-12-13: ทางเลือก C — เก็บเต็ม (params + PDF) 90 วัน แล้วล้าง** (§7.4, §10.1) | — |
+| ~~D-6~~ | ข้อความยาวเกินกล่อง | ✅ **เคาะ 2026-12-13**: เป็นตัวเลือกต่อ element · ค่าเริ่มต้น = ตัดแล้วต่อ `…` · ขึ้นบรรทัดใหม่ผู้ใช้ต้องเปิดเอง (§4.5) · ดันของข้างล่างลง = P4 | — |
+
+### 10.1 D-5 — ตัวอย่างให้เห็นว่ากำลังเลือกอะไร
+
+สมมติรายงานกำหนดเอง **"ทะเบียนลูกค้าตามกลุ่ม"** (dataset = `GET /customers?filter=customer_group_id||$eq||…`)
+พนักงานขายกดพิมพ์กลุ่มที่มีลูกค้า 300 ราย → แถวใน `print_template_runs` หน้าตาได้ 3 แบบ:
+
+```jsonc
+// A · เก็บเต็ม ไม่มีวันหมดอายุ (แบบเดียวกับ document_prints)
+{ "parameters": { "customer_group_id": "…" },
+  "params": { "customers": [ { "name": "บริษัท ก จำกัด", "tax_id": "0105…", "phone": "08…", "address": "…" }, /* อีก 299 ราย */ ] },
+  "dataset_stats": [ { "key": "customers", "status": 200, "rows": 300, "duration_ms": 412 } ],
+  "path": "reports/runs/….pdf" }
+
+// B · ไม่เก็บข้อมูล เก็บแค่ร่องรอย
+{ "parameters": { "customer_group_id": "…" },
+  "params": null, "params_hash": "9f2c…",            // SHA-256 ของข้อมูลที่ใช้ render
+  "dataset_stats": [ { "key": "customers", "status": 200, "rows": 300, "duration_ms": 412 } ],
+  "path": null }                                      // PDF ส่งให้ผู้ใช้แล้วไม่เก็บถาวร
+
+// C · เก็บเต็มแต่มีอายุ
+{ /* เหมือน A */ "expires_at": "2027-03-13T00:00:00+07:00" }   // job ล้าง params + ไฟล์ PDF เมื่อครบ เหลือเท่ากับ B
+```
+
+| | รู้ว่า "ใครพิมพ์อะไร เมื่อไหร่ กี่แถว" | รู้ว่า "บนกระดาษเขียนว่าอะไร" | ข้อมูลส่วนบุคคลค้างนอก BC เจ้าของ | ขนาด (ตัวเลขสมมติ ~0.5 KB/แถว: 300 ราย ≈ 150 KB/ครั้ง · 5,000 แถว ≈ 2.5 MB/ครั้ง) |
+|---|---|---|---|---|
+| **A** | ✅ | ✅ ตลอดไป | ❌ ตลอดไป — ลูกค้าที่ถูกลบ/ขอลบข้อมูล (PDPA) ยังอยู่ครบในทุกครั้งที่เคยพิมพ์ | โตไม่จำกัด |
+| **B** | ✅ | ❌ (ทำได้แค่เทียบ hash ถ้ามีคนเอาข้อมูลมาให้เทียบ) | ✅ ไม่มี | เล็กมาก |
+| **C** | ✅ | ✅ ภายในอายุ (เช่น 90 วัน) | ⚠️ มี แต่มีกำหนดลบ | คุมได้ |
+
+- **ต้องตัดสินพร้อมกันทั้ง `params` และไฟล์ PDF** — PDF มีข้อมูลชุดเดียวกัน เก็บ PDF ไว้ตลอดแต่ลบ `params` ไม่ได้ช่วยเรื่อง PDPA เลย
+- เหตุที่ `document_prints` เก็บเต็มตลอด (แบบ A) คือกฎหมายภาษีบังคับเก็บสำเนา — **รายงานกำหนดเองไม่มีเหตุผลนั้น**
+- **เคาะแล้ว: C — 90 วัน** · ตารางมี `expires_at` + `params_hash` + `purged_at` (§7.4) และ
+  `PrintTemplateRunJobsController` (`@Cron`) ล้าง `params` + ไฟล์ PDF ของแถวที่ครบอายุ
+- 90 วันเป็นค่าที่เคาะ — จะทำเป็นค่าคงที่หรือ setting ที่ปรับได้ **ยังไม่ได้ถามเจ้าของงาน** (ข้อเสนอ: env
+  `PRINT_TEMPLATE_RUN_RETENTION_DAYS` default 90 — ถูกกว่าทำหน้า setting และเปลี่ยนต่อ deployment ได้)
+
+## 11 · ไม่อยู่ในขอบเขต
+
+- Chart / Crosstab / Group band / สูตรอิสระแบบ Groovy ของ Jasper
+- แปลง HTML เดิม → design อัตโนมัติ
+- เส้นที่ไม่ใช่ `GET`, เส้นนอกระบบ, URL อิสระ, service account สำหรับดึงข้อมูล
+- เปลี่ยนเอนจิน render (ยังเป็น banded + Gotenberg) หรือเปลี่ยน flow ของ `report.printDocument`
+- Designer บน frontend-web (งานนี้อยู่ใน admin console ของ iam เท่านั้น)
+
+## 12 · ผลกระทบต่อไฟล์ (checklist ตอน implement — path บน `origin/main`)
+
+| ไฟล์ / โฟลเดอร์ | เฟส | ทำอะไร |
+|---|---|---|
+| `apps/report-bc/src/modules/print-template/entities/*.entity.ts` | P1 | คอลัมน์ใหม่ |
+| `…/print-template/interfaces/print-template-history-snapshot.interface.ts` | P1 | `editor_mode`, `data_sources` |
+| `…/print-template/interfaces/report-design*.interface.ts` (ใหม่ — ไฟล์ละ interface, prefix `I`) | P1 | schema v1 |
+| `…/print-template/dto/` (`update-print-template-design.dto.ts`, `report-design.dto.ts`, `print-template-data-source.dto.ts`, แก้ `preview-…`) | P1–P2 | |
+| `…/print-template/services/report-design-{validator,compiler}.service.ts` (+spec) | P1 | |
+| `…/print-template/services/print-templates.service.ts` | P1 | design upload/hydrate, eject, snapshot, restore |
+| `…/print-template/controllers/print-templates.controller.ts` + `constants/print-template.swagger.ts` | P1 | เส้น `/design` |
+| `…/print-template/utils/print-font-scale.util.ts`, `print-item-columns.util.ts` | P1 | รองรับโหมด designer |
+| `apps/report-bc/src/modules/api-catalog/**` (ใหม่) | P2 | |
+| `…/print-template/services/dataset-resolver.service.ts` + `utils/dataset-format.util.ts` | P2 | |
+| `apps/report-bc/src/integrations/<bc>/…proxy-service.ts` | P2 | RPC catalog |
+| `libs/common/src/utils/bootstrap.util.ts`, `enum/app-microservice.enum.ts`, `interfaces/` | P2 | document เสมอ + cmd ใหม่ |
+| `apps/report-bc/src/modules/print-template-run/**` (ใหม่) | P3 | |
+| `libs/database/src/migrations/erp_report/*` (generated) · `erp_iam/*` (grant — deploy ที่สอง) | ทุกเฟส | |
+| `apps/iam/views/pages/print-templates/form.ejs` | P1 | 3 แท็บ |
+| `apps/iam/public/pages/print-templates/js/designer/**` (ใหม่) · `…/user-management/js/print-templates.service.js` | P1–P2 | |
+| `apps/iam/public/pages/print-templates/css/*` | P1 | canvas/แผง — ระวังกฎ specificity ของ light theme |
+| `apps/iam/ui-permissions.manifest.json` | P1–P2 | |
+| `scripts/print-templates/seed-print-templates.mjs` + `manifest.json` | P5 | รองรับไฟล์ `*.design.json` ที่ส่งมอบ (P1 ไม่ต้องแก้) |
+| `scripts/deploy-app.sh` | P2 | sync catalog |
+| `apps/report-bc/test/smoke/*.smoke.mjs` | ทุกเฟส | ไฟล์ smoke ต่อเฟส |
+| `docs/plan-erp/srs-p6.html`, `api-workflow-guide.html`, `…/templates/_README.md` | ทุกเฟส | พร้อมโค้ด ไม่ใช่ doc-bump ทีหลัง |
+
+## 13 · Log การตัดสินใจ
+
+| วันที่ | เรื่อง | ผล |
+|---|---|---|
+| 2026-12-13 | เขียนแผน | ร่างแรก · ข้อเสนอทั้งหมดอยู่ใน §10 |
+| 2026-12-13 | D-3 | Catalog ดึง OpenAPI ผ่าน RPC กลางทุก BC |
+| 2026-12-13 | D-4 | แยกเส้น `PUT /:id/design` + สิทธิ์ `report:print_template_design` |
+| 2026-12-13 | D-1 | pull เฉพาะรายงานกำหนดเอง ด้วย credential ของผู้พิมพ์ · เอกสารทางการ 39 code คง mapper เดิม |
+| 2026-12-13 | D-5 | `print_template_runs`: เก็บ params + PDF เต็ม 90 วัน แล้วล้าง เหลือ hash + สถิติ |
+| 2026-12-13 | D-6 | ข้อความเกินกล่อง: ตัวเลือกต่อ element · default ตัดแล้วต่อ `…` · ขึ้นบรรทัดใหม่ผู้ใช้เปิดเอง |
