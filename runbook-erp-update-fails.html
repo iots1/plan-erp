@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<script>
+(function(){try{var t=localStorage.getItem('erp-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();
+</script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Runbook: erp update ไม่สำเร็จ (ERR_PNPM_UNKNOWN) — ERP</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@12.0.0/dist/mermaid.min.js"></script>
+<script src="mermaid-init.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="components.js" defer></script>
+<script src="theme-toggle.js" defer></script>
+</head>
+<body>
+
+<erp-docnav></erp-docnav>
+
+<div class="flex min-h-screen">
+
+  <!-- ============ SIDEBAR ============ -->
+  <erp-sidebar badge="R" title="Runbook" subtitle="ERP UPDATE · PNPM UNKNOWN" width="280">
+    <nav slot="nav">
+      <a href="#symptom"    class="navlink"><span class="n">1</span> อาการ</a>
+      <a href="#impact"     class="navlink"><span class="n">2</span> ผลกระทบ</a>
+      <a href="#diagnosis"  class="navlink"><span class="n">3</span> วินิจฉัย</a>
+      <a href="#rootcause"  class="navlink"><span class="n">4</span> สาเหตุ</a>
+      <a href="#fix"        class="navlink"><span class="n">5</span> การแก้ไข</a>
+      <a href="#verify"     class="navlink"><span class="n">6</span> ยืนยัน + ป้องกัน</a>
+    </nav>
+    <div slot="footnote">
+      <a href="runbook.html" class="mono text-[10px] leading-relaxed text-[#7FE3DE] hover:text-white transition-colors">← กลับสู่ Runbook Index</a>
+    </div>
+  </erp-sidebar>
+
+  <!-- ============ MAIN ============ -->
+  <main class="flex-1 min-w-0">
+
+    <!-- HERO -->
+    <header class="blueprint-bg text-white relative overflow-hidden">
+      <div class="absolute inset-0" style="background:radial-gradient(120% 90% at 85% -10%, rgba(10,162,160,.28), transparent 55%);"></div>
+      <div class="relative max-w-[900px] mx-auto px-6 sm:px-10 py-16 sm:py-20">
+        <a href="runbook.html" class="inline-flex items-center gap-2 mono text-[11px] text-[#9FB0C6] hover:text-white transition-colors mb-6">
+          ← กลับสู่ Runbook Index
+        </a>
+        <div class="eyebrow text-[#7FE3DE] mb-5">Runbook · ERP บนเครื่องลูกค้า (on-premise)</div>
+        <h1 class="display text-3xl sm:text-[42px] leading-[1.15] max-w-3xl">
+          erp update ไม่สำเร็จ<br>
+          <span class="text-[#7FE3DE]">ERR_PNPM_UNKNOWN</span>
+        </h1>
+        <p class="mt-6 text-[#C6D4EA] text-[15.5px] max-w-2xl leading-relaxed">
+          <span class="mono text-[13px] text-white">erp update</span> (หรือปุ่ม "ติดตั้ง" ใน erp console) ล้มตรงขั้น
+          <span class="mono text-[13px] text-white">Installing frontend/backend dependencies</span> ด้วย
+          <span class="mono text-[13px] text-white">UNKNOWN: unknown error</span> — รันซ้ำกี่รอบก็ล้มที่ไฟล์เดิม
+        </p>
+        <div class="mt-9 flex flex-wrap gap-2.5">
+          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#E9A06B"></span>Severity: High (ติดตั้งตัวแก้ไม่ได้ · ระบบเดิมยังรัน)</span>
+          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#7FE3DE"></span>Est. fix time: 15–40 นาที (รวม backup)</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="max-w-[900px] mx-auto px-6 sm:px-10">
+
+      <!-- ========== 1 SYMPTOM ========== -->
+      <section id="symptom" class="section pt-16 pb-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">1 — อาการ (Symptom)</div>
+        <h2 class="display text-3xl mb-6">Log ที่จะเห็น</h2>
+        <div class="edge mb-6"><div class="tag mb-1">path ในเอกสารนี้</div><p class="text-[13px]"><span class="mono text-[12px]">&lt;home&gt;</span> = โฟลเดอร์ที่ติดตั้ง ERP (ที่มี <span class="mono text-[12px]">erp.cmd</span>, <span class="mono text-[12px]">config\</span>, <span class="mono text-[12px]">releases\</span>, <span class="mono text-[12px]">current\</span>) เช่น <span class="mono text-[12px]">D:\erp</span> · <span class="mono text-[12px]">&lt;v&gt;</span> = ชื่อ release เช่น <span class="mono text-[12px]">2026.12.14-0056-0293807-7668117</span> · ตัวอย่างใช้ Windows (PowerShell) ซึ่งเป็นที่ที่เจอจริง</p></div>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
+          เห็นได้สองรูปแบบ — ไฟล์ใน <span class="mono text-[13px]">node_modules</span> ของ release ใหม่ หรือไฟล์ใน pnpm store
+          (เจอทั้งสองแบบบนเครื่องเดียวกัน คนละวัน):
+        </p>
+        <div class="code p-5 mb-4">
+<pre><span class="c"># แบบ A — ตอนเขียน/อ่าน node_modules ของ release ใหม่</span>
+ERR_PNPM_UNKNOWN  UNKNOWN: unknown error, open
+  '&lt;home&gt;\releases\&lt;v&gt;\web\node_modules\.pnpm\nanoid@3.3.18\node_modules\nanoid\package.json'
+
+<span class="c"># แบบ B — ตอนอ่าน pnpm store (store อยู่ไดรฟ์เดียวกับ release เช่น D:\.pnpm-store)</span>
+[ERR_PNPM_UNKNOWN] UNKNOWN: unknown error, stat
+  'D:\.pnpm-store\v11\files\4e\7c645c94a998f8237c3044681693…'
+
+<span class="c"># ตามด้วยบรรทัดนี้เสมอ (installer หยุด)</span>
+Error: npx --yes pnpm@11.22.0 --dir &lt;home&gt;\releases\&lt;v&gt;\web install --prod --frozen-lockfile --filter web... exited with code 1</pre>
+        </div>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl leading-[1.85]">
+          สัญญาณเสริม: <span class="mono text-[13px]">state.json</span> ยังชี้ release เดิม ·
+          ใน console หน้า Release งาน update ขึ้น failed · บางครั้ง log ค้างที่ <span class="mono text-[13px]">▶ Extracting …</span>
+          หลายนาที (ดูข้อ 5.4 — ไม่ใช่อาการเดียวกัน)
+        </p>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 2 IMPACT ========== -->
+      <section id="impact" class="section py-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">2 — ผลกระทบ (Impact)</div>
+        <h2 class="display text-3xl mb-6">ระบบเดิมยังรัน — แต่ติดตั้งตัวแก้ไม่ได้</h2>
+        <div class="grid sm:grid-cols-3 gap-5">
+          <div class="card p-6">
+            <div class="mono text-[11px] text-[var(--muted)] mb-2">SCOPE</div>
+            <h3 class="font-semibold mb-2 text-[15px]">ไม่มี downtime</h3>
+            <p class="text-sm text-[var(--ink-soft)] leading-relaxed">installer สลับ <span class="mono text-[12px]">current</span> ไป release ใหม่<b>หลัง</b>ติดตั้ง dependency + migration ครบเท่านั้น — ล้มก่อนหน้านั้น ผู้ใช้ไม่เห็นอะไรเลย</p>
+          </div>
+          <div class="card p-6">
+            <div class="mono text-[11px] text-[var(--muted)] mb-2">SEVERITY</div>
+            <h3 class="font-semibold mb-2 text-[15px]">High — แต่สัญญาณจริงคือดิสก์</h3>
+            <p class="text-sm text-[var(--ink-soft)] leading-relaxed">ตัว update เองรอได้ สิ่งที่รอไม่ได้คือสาเหตุ: เกือบทุกครั้งคือ<b>ระบบไฟล์ของไดรฟ์นั้นเสีย</b> (§4) ซึ่งลามไปถึงข้อมูลอื่นได้</p>
+          </div>
+          <div class="card p-6">
+            <div class="mono text-[11px] text-[var(--muted)] mb-2">DATA SAFETY</div>
+            <h3 class="font-semibold mb-2 text-[15px]">ขึ้นกับว่าอะไรอยู่บนไดรฟ์นั้น</h3>
+            <p class="text-sm text-[var(--ink-soft)] leading-relaxed">ถ้า PostgreSQL / RustFS / <span class="mono text-[12px]">config\</span> อยู่ไดรฟ์เดียวกัน = เสี่ยง → <b>backup ก่อนแก้</b> (Runbook 08)</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 3 DIAGNOSIS ========== -->
+      <section id="diagnosis" class="section py-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">3 — วินิจฉัย (Diagnosis)</div>
+        <h2 class="display text-3xl mb-6">ยืนยันว่าเป็นดิสก์ ไม่ใช่ network / โค้ด</h2>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-8 leading-[1.85]">
+          <span class="mono text-[13px]">UNKNOWN</span> คือ libuv แปลง error ของ Windows ที่มันไม่รู้จัก — Node ไม่บอกเหตุผลเอง
+          ต้องดูจาก Windows ว่าไฟล์นั้นเกิดอะไรขึ้น
+        </p>
+
+        <div class="step">
+          <span class="sn">1</span>
+          <h3 class="font-semibold text-[16px] mb-2">ลองเปิดไฟล์ที่ error ชี้ด้วยตัวเอง</h3>
+          <div class="code p-5">
+<pre>Get-Item <span class="s">'D:\.pnpm-store\v11\files\4e\7c645c94a998…'</span></pre>
+          </div>
+          <div class="rulebox mt-3" style="border-color:var(--signal)">
+            <div class="rc mb-1" style="color:var(--signal)">ลายเซ็นของเคสนี้</div>
+            <p class="text-[13.5px]" style="color:var(--ink-soft)">
+              <span class="mono text-[12px]">Cannot find path … because it does not exist</span> ทั้งที่ pnpm เพิ่งอ่าน index ที่บอกว่ามีไฟล์นี้
+              — หรือเปิดแล้วได้ <span class="mono text-[12px]">The file or directory is corrupted and unreadable</span> = ระเบียนไฟล์ใน MFT เสีย
+            </p>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="sn">2</span>
+          <h3 class="font-semibold text-[16px] mb-2">ดู Event Log — NTFS Event 55 ต่อไดรฟ์</h3>
+          <div class="code p-5">
+<pre>Get-WinEvent -FilterHashtable @{LogName=<span class="s">'System'</span>; ProviderName=<span class="s">'Ntfs'</span>; Id=55; StartTime=(Get-Date).AddDays(-7)} |
+  ForEach-Object { <span class="k">if</span> ($_.Message -match <span class="s">'volume (\w):'</span>) { $Matches[1] } } | Group-Object | Select Name, Count
+
+Get-Volume | Select DriveLetter, FileSystem, HealthStatus, @{n=<span class="s">'FreeGB'</span>;e={[math]::Round($_.SizeRemaining/1GB)}}</pre>
+          </div>
+          <div class="rulebox mt-3" style="border-color:var(--signal)">
+            <div class="rc mb-1" style="color:var(--signal)">เจอ Event 55 บนไดรฟ์ที่ release อยู่ และ/หรือ HealthStatus = Warning → ใช่เคสนี้</div>
+            <p class="text-[13.5px]" style="color:var(--ink-soft)">
+              ข้อความจริง: <span class="mono text-[12px]">A corruption was discovered in the file system structure on volume D:. The Master File Table (MFT) contains a corrupted file record.</span>
+              — เคสจริงมี 1,939 รายการใน 7 วัน และขึ้นใหม่<b>ระหว่าง</b> update กำลังรัน · ไปต่อที่
+              <a href="runbook-disk-ntfs-corruption.html" class="underline" style="color:var(--accent)">Runbook 08</a> คู่กันด้วย
+            </p>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="sn">3</span>
+          <h3 class="font-semibold text-[16px] mb-2">ถ้าไม่ใช่ดิสก์ — เทียบกับสาเหตุอื่นที่ทำ update ล้ม</h3>
+          <div class="card overflow-hidden mt-3">
+            <div class="overflow-x-auto">
+              <table class="d">
+                <thead><tr><th>ข้อความที่เห็น</th><th>สาเหตุ</th><th>ทางแก้</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="mono text-[12px]">UNKNOWN: unknown error</span> + Event 55</td><td>ระบบไฟล์เสีย (หน้านี้)</td><td>§5</td></tr>
+                  <tr><td><span class="mono text-[12px]">ETIMEDOUT</span> / <span class="mono text-[12px]">ECONNRESET</span> / <span class="mono text-[12px]">ERR_PNPM_FETCH_*</span></td><td>เน็ต / proxy ระหว่างโหลด package</td><td>รันซ้ำ — store เก็บส่วนที่โหลดแล้ว</td></tr>
+                  <tr><td><span class="mono text-[12px]">ENOSPC</span></td><td>ดิสก์เต็ม</td><td>ลบ <span class="mono text-[12px]">releases\</span> เก่า / <span class="mono text-[12px]">uploads\*.tar.gz</span> เก่า</td></tr>
+                  <tr><td>tar error ตอนแตก release / <span class="mono text-[12px]">Cannot connect to C:</span></td><td>เคยสั่ง <span class="mono text-[12px]">erp</span>/<span class="mono text-[12px]">pm2</span> จาก Git Bash → PATH ของ PM2 ได้ GNU tar</td><td>สั่งจาก PowerShell เท่านั้น แล้ว <span class="mono text-[12px]">erp restart</span></td></tr>
+                  <tr><td><span class="mono text-[12px]">another erp command is running</span></td><td>lock ของคำสั่งก่อนหน้า</td><td>รอให้จบ (ดูหน้า Jobs ใน console)</td></tr>
+                  <tr><td><span class="mono text-[12px]">sha256 mismatch</span></td><td>ไฟล์ดาวน์โหลดไม่ครบ</td><td>รันซ้ำ</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 4 ROOT CAUSE ========== -->
+      <section id="rootcause" class="section py-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">4 — สาเหตุ (Root Cause)</div>
+        <h2 class="display text-3xl mb-6">pnpm store อยู่ไดรฟ์เดียวกับ release — และไดรฟ์นั้น MFT เสีย</h2>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
+          pnpm เก็บ package ทุกตัวไว้ที่ <b>store</b> ที่เดียว แล้ว hard-link เข้า <span class="mono text-[13px]">node_modules</span> ของแต่ละ release
+          — hard link ข้ามไดรฟ์ไม่ได้ pnpm จึง<b>เลือก store บนไดรฟ์เดียวกับโปรเจกต์เอง</b> (release อยู่ D: → store = <span class="mono text-[13px]">D:\.pnpm-store</span>)
+        </p>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-8 leading-[1.85]">
+          เมื่อระเบียนไฟล์ใน MFT ของไดรฟ์นั้นเสีย ไฟล์ใน store บางตัวกลายเป็น "มีในสารบัญแต่เปิดไม่ได้" ·
+          ทุก install อ่าน store entry ตัวเดิม → <b class="text-[var(--ink)]">รันซ้ำกี่รอบก็ล้มที่ไฟล์เดิม</b> ·
+          ถ้าลบ store ทิ้งก็ต้องลบไฟล์ที่ MFT เสียซึ่งมักลบไม่ได้เหมือนกัน — ทางที่ได้ผลคือ<b class="text-[var(--ink)]">ย้าย store ไปไดรฟ์อื่น</b>
+          (ช้ากว่าเพราะ copy แทน hard link แต่ไม่แตะไฟล์ที่เสีย)
+        </p>
+        <div class="diagram mb-8">
+<pre class="mermaid">
+flowchart LR
+  U["erp update"] --> X["แตก release ลง releases/VERSION"]
+  X --> B["pnpm install (api)"]
+  B --> W["pnpm install (web)"]
+  W --> M["migrations"]
+  M --> S["สลับ current → VERSION<br/>reload PM2"]
+  ST[("pnpm store<br/>ไดรฟ์เดียวกับ release")] -. hard link .-> B
+  ST -. hard link .-> W
+  BAD["ระเบียน MFT เสีย<br/>(Ntfs Event 55)"] --> ST
+  W -- "stat / open → UNKNOWN" --> F["ล้ม — current ไม่ถูกแตะ"]
+</pre>
+        </div>
+        <div class="rulebox">
+          <div class="rc mb-1">ทำไม backend ผ่านแต่ frontend ล้ม (หรือกลับกัน)</div>
+          <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
+            api ใช้ pnpm 10 (store <span class="mono text-[12px]">v10</span>) ส่วน web ใช้ pnpm 11 (store <span class="mono text-[12px]">v11</span>) — คนละชุดไฟล์
+            ขึ้นกับว่าไฟล์ที่เสียตกอยู่ชุดไหน · ไม่ได้แปลว่าฝั่งที่ผ่าน "ปลอดภัย"
+          </p>
+        </div>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 5 FIX ========== -->
+      <section id="fix" class="section py-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">5 — การแก้ไข (Fix)</div>
+        <h2 class="display text-3xl mb-6">Backup → ย้าย pnpm store → update ใหม่</h2>
+
+        <div class="step">
+          <span class="sn">1</span>
+          <h3 class="font-semibold text-[16px] mb-2">Backup ก่อน — ทุกครั้งที่เจอ Event 55</h3>
+          <p class="text-sm mb-3" style="color:var(--ink-soft)">ระบบไฟล์เสียแล้วการเขียนเพิ่มอาจทำให้เสียเพิ่ม · ทำตาม
+            <a href="runbook-disk-ntfs-corruption.html#fix" class="underline" style="color:var(--accent)">Runbook 08 §5 ข้อ 1</a>
+            (pg_dump ทุก DB + RustFS + <span class="mono text-[12px]">config\</span> + <span class="mono text-[12px]">caddy-data\</span> ไปไว้<b>ดิสก์ลูกอื่น</b>) — ERP รันต่อได้ระหว่าง backup</p>
+        </div>
+
+        <div class="step">
+          <span class="sn">2</span>
+          <h3 class="font-semibold text-[16px] mb-2">ตั้ง <span class="mono text-[13px]">PNPM_STORE_DIR</span> ไปไดรฟ์ที่ดี (ดิสก์คนละลูก)</h3>
+          <p class="text-sm mb-3" style="color:var(--ink-soft)">installer ตั้งแต่ release <span class="mono text-[12px]">2026.12.14-0024</span> ขึ้นไปอ่านค่านี้จาก <span class="mono text-[12px]">config\erp.env</span> เอง ทั้งตอนสั่งจาก PowerShell และกดใน console:</p>
+          <div class="code p-5">
+<pre><span class="c"># &lt;home&gt;\config\erp.env — เพิ่มบรรทัดนี้</span>
+PNPM_STORE_DIR=C:\pnpm-store</pre>
+          </div>
+          <div class="rulebox mt-3" style="border-color:var(--signal)">
+            <div class="rc mb-1" style="color:var(--signal)">อย่าเลือก partition อื่นของดิสก์ลูกเดียวกัน</div>
+            <p class="text-[13.5px]" style="color:var(--ink-soft)">
+              เช็คด้วย <span class="mono text-[12px]">Get-Partition -DriveLetter C,D,E | Select DriveLetter, DiskNumber</span> — เคสจริง E: กับ D: เป็น HDD ลูกเดียวกัน (Disk 0)
+              ส่วน C: เป็น NVMe คนละลูก (Disk 1) · ถ้าฮาร์ดแวร์เสีย E: ก็เสียตาม · store ใช้แค่ ~1–2 GB
+            </p>
+          </div>
+          <p class="text-sm mt-3" style="color:var(--ink-soft)"><b>installer เก่ากว่านั้น</b> (release ที่ติดตั้งอยู่ยังไม่รู้จักค่านี้ — แต่ <span class="mono text-[12px]">erp update</span> ใช้ installer <b>ของ release ใหม่</b>): ตั้ง env เองในหน้าต่าง PowerShell เดียวกับที่สั่ง update</p>
+          <div class="code p-5">
+<pre>$env:npm_config_store_dir  = <span class="s">'C:\pnpm-store'</span>
+$env:pnpm_config_store_dir = <span class="s">'C:\pnpm-store'</span></pre>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="sn">3</span>
+          <h3 class="font-semibold text-[16px] mb-2">update ใหม่ — จาก PowerShell (ไม่ใช่ Git Bash)</h3>
+          <div class="code p-5">
+<pre>cd &lt;home&gt;
+.\erp.cmd update --check                      <span class="c"># ดูรายการ release</span>
+.\erp.cmd update --tag &lt;v&gt;</pre>
+          </div>
+          <p class="text-sm mt-3" style="color:var(--ink-soft)">ครั้งแรกหลังย้าย store จะช้า (โหลด package ใหม่ทั้งหมด + copy) — เคสจริง backend 5 นาทีครึ่ง · ครั้งถัดไป store มีของแล้ว backend เหลือ <b>26 วินาที</b></p>
+        </div>
+
+        <div class="step">
+          <span class="sn">4</span>
+          <h3 class="font-semibold text-[16px] mb-2">ถ้า log ค้างที่ <span class="mono text-[13px]">▶ Extracting</span> หลายนาที — ปกติ อย่า kill</h3>
+          <p class="text-sm mb-3" style="color:var(--ink-soft)">ก่อนย้าย release ใหม่เข้าที่ installer ลบโฟลเดอร์ release ชื่อเดียวกันที่ค้างจากรอบที่ล้ม (มี <span class="mono text-[12px]">node_modules</span> ~70,000 ไฟล์) โดยไม่พิมพ์อะไร · ดูว่ายังเดินอยู่:</p>
+          <div class="code p-5">
+<pre>$d = <span class="s">'&lt;home&gt;\releases\&lt;v&gt;'</span>
+(Get-ChildItem $d -Recurse -File -Force -EA SilentlyContinue | Measure).Count   <span class="c"># รัน 2 ครั้งห่าง 15 วินาที — ตัวเลขต้องลดลง</span></pre>
+          </div>
+        </div>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 6 VERIFY ========== -->
+      <section id="verify" class="section py-4 pb-20">
+        <div class="eyebrow text-[var(--accent)] mb-3">6 — ยืนยัน + ป้องกัน (Verify / Prevent)</div>
+        <h2 class="display text-3xl mb-6">เช็คว่าขึ้นตัวใหม่จริง แล้วปิดต้นเหตุ</h2>
+
+        <div class="step">
+          <span class="sn">1</span>
+          <h3 class="font-semibold text-[16px] mb-2">log ของ update ต้องมีบรรทัดเหล่านี้</h3>
+          <div class="code p-5">
+<pre>  pnpm store: C:\pnpm-store (PNPM_STORE_DIR)
+  Content-addressable store is at: C:\pnpm-store\v11
+▶ Switching to the new release
+  ✓ current → &lt;v&gt;
+  11/11 services ready
+▶ ERP &lt;v&gt; is running — https://erp.example.com</pre>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="sn">2</span>
+          <h3 class="font-semibold text-[16px] mb-2">สถานะรวม</h3>
+          <div class="code p-5">
+<pre>Get-Content &lt;home&gt;\state.json | Select -First 3   <span class="c"># "current": "&lt;v&gt;"</span>
+.\erp.cmd status                                  <span class="c"># backend ทุกตัว version = &lt;v&gt;, ไม่มี fail</span></pre>
+          </div>
+        </div>
+
+        <div class="rulebox mt-8" style="border-color:var(--signal)">
+          <div class="rc mb-1" style="color:var(--signal)">update ผ่านแล้ว ≠ จบ — ดิสก์ยังเสียอยู่</div>
+          <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
+            การย้าย store แค่หลบไฟล์ที่เสีย · โค้ดของ release ยังเขียนลงไดรฟ์เดิม · ต้องทำ
+            <a href="runbook-disk-ntfs-corruption.html" class="underline" style="color:var(--accent)">Runbook 08</a> (chkdsk + ตรวจฮาร์ดแวร์ + ย้าย ERP ออกถ้าดิสก์เสื่อม)
+            · ลบ <span class="mono text-[12px]">PNPM_STORE_DIR</span> ทิ้งได้เมื่อย้ายทั้ง <span class="mono text-[12px]">&lt;home&gt;</span> ไปดิสก์ที่ดีแล้ว
+          </p>
+        </div>
+
+        <div class="rulebox mt-5">
+          <div class="rc mb-1">ประวัติ (2026-12-13)</div>
+          <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
+            update ล้มสองครั้งบนเครื่องลูกค้า (แบบ A แล้วแบบ B) · ครั้งที่สามผ่านด้วย store บน C: ที่ตั้งผ่าน env ·
+            จากนั้นเพิ่ม <span class="mono text-[12px]">PNPM_STORE_DIR</span> ใน installer (ส่งเป็น <span class="mono text-[12px]">--store-dir</span>
+            ให้ pnpm — ไม่ใช่ <span class="mono text-[12px]">npm_config_store_dir</span> ซึ่งทำให้ npm เตือน <span class="mono text-[12px]">Unknown env config "store-dir"</span>)
+          </p>
+        </div>
+      </section>
+
+      <!-- FOOTER -->
+      <erp-footer
+        line1="ERP SYSTEM · RUNBOOK · ERP UPDATE FAILS (ERR_PNPM_UNKNOWN)"
+        line2="PNPM_STORE_DIR → another physical disk · verified 2026-12-13">
+      </erp-footer>
+
+    </div>
+  </main>
+</div>
+
+<script>
+  const links = [...document.querySelectorAll('#nav .navlink')];
+  const map = new Map(links.map(l => [l.getAttribute('href').slice(1), l]));
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        links.forEach(l => l.classList.remove('active'));
+        const link = map.get(e.target.id);
+        if (link) link.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+  document.querySelectorAll('section[id]').forEach(s => obs.observe(s));
+</script>
+
+</body>
+</html>

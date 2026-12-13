@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<script>
+(function(){try{var t=localStorage.getItem('erp-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();
+</script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Runbook: พิมพ์เอกสารไม่ได้ (404 / 503) — ERP</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@12.0.0/dist/mermaid.min.js"></script>
+<script src="mermaid-init.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="components.js" defer></script>
+<script src="theme-toggle.js" defer></script>
+</head>
+<body>
+
+<erp-docnav></erp-docnav>
+
+<div class="flex min-h-screen">
+
+  <!-- ============ SIDEBAR ============ -->
+  <erp-sidebar badge="R" title="Runbook" subtitle="PRINT · 404 / 503" width="280">
+    <nav slot="nav">
+      <a href="#symptom"    class="navlink"><span class="n">1</span> อาการ</a>
+      <a href="#impact"     class="navlink"><span class="n">2</span> ผลกระทบ</a>
+      <a href="#diagnosis"  class="navlink"><span class="n">3</span> วินิจฉัย</a>
+      <a href="#rootcause"  class="navlink"><span class="n">4</span> สาเหตุ</a>
+      <a href="#fix"        class="navlink"><span class="n">5</span> การแก้ไข</a>
+      <a href="#verify"     class="navlink"><span class="n">6</span> ยืนยัน + ป้องกัน</a>
+    </nav>
+    <div slot="footnote">
+      <a href="runbook.html" class="mono text-[10px] leading-relaxed text-[#7FE3DE] hover:text-white transition-colors">← กลับสู่ Runbook Index</a>
+    </div>
+  </erp-sidebar>
+
+  <!-- ============ MAIN ============ -->
+  <main class="flex-1 min-w-0">
+
+    <!-- HERO -->
+    <header class="blueprint-bg text-white relative overflow-hidden">
+      <div class="absolute inset-0" style="background:radial-gradient(120% 90% at 85% -10%, rgba(10,162,160,.28), transparent 55%);"></div>
+      <div class="relative max-w-[900px] mx-auto px-6 sm:px-10 py-16 sm:py-20">
+        <a href="runbook.html" class="inline-flex items-center gap-2 mono text-[11px] text-[#9FB0C6] hover:text-white transition-colors mb-6">
+          ← กลับสู่ Runbook Index
+        </a>
+        <div class="eyebrow text-[#7FE3DE] mb-5">Runbook · Application</div>
+        <h1 class="display text-3xl sm:text-[42px] leading-[1.15] max-w-3xl">
+          พิมพ์เอกสารไม่ได้<br>
+          <span class="text-[#7FE3DE]">404 / 503 จาก report-bc</span>
+        </h1>
+        <p class="mt-6 text-[#C6D4EA] text-[15.5px] max-w-2xl leading-relaxed">
+          กด "พิมพ์ใบเสร็จ" (หรือพิมพ์เอกสารอื่น) แล้วไม่ได้ PDF — ได้
+          <span class="mono text-[13px] text-white">404 DocumentType with code '…' not found</span> หรือ
+          <span class="mono text-[13px] text-white">503 Failed to load the template HTML</span>
+          · สองอาการนี้เจอต่อกันบนเครื่องลูกค้าเครื่องเดียว: แก้ 404 แล้วเจอ 503 ต่อ
+        </p>
+        <div class="mt-9 flex flex-wrap gap-2.5">
+          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#E9635E"></span>Severity: High (ออกเอกสารให้ลูกค้าไม่ได้ · การขายยังบันทึกได้)</span>
+          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#7FE3DE"></span>Est. fix time: 5 นาที (seed) · 15 นาที (update)</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="max-w-[900px] mx-auto px-6 sm:px-10">
+
+      <!-- ========== 1 SYMPTOM ========== -->
+      <section id="symptom" class="section pt-16 pb-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">1 — อาการ (Symptom)</div>
+        <h2 class="display text-3xl mb-6">Response ที่จะเห็น</h2>
+        <div class="edge mb-6"><div class="tag mb-1">ชื่อในเอกสารนี้</div><p class="text-[13px]"><span class="mono text-[12px]">erp.example.com</span> = โดเมน ERP ของลูกค้า · <span class="mono text-[12px]">&lt;home&gt;</span> = โฟลเดอร์ติดตั้ง ERP · <span class="mono text-[12px]">&lt;id&gt;</span> = uuid ของเอกสาร</p></div>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
+          เปิด DevTools → Network ตอนกดพิมพ์ ดู request <span class="mono text-[13px]">POST /api/finance-bc/v1/receipts/&lt;id&gt;/print</span>
+          (เอกสารอื่นจะเป็น BC ของมัน เช่น <span class="mono text-[13px]">sales-bc/v1/quotations/&lt;id&gt;/print</span> — ทุกตัวส่งต่อไป report-bc):
+        </p>
+        <div class="code p-5 mb-4">
+<pre><span class="c"># อาการ A — ไม่มีแถว document type / template</span>
+HTTP 404
+{ "errors": [{ "detail": "DocumentType with code 'receipt_slip' not found" }] }
+
+<span class="c"># อาการ B — โหลด HTML ของ template ไม่ได้</span>
+HTTP 503
+{ "errors": [{ "detail": "Failed to load the template HTML — the storage service is unavailable." }] }
+
+<span class="c"># log ของ report-bc ตอนอาการ B (erp logs report-bc) — ดูที่ cause</span>
+Failed to fetch print template HTML from storage  { attempts: 5, cause: "Error: unable to get local issuer certificate" }</pre>
+        </div>
+        <div class="rulebox" style="border-color:var(--signal)">
+          <div class="rc mb-1" style="color:var(--signal)">กับดัก: เปิด URL พิมพ์ในแท็บใหม่ = 404 อีกแบบ</div>
+          <p class="text-[13.5px]" style="color:var(--ink-soft)">
+            endpoint พิมพ์เป็น <b>POST</b> · วาง URL ลงแถบที่อยู่ = GET → <span class="mono text-[12px]">Cannot GET …/print</span> 404 ซึ่ง<b>ไม่ใช่</b>อาการ A ·
+            ดู method ใน Network tab เสมอ (เคยวินิจฉัยผิดเพราะเรื่องนี้มาแล้ว)
+          </p>
+        </div>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 2 IMPACT ========== -->
+      <section id="impact" class="section py-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">2 — ผลกระทบ (Impact)</div>
+        <h2 class="display text-3xl mb-6">พิมพ์ไม่ได้ทุกใบ — ข้อมูลไม่เสีย</h2>
+        <div class="grid sm:grid-cols-3 gap-5">
+          <div class="card p-6">
+            <div class="mono text-[11px] text-[var(--muted)] mb-2">SCOPE</div>
+            <h3 class="font-semibold mb-2 text-[15px]">A: เฉพาะ code ที่ไม่มีแถว · B: ทุกเอกสาร</h3>
+            <p class="text-sm text-[var(--ink-soft)] leading-relaxed">เครื่องที่ติดตั้งใหม่จะเป็น A ทุก code (ตารางว่าง) · B กระทบทุกการพิมพ์และหน้าแก้ template ใน admin</p>
+          </div>
+          <div class="card p-6">
+            <div class="mono text-[11px] text-[var(--muted)] mb-2">SEVERITY</div>
+            <h3 class="font-semibold mb-2 text-[15px]">High</h3>
+            <p class="text-sm text-[var(--ink-soft)] leading-relaxed">หน้าร้านขายและบันทึกได้ แต่ให้ใบเสร็จ / ใบกำกับภาษีลูกค้าไม่ได้</p>
+          </div>
+          <div class="card p-6">
+            <div class="mono text-[11px] text-[var(--muted)] mb-2">DATA SAFETY</div>
+            <h3 class="font-semibold mb-2 text-[15px]">เอกสารบันทึกครบ</h3>
+            <p class="text-sm text-[var(--ink-soft)] leading-relaxed">การพิมพ์ล้มก่อนเขียน <span class="mono text-[12px]">document_prints</span> — พิมพ์ย้อนหลังได้เมื่อแก้แล้ว ใบแรกยังเป็น "ต้นฉบับ"</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 3 DIAGNOSIS ========== -->
+      <section id="diagnosis" class="section py-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">3 — วินิจฉัย (Diagnosis)</div>
+        <h2 class="display text-3xl mb-6">ดู status + ข้อความ แล้วไปข้อที่ตรง</h2>
+
+        <div class="card overflow-hidden mb-8">
+          <div class="overflow-x-auto">
+            <table class="d">
+              <thead><tr><th>status · ข้อความ</th><th>หมายถึง</th><th>ไป</th></tr></thead>
+              <tbody>
+                <tr><td>404 <span class="mono text-[12px]">DocumentType with code '…' not found</span></td><td>ไม่มีแถวใน <span class="mono text-[12px]">document_types</span></td><td>§5 ข้อ 1</td></tr>
+                <tr><td>404 <span class="mono text-[12px]">Cannot GET …/print</span></td><td>เรียกผิด method (GET)</td><td>ใช้ปุ่มในแอป / POST</td></tr>
+                <tr><td>503 <span class="mono text-[12px]">Failed to load the template HTML — the storage service is unavailable</span></td><td>release เก่า: report-bc fetch presigned URL ผ่าน HTTPS เอง</td><td>§5 ข้อ 2</td></tr>
+                <tr><td>503 <span class="mono text-[12px]">… the stored file is missing</span></td><td>release ใหม่: แถวชี้ไปไฟล์ที่ไม่มีใน RustFS</td><td>§5 ข้อ 3</td></tr>
+                <tr><td>503 <span class="mono text-[12px]">Failed to read the file — the storage service is unavailable</span></td><td>storage BC / RustFS ไม่ตอบ</td><td>§5 ข้อ 4</td></tr>
+                <tr><td>5xx จาก Gotenberg / PDF ว่าง</td><td>Gotenberg (WSL) ไม่ทำงาน</td><td>§5 ข้อ 4</td></tr>
+                <tr><td>403</td><td>role ไม่มีสิทธิ์พิมพ์</td><td>IAM → policy ของ role</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="sn">1</span>
+          <h3 class="font-semibold text-[16px] mb-2">(อาการ A) นับแถวใน erp_report</h3>
+          <div class="code p-5">
+<pre><span class="c"># ค่าเชื่อมต่อดูได้จาก &lt;home&gt;\config\api.env (REPORT_DB_*)</span>
+&amp; <span class="s">'C:\Program Files\PostgreSQL\19\bin\psql.exe'</span> -h localhost -p &lt;REPORT_DB_PORT&gt; -U &lt;REPORT_DB_USERNAME&gt; -d erp_report -c `
+  <span class="s">"select (select count(*) from print_templates) templates, (select count(*) from document_types) types,
+          exists(select 1 from document_types where code='receipt_slip') has_slip;"</span></pre>
+          </div>
+          <p class="text-sm mt-3" style="color:var(--ink-soft)">ติดตั้งใหม่ = <span class="mono text-[12px]">0 | 0 | f</span> · ครบแล้ว = <span class="mono text-[12px]">39 | 39 | t</span> ·
+          หรือไม่ต้องใช้ psql: <span class="mono text-[12px]">erp seed-print --dry-run</span> บอกจำนวนที่มีและที่จะสร้าง (ไม่เขียนอะไร)</p>
+        </div>
+
+        <div class="step">
+          <span class="sn">2</span>
+          <h3 class="font-semibold text-[16px] mb-2">(อาการ B) ดู cause ใน log + release ที่รันอยู่</h3>
+          <div class="code p-5">
+<pre>cd &lt;home&gt;
+.\erp.cmd logs report-bc                                     <span class="c"># หา "Failed to fetch print template" → cause</span>
+Get-Content &lt;home&gt;\current\VERSION.json | Select-String <span class="s">'"version"|"commit"'</span></pre>
+          </div>
+          <div class="rulebox mt-3" style="border-color:var(--signal)">
+            <div class="rc mb-1" style="color:var(--signal)">cause = unable to get local issuer certificate + release ก่อน 2026.12.13-2303 → ใช่อาการ B</div>
+            <p class="text-[13.5px]" style="color:var(--ink-soft)">
+              release ที่มีตัวแก้คือ erp-api commit <span class="mono text-[12px]">0293807</span> ขึ้นไป (ชื่อ release มี <span class="mono text-[12px]">-0293807-</span> หรือใหม่กว่า) ·
+              cause อื่นที่อาจเห็น: <span class="mono text-[12px]">ECONNREFUSED</span> (RustFS ไม่รัน), <span class="mono text-[12px]">ENOTFOUND</span> (โดเมนของ public endpoint resolve ไม่ได้บนเครื่อง server)
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 4 ROOT CAUSE ========== -->
+      <section id="rootcause" class="section py-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">4 — สาเหตุ (Root Cause)</div>
+        <h2 class="display text-3xl mb-6">A: ไม่มี seed · B: server ไปโหลดไฟล์ผ่านประตูหน้าบ้าน</h2>
+
+        <div class="diagram mb-8">
+<pre class="mermaid">
+sequenceDiagram
+    participant UI as Web (กดพิมพ์)
+    participant FIN as finance-bc
+    participant REP as report-bc
+    participant ST as storage BC
+    participant S3 as RustFS (127.0.0.1:9000)
+    participant GOT as Gotenberg
+    UI->>FIN: POST /receipts/ID/print
+    FIN->>REP: RPC report.printDocument (code = receipt_slip)
+    REP->>REP: DocumentTypesService.findByCode
+    Note over REP: A — ไม่มีแถว → 404
+    REP->>ST: RPC storage.getObject (release ใหม่)
+    ST->>S3: GetObject ผ่าน endpoint ภายใน
+    S3-->>REP: HTML
+    Note over REP,S3: B (release เก่า) — ขอ presigned URL แล้ว fetch เอง<br/>ผ่าน https public edge (Caddy tls internal)<br/>Node ไม่เชื่อ CA ภายใน → 503
+    REP->>GOT: HTML → PDF
+    GOT-->>UI: PDF (ผ่าน signed URL ให้ browser)
+</pre>
+        </div>
+
+        <div class="rulebox mb-5">
+          <div class="rc mb-1">A — print_templates / document_types ไม่มี migration seed</div>
+          <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
+            HTML ของ template เก็บใน object storage (RustFS) ไม่ใช่ Postgres — migration เข้าไม่ถึง จึงไม่มีใคร seed ให้ ·
+            เครื่องติดตั้งใหม่ตารางว่าง → พิมพ์ทุก code ได้ 404 · <span class="mono text-[12px]">code</span> ของ template = <span class="mono text-[12px]">code</span> ของ document type
+            (ใบเสร็จ POS ใช้ <span class="mono text-[12px]">receipt_slip</span> เพราะหน้าร้าน default เป็น slip · A4 ใช้ <span class="mono text-[12px]">receipt_full_tax_invoice</span> ฯลฯ) · มีทั้งหมด 39 code ใน
+            <span class="mono text-[12px]">erp-api scripts/print-templates/manifest.json</span>
+          </p>
+        </div>
+        <div class="rulebox">
+          <div class="rc mb-1">B — presigned URL ถูกเซ็นด้วย public origin</div>
+          <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
+            presigned URL เซ็นด้วย <span class="mono text-[12px]">STORAGE_S3_PUBLIC_ENDPOINT</span> (<span class="mono text-[12px]">https://erp.example.com:9443</span>) และ SigV4 เซ็น host ไปด้วย จึงเปลี่ยนไปชี้ endpoint ภายในไม่ได้ ·
+            บน on-premise public edge คือ Caddy <span class="mono text-[12px]">tls internal</span> — cert ออกโดย CA ภายในที่ Node <b>ไม่อ่านจาก Windows trust store</b>
+            → <span class="mono text-[12px]">unable to get local issuer certificate</span> ทุกครั้ง · บน cloud ไม่เจอเพราะ edge ใช้ cert สาธารณะ ·
+            logo บริษัทเป็นบั๊กเดียวกันแต่เงียบกว่า (PDF ออกมาไม่มี logo) · แก้ที่ erp-api <span class="mono text-[12px]">3a0089a</span>: RPC <span class="mono text-[12px]">storage.getObject</span>
+            ให้ storage อ่านผ่าน S3 client ภายใน — presigned URL เหลือไว้ส่ง browser อย่างเดียว
+          </p>
+        </div>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 5 FIX ========== -->
+      <section id="fix" class="section py-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">5 — การแก้ไข (Fix)</div>
+        <h2 class="display text-3xl mb-6">ตามอาการ</h2>
+
+        <div class="step">
+          <span class="sn">1</span>
+          <h3 class="font-semibold text-[16px] mb-2">อาการ A — <span class="mono text-[13px]">erp seed-print</span></h3>
+          <p class="text-sm mb-3" style="color:var(--ink-soft)">มีใน release ตั้งแต่ <span class="mono text-[12px]">2026.12.14-0056</span> · ถามรหัสของ user (ค่าเริ่มต้น superadmin) · ยิงผ่าน Caddy ภายใน <span class="mono text-[12px]">http://127.0.0.1:8080</span> ไม่ต้องยุ่งกับ TLS · code ที่มีแล้วไม่ถูกแก้ จึงรันซ้ำได้ · <span class="mono text-[12px]">erp finish</span> รันให้เองหลังตั้งรหัส superadmin</p>
+          <div class="code p-5">
+<pre>cd &lt;home&gt;
+.\erp.cmd seed-print --dry-run          <span class="c"># ดูก่อนว่าจะสร้างอะไร</span>
+.\erp.cmd seed-print                    <span class="c"># → templates: 39 created … · 0 failed</span>
+.\erp.cmd seed-print --only=receipt_slip,receipt_full_tax_invoice   <span class="c"># เฉพาะบาง code</span></pre>
+          </div>
+          <p class="text-sm mt-3 mb-3" style="color:var(--ink-soft)"><b>release เก่ากว่านั้น</b> (ไม่มีคำสั่งนี้): รันสคริปต์จาก clone ของ erp-api ด้วยมือ — ใส่รหัสเฉพาะใน env ของหน้าต่างนั้น</p>
+          <div class="code p-5">
+<pre>$env:ERP_API = <span class="s">'http://127.0.0.1:8080'</span>; $env:ERP_USERNAME = <span class="s">'superadmin'</span>
+$env:ERP_PASSWORD = Read-Host -MaskInput <span class="s">'password'</span>     <span class="c"># PowerShell 7 · 5.1: ใช้ -AsSecureString แล้วแปลง</span>
+node &lt;erp-api&gt;\scripts\print-templates\seed-print-templates.mjs
+Remove-Item Env:ERP_PASSWORD</pre>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="sn">2</span>
+          <h3 class="font-semibold text-[16px] mb-2">อาการ B — update เป็น release ที่มีตัวแก้</h3>
+          <div class="code p-5">
+<pre>.\erp.cmd update --tag &lt;release ที่มี -0293807- หรือใหม่กว่า&gt;    <span class="c"># ถ้าล้ม → Runbook 07</span></pre>
+          </div>
+          <p class="text-sm mt-3 mb-3" style="color:var(--ink-soft)"><b>แก้ชั่วคราวระหว่างรอ update</b>: ให้ Node เชื่อ CA ของ Caddy — installer ตั้งแต่ commit <span class="mono text-[12px]">037b255</span> ใส่ <span class="mono text-[12px]">NODE_EXTRA_CA_CERTS</span> ให้ทุก API ใน <span class="mono text-[12px]">ecosystem.config.cjs</span> แล้ว · เช็คว่ามี แล้ว restart (Node อ่านค่านี้ตอนเริ่มเท่านั้น):</p>
+          <div class="code p-5">
+<pre>Select-String &lt;home&gt;\ecosystem.config.cjs -Pattern NODE_EXTRA_CA_CERTS     <span class="c"># ควรมีหนึ่งบรรทัดต่อ API</span>
+Test-Path &lt;home&gt;\caddy-data\caddy\pki\authorities\local\root.crt          <span class="c"># CA ต้องมีอยู่จริง</span>
+.\erp.cmd restart</pre>
+          </div>
+          <p class="text-sm mt-3" style="color:var(--ink-soft)">installer เก่ากว่านั้นไม่มีบรรทัดนี้ — การแก้ ecosystem ด้วยมือจะถูกเขียนทับทุก <span class="mono text-[12px]">erp start</span> · ทางถาวรคือ update</p>
+        </div>
+
+        <div class="step">
+          <span class="sn">3</span>
+          <h3 class="font-semibold text-[16px] mb-2"><span class="mono text-[13px]">the stored file is missing</span> — แถวมี แต่ไฟล์ใน RustFS หาย</h3>
+          <p class="text-sm" style="color:var(--ink-soft)">กู้ RustFS จาก backup (<span class="mono text-[12px]">rustfs-data.tar.gz</span> — Runbook 08) · หรือถ้าไม่มี backup: อัปโหลด HTML ใหม่ทับผ่านหน้าแก้ template ใน admin (<span class="mono text-[12px]">PUT /print-templates/:id</span>) — <span class="mono text-[12px]">seed-print</span> ไม่ทับแถวที่มีอยู่ จึงช่วยเคสนี้ไม่ได้</p>
+        </div>
+
+        <div class="step">
+          <span class="sn">4</span>
+          <h3 class="font-semibold text-[16px] mb-2">storage / RustFS / Gotenberg ไม่ตอบ</h3>
+          <div class="code p-5">
+<pre>.\erp.cmd status                                         <span class="c"># S3 storage, Gotenberg, storage :3008 ต้องไม่ fail</span>
+wsl -d erp-infra -e docker ps --format <span class="s">'{{.Names}} {{.Status}}'</span>   <span class="c"># erp-rustfs, erp-gotenberg ต้อง Up</span>
+wsl -d erp-infra -e docker start erp-rustfs erp-gotenberg</pre>
+          </div>
+        </div>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 6 VERIFY ========== -->
+      <section id="verify" class="section py-4 pb-20">
+        <div class="eyebrow text-[var(--accent)] mb-3">6 — ยืนยัน + ป้องกัน (Verify / Prevent)</div>
+        <h2 class="display text-3xl mb-6">ทดสอบแบบอ่านอย่างเดียว — อย่าเทสด้วยการพิมพ์ใบจริง</h2>
+
+        <div class="rulebox mb-6" style="border-color:var(--signal)">
+          <div class="rc mb-1" style="color:var(--signal)">การพิมพ์ทุกครั้งเป็นหลักฐานทางบัญชีที่ลบไม่ได้</div>
+          <p class="text-[13.5px]" style="color:var(--ink-soft)">
+            พิมพ์ใบเสร็จจริงหนึ่งครั้ง = แถวใน <span class="mono text-[12px]">document_prints</span> + เลขสำเนาเพิ่ม (ใบถัดไปจะพิมพ์คำว่า "สำเนา") ·
+            บน production ให้ทดสอบด้วย endpoint ที่อ่านอย่างเดียวข้างล่าง · ถ้าจำเป็นต้องพิมพ์ใบจริง ให้แจ้งฝ่ายบัญชีว่าใบไหนพิมพ์เพื่อทดสอบ
+          </p>
+        </div>
+
+        <div class="step">
+          <span class="sn">1</span>
+          <h3 class="font-semibold text-[16px] mb-2"><span class="mono text-[13px]">GET /print-templates/:id</span> ผ่านโค้ดอ่าน template ตัวเดียวกับตอนพิมพ์</h3>
+          <p class="text-sm mb-3" style="color:var(--ink-soft)">บันทึกเป็น <span class="mono text-[12px]">read-templates.mjs</span> แล้ว <span class="mono text-[12px]">node read-templates.mjs superadmin '&lt;password&gt;'</span> (ลบไฟล์ทิ้งหลังใช้):</p>
+          <div class="code p-5">
+<pre><span class="k">const</span> base = <span class="s">'http://127.0.0.1:8080'</span>;   <span class="c">// Caddy ภายใน — ไม่ต้องใช้ TLS</span>
+<span class="k">const</span> [username, password] = process.argv.slice(2);
+<span class="k">const</span> login = <span class="k">await</span> (<span class="k">await</span> fetch(<span class="s">`${base}/auth/v1/auth/login`</span>, {
+  method: <span class="s">'POST'</span>, headers: { <span class="s">'content-type'</span>: <span class="s">'application/json'</span> }, body: JSON.stringify({ username, password }),
+})).json();
+<span class="k">const</span> auth = { authorization: <span class="s">`Bearer ${login.data.attributes.access_token}`</span> };
+<span class="k">const</span> list = <span class="k">await</span> (<span class="k">await</span> fetch(<span class="s">`${base}/report-bc/v1/print-templates?limit=100`</span>, { headers: auth })).json();
+<span class="k">for</span> (<span class="k">const</span> row <span class="k">of</span> list.data.filter((r) =&gt; [<span class="s">'receipt_slip'</span>, <span class="s">'receipt_full_tax_invoice'</span>].includes(r.attributes.code))) {
+  <span class="k">const</span> res = <span class="k">await</span> fetch(<span class="s">`${base}/report-bc/v1/print-templates/${row.id}`</span>, { headers: auth });
+  <span class="k">const</span> html = (<span class="k">await</span> res.json()).data?.attributes?.html_content ?? <span class="s">''</span>;
+  console.log(row.attributes.code, res.status, html.length);
+}</pre>
+          </div>
+          <div class="rulebox ok mt-3">
+            <div class="rc mb-1">ผลที่ต้องได้ (เคสจริงหลังแก้)</div>
+            <p class="text-[13.5px]" style="color:var(--ink-soft)"><span class="mono text-[12px]">receipt_full_tax_invoice 200 16395</span> · <span class="mono text-[12px]">receipt_slip 200 12857</span> — 200 + HTML ยาว = ทั้ง document type, template และ storage ใช้ได้</p>
+          </div>
+        </div>
+
+        <div class="rulebox mt-8">
+          <div class="rc mb-1">ป้องกัน</div>
+          <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
+            ติดตั้งเครื่องใหม่: รัน <span class="mono text-[12px]">erp finish</span> (seed ให้) หรือ <span class="mono text-[12px]">erp seed-print</span> ก่อนส่งมอบ ·
+            เพิ่ม document type ใหม่ใน erp-api ต้องเพิ่มแถวใน <span class="mono text-[12px]">manifest.json</span> ด้วย · โค้ดฝั่ง server ห้าม <span class="mono text-[12px]">fetch()</span> presigned URL —
+            ใช้ <span class="mono text-[12px]">StorageObjectService.readObject()</span> (<a href="backend-convention.html#files" class="underline" style="color:var(--accent)">backend-convention §14</a>,
+            <a href="handoff/HANDOFF-Feature.md" class="underline" style="color:var(--accent)">HANDOFF-Feature §4 ข้อ 35</a>)
+          </p>
+        </div>
+      </section>
+
+      <!-- FOOTER -->
+      <erp-footer
+        line1="ERP SYSTEM · RUNBOOK · PRINT FAILS (404 / 503)"
+        line2="erp seed-print · storage.getObject (erp-api 3a0089a) · verified 2026-12-13">
+      </erp-footer>
+
+    </div>
+  </main>
+</div>
+
+<script>
+  const links = [...document.querySelectorAll('#nav .navlink')];
+  const map = new Map(links.map(l => [l.getAttribute('href').slice(1), l]));
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        links.forEach(l => l.classList.remove('active'));
+        const link = map.get(e.target.id);
+        if (link) link.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+  document.querySelectorAll('section[id]').forEach(s => obs.observe(s));
+</script>
+
+</body>
+</html>

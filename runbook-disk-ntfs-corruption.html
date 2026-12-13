@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<script>
+(function(){try{var t=localStorage.getItem('erp-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();
+</script>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Runbook: ฮาร์ดดิสก์ / NTFS เสีย บนเครื่อง ERP — ERP</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@12.0.0/dist/mermaid.min.js"></script>
+<script src="mermaid-init.js" defer></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="components.js" defer></script>
+<script src="theme-toggle.js" defer></script>
+</head>
+<body>
+
+<erp-docnav></erp-docnav>
+
+<div class="flex min-h-screen">
+
+  <!-- ============ SIDEBAR ============ -->
+  <erp-sidebar badge="R" title="Runbook" subtitle="DISK · NTFS CORRUPTION" width="280">
+    <nav slot="nav">
+      <a href="#symptom"    class="navlink"><span class="n">1</span> อาการ</a>
+      <a href="#impact"     class="navlink"><span class="n">2</span> ผลกระทบ</a>
+      <a href="#diagnosis"  class="navlink"><span class="n">3</span> วินิจฉัย</a>
+      <a href="#rootcause"  class="navlink"><span class="n">4</span> สาเหตุ</a>
+      <a href="#fix"        class="navlink"><span class="n">5</span> การแก้ไข</a>
+      <a href="#verify"     class="navlink"><span class="n">6</span> ยืนยัน + ป้องกัน</a>
+    </nav>
+    <div slot="footnote">
+      <a href="runbook.html" class="mono text-[10px] leading-relaxed text-[#7FE3DE] hover:text-white transition-colors">← กลับสู่ Runbook Index</a>
+    </div>
+  </erp-sidebar>
+
+  <!-- ============ MAIN ============ -->
+  <main class="flex-1 min-w-0">
+
+    <!-- HERO -->
+    <header class="blueprint-bg text-white relative overflow-hidden">
+      <div class="absolute inset-0" style="background:radial-gradient(120% 90% at 85% -10%, rgba(10,162,160,.28), transparent 55%);"></div>
+      <div class="relative max-w-[900px] mx-auto px-6 sm:px-10 py-16 sm:py-20">
+        <a href="runbook.html" class="inline-flex items-center gap-2 mono text-[11px] text-[#9FB0C6] hover:text-white transition-colors mb-6">
+          ← กลับสู่ Runbook Index
+        </a>
+        <div class="eyebrow text-[#7FE3DE] mb-5">Runbook · ERP บนเครื่องลูกค้า (on-premise)</div>
+        <h1 class="display text-3xl sm:text-[42px] leading-[1.15] max-w-3xl">
+          ฮาร์ดดิสก์ / NTFS เสีย<br>
+          <span class="text-[#7FE3DE]">บนเครื่อง ERP (Windows)</span>
+        </h1>
+        <p class="mt-6 text-[#C6D4EA] text-[15.5px] max-w-2xl leading-relaxed">
+          Event Viewer ขึ้น <span class="mono text-[13px] text-white">Ntfs Event 55 — MFT contains a corrupted file record</span>
+          · ไฟล์บางตัวเปิดไม่ได้แบบสุ่ม (Node/pnpm ได้ <span class="mono text-[13px] text-white">UNKNOWN: unknown error</span>)
+          · volume ขึ้น <span class="mono text-[13px] text-white">HealthStatus: Warning</span>
+        </p>
+        <div class="mt-9 flex flex-wrap gap-2.5">
+          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#E9635E"></span>Severity: Critical ถ้า DB อยู่ไดรฟ์นั้น · High ถ้าไม่</span>
+          <span class="chip !bg-white/10 !border-white/15 !text-white"><span class="dot" style="background:#7FE3DE"></span>Backup: ~5 นาที · chkdsk: 10 นาที – หลายชั่วโมง</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="max-w-[900px] mx-auto px-6 sm:px-10">
+
+      <!-- ========== 1 SYMPTOM ========== -->
+      <section id="symptom" class="section pt-16 pb-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">1 — อาการ (Symptom)</div>
+        <h2 class="display text-3xl mb-6">สิ่งที่เห็น — มักเห็นจากอาการอื่นก่อน</h2>
+        <div class="edge mb-6"><div class="tag mb-1">path ในเอกสารนี้</div><p class="text-[13px]"><span class="mono text-[12px]">&lt;home&gt;</span> = โฟลเดอร์ติดตั้ง ERP (เช่น <span class="mono text-[12px]">D:\erp</span>) · <span class="mono text-[12px]">D:</span> = ไดรฟ์ที่เสียในเคสตัวอย่าง — แทนด้วยไดรฟ์ของคุณ</p></div>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
+          ระบบไฟล์เสียไม่ค่อยประกาศตัวเอง — คนมักมาถึงหน้านี้จากอาการอื่น เช่น
+          <a href="runbook-erp-update-fails.html" class="underline" style="color:var(--accent)">erp update ล้ม (Runbook 07)</a>,
+          ไฟล์ใน <span class="mono text-[13px]">node_modules</span> หายไปเอง, หรือ service ล้มตอน start ด้วย error อ่านไฟล์
+        </p>
+        <div class="code p-5 mb-4">
+<pre><span class="c"># Event Viewer → Windows Logs → System · Source: Ntfs · Event ID 55 (ขึ้นเป็นชุด หลายสิบ–หลายพันรายการ)</span>
+A corruption was discovered in the file system structure on volume D:.
+The Master File Table (MFT) contains a corrupted file record.
+The file reference number is 0x10000000893bb.  The name of the file is "&lt;unable to determine file name&gt;".
+
+<span class="c"># Node / pnpm</span>
+ERR_PNPM_UNKNOWN  UNKNOWN: unknown error, stat 'D:\.pnpm-store\v11\files\4e\7c64…'
+
+<span class="c"># PowerShell — ไฟล์ที่ "มี" แต่เปิดไม่ได้</span>
+Get-Item : Cannot find path '…' because it does not exist.
+The file or directory is corrupted and unreadable.</pre>
+        </div>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 2 IMPACT ========== -->
+      <section id="impact" class="section py-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">2 — ผลกระทบ (Impact)</div>
+        <h2 class="display text-3xl mb-6">ขึ้นกับว่าอะไรของ ERP อยู่บนไดรฟ์นั้น</h2>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
+          ERP บนเครื่องลูกค้ากระจายอยู่หลายที่ — <b>หาให้ครบก่อนตัดสินใจ</b> (คำสั่งอยู่ใน §3 ข้อ 3) · ตารางนี้คือเคสจริง:
+        </p>
+        <div class="card overflow-hidden mb-6">
+          <div class="overflow-x-auto">
+            <table class="d">
+              <thead><tr><th>ข้อมูล</th><th>อยู่ที่</th><th>ถ้าหาย</th><th>ต้อง backup?</th></tr></thead>
+              <tbody>
+                <tr><td>PostgreSQL 7 DB (<span class="mono text-[12px]">erp_auth</span> … <span class="mono text-[12px]">erp_report</span>)</td><td>data dir ของ service PostgreSQL</td><td><b>ข้อมูลธุรกิจทั้งหมด</b></td><td><b>ใช่ — ก่อนอย่างอื่น</b></td></tr>
+                <tr><td>RustFS (template HTML, logo, PDF ที่พิมพ์แล้ว)</td><td>docker volume ใน WSL distro <span class="mono text-[12px]">erp-infra</span> (ไฟล์ <span class="mono text-[12px]">ext4.vhdx</span>)</td><td>พิมพ์ไม่ได้ · PDF เก่าหาย</td><td>ใช่</td></tr>
+                <tr><td><span class="mono text-[12px]">&lt;home&gt;\config\</span> (api.env, erp.env, console.token)</td><td>&lt;home&gt;</td><td>รหัส DB / ค่าทั้งหมดต้องตั้งใหม่</td><td>ใช่ (มีความลับ)</td></tr>
+                <tr><td><span class="mono text-[12px]">&lt;home&gt;\caddy-data\</span> (root CA ของ Caddy)</td><td>&lt;home&gt;</td><td><b>ทุก PC ลูกค้าต้อง trust cert ใหม่</b></td><td>ใช่</td></tr>
+                <tr><td><span class="mono text-[12px]">&lt;home&gt;\backups\</span></td><td>&lt;home&gt; (หรือ <span class="mono text-[12px]">BACKUP_DIR</span>)</td><td>backup เก่า</td><td>ใช่</td></tr>
+                <tr><td><span class="mono text-[12px]">releases\</span>, <span class="mono text-[12px]">uploads\*.tar.gz</span>, <span class="mono text-[12px]">.pnpm-store</span></td><td>&lt;home&gt; / ไดรฟ์เดียวกัน</td><td>โหลดใหม่จาก GitHub ได้</td><td>ไม่ต้อง</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="rulebox ok">
+          <div class="rc mb-1">เคสจริง 2026-12-13: DB กับ RustFS อยู่ C: (SSD คนละลูก) — ERP ยังใช้งานได้ตลอด</div>
+          <p class="text-[13.5px]" style="color:var(--ink-soft)">ไดรฟ์ที่เสียมีแค่ <span class="mono text-[12px]">&lt;home&gt;</span> + pnpm store → ผลกระทบคือ update ไม่ได้ + เสี่ยง config/CA หาย ไม่ใช่ข้อมูลธุรกิจ</p>
+        </div>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 3 DIAGNOSIS ========== -->
+      <section id="diagnosis" class="section py-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">3 — วินิจฉัย (Diagnosis)</div>
+        <h2 class="display text-3xl mb-6">ไดรฟ์ไหน · ดิสก์ลูกไหน · อะไรอยู่บนนั้น</h2>
+
+        <div class="step">
+          <span class="sn">1</span>
+          <h3 class="font-semibold text-[16px] mb-2">นับ Event 55 ต่อไดรฟ์ + สถานะ volume</h3>
+          <div class="code p-5">
+<pre>Get-WinEvent -FilterHashtable @{LogName=<span class="s">'System'</span>; ProviderName=<span class="s">'Ntfs'</span>; Id=55; StartTime=(Get-Date).AddDays(-7)} |
+  ForEach-Object { <span class="k">if</span> ($_.Message -match <span class="s">'volume (\w):'</span>) { $Matches[1] } } | Group-Object | Select Name, Count
+
+Get-Volume | Select DriveLetter, FileSystem, HealthStatus,
+  @{n=<span class="s">'SizeGB'</span>;e={[math]::Round($_.Size/1GB)}}, @{n=<span class="s">'FreeGB'</span>;e={[math]::Round($_.SizeRemaining/1GB)}}</pre>
+          </div>
+          <p class="text-sm mt-3" style="color:var(--ink-soft)">เคสจริง: <span class="mono text-[12px]">D  1939</span> · D: <span class="mono text-[12px]">Warning</span> · C:, E: <span class="mono text-[12px]">Healthy</span> · Event ใหม่ขึ้นระหว่างกำลังเขียนไฟล์ = ยังลามอยู่</p>
+        </div>
+
+        <div class="step">
+          <span class="sn">2</span>
+          <h3 class="font-semibold text-[16px] mb-2">ไดรฟ์ไหนอยู่ดิสก์ลูกเดียวกัน + สุขภาพฮาร์ดแวร์</h3>
+          <div class="code p-5">
+<pre>Get-Partition | Where DriveLetter | Select DriveLetter, DiskNumber
+Get-PhysicalDisk | Select DeviceId, FriendlyName, MediaType, BusType, HealthStatus,
+  @{n=<span class="s">'GB'</span>;e={[math]::Round($_.Size/1GB)}}
+
+<span class="c"># ต้องใช้ PowerShell แบบ Administrator — ตัวนับ error ของดิสก์ (SMART บางส่วน)</span>
+Get-PhysicalDisk | Get-StorageReliabilityCounter |
+  Select DeviceId, ReadErrorsUncorrected, WriteErrorsUncorrected, Temperature, PowerOnHours</pre>
+          </div>
+          <div class="rulebox mt-3" style="border-color:var(--signal)">
+            <div class="rc mb-1" style="color:var(--signal)">HealthStatus ของดิสก์ = Healthy ไม่ได้แปลว่าดิสก์ดี</div>
+            <p class="text-[13.5px]" style="color:var(--ink-soft)">
+              ค่านี้หยาบมาก (เคสจริง HDD ขึ้น Healthy ทั้งที่ D: มี Event 55 เป็นพัน) · ดู <span class="mono text-[12px]">ReadErrorsUncorrected</span>
+              หรือใช้ CrystalDiskInfo ดู Reallocated / Pending Sector · ถ้ามีค่า &gt; 0 = ฮาร์ดแวร์เริ่มเสีย เตรียมเปลี่ยนดิสก์
+            </p>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="sn">3</span>
+          <h3 class="font-semibold text-[16px] mb-2">หาว่าข้อมูล ERP แต่ละชิ้นอยู่ไดรฟ์ไหน</h3>
+          <div class="code p-5">
+<pre><span class="c"># PostgreSQL — data dir อยู่หลัง -D</span>
+Get-CimInstance Win32_Service | Where Name -match <span class="s">'postgres'</span> | Select Name, PathName
+
+<span class="c"># S3 (RustFS) — port 9000 เป็นของ wslrelay = อยู่ใน WSL · หาที่เก็บ vhdx ของ distro</span>
+Get-ChildItem HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss | Get-ItemProperty | Select DistributionName, BasePath
+wsl -d erp-infra -e sh -c <span class="s">"docker inspect erp-rustfs --format '{{range .Mounts}}{{.Name}} -> {{.Destination}}{{println}}{{end}}'"</span>
+
+<span class="c"># installer home + pnpm store</span>
+Get-Content &lt;home&gt;\config\erp.env | Select-String <span class="s">'PNPM_STORE_DIR|BACKUP_DIR'</span></pre>
+          </div>
+        </div>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 4 ROOT CAUSE ========== -->
+      <section id="rootcause" class="section py-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">4 — สาเหตุ (Root Cause)</div>
+        <h2 class="display text-3xl mb-6">metadata ของระบบไฟล์เสีย — จากไฟดับ หรือดิสก์เสื่อม</h2>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-6 leading-[1.85]">
+          MFT คือสารบัญของ NTFS — ทุกไฟล์มีระเบียนหนึ่งในนั้น · ระเบียนที่เสียทำให้ไฟล์ "มีชื่อแต่เปิดไม่ได้" หรือหายไปจากสารบัญ
+          สาเหตุที่พบบ่อยมีสองกลุ่ม ซึ่ง<b>แก้คนละแบบ</b>:
+        </p>
+        <div class="grid sm:grid-cols-2 gap-5 mb-6">
+          <div class="card p-6">
+            <div class="mono text-[11px] text-[var(--muted)] mb-2">ระบบไฟล์เสีย (ดิสก์ปกติ)</div>
+            <h3 class="font-semibold mb-2 text-[15px]">ไฟดับ / ปิดเครื่องไม่ปกติ ขณะเขียน</h3>
+            <p class="text-sm text-[var(--ink-soft)] leading-relaxed"><span class="mono text-[12px]">chkdsk /f</span> ซ่อมแล้วจบ · Event 55 ไม่กลับมาอีก · ป้องกันด้วย UPS</p>
+          </div>
+          <div class="card p-6">
+            <div class="mono text-[11px] text-[var(--muted)] mb-2">ดิสก์เสื่อม (ฮาร์ดแวร์)</div>
+            <h3 class="font-semibold mb-2 text-[15px]">sector เสีย — มักเป็น HDD อายุมาก</h3>
+            <p class="text-sm text-[var(--ink-soft)] leading-relaxed">chkdsk ช่วยได้ชั่วคราว · Event 55 กลับมาใหม่ · <b>ต้องเปลี่ยนดิสก์</b> และย้าย ERP ออก (ไม่ใช่ไป partition อื่นของดิสก์ลูกเดิม)</p>
+          </div>
+        </div>
+        <div class="rulebox">
+          <div class="rc mb-1">ทำไมอาการโผล่ที่ pnpm / update ก่อน</div>
+          <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
+            update คืองานที่เขียน/อ่านไฟล์เล็กหลายหมื่นไฟล์ในครั้งเดียว (release ละ ~70,000 ไฟล์) — โอกาสชนระเบียนที่เสียสูงกว่างานปกติของ ERP มาก
+            ซึ่งแค่อ่านโค้ดที่โหลดไว้ใน memory แล้ว · ระบบที่รันอยู่จึงดูปกติจนถึงวันที่ต้อง update หรือ restart
+          </p>
+        </div>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 5 FIX ========== -->
+      <section id="fix" class="section py-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">5 — การแก้ไข (Fix)</div>
+        <h2 class="display text-3xl mb-6">Backup → หยุดเขียน → chkdsk → ตัดสินใจเรื่องดิสก์</h2>
+
+        <div class="step">
+          <span class="sn">1</span>
+          <h3 class="font-semibold text-[16px] mb-2">Backup ไปดิสก์ลูกอื่น — ERP รันต่อได้ ไม่ต้องหยุด</h3>
+          <p class="text-sm mb-3" style="color:var(--ink-soft)">เขียนลงดิสก์ที่ดีเท่านั้น (ตัวอย่างใช้ <span class="mono text-[12px]">C:\erp-backup</span>) · <span class="mono text-[12px]">pg_dump</span> เป็น snapshot ในทรานแซกชัน ไม่ล็อกการใช้งาน · บันทึกเป็นไฟล์ <span class="mono text-[12px]">backup-erp.ps1</span> แล้วรันด้วย <span class="mono text-[12px]">powershell -ExecutionPolicy Bypass -File …</span></p>
+          <div class="code p-5">
+<pre>$Home_ = <span class="s">'&lt;home&gt;'</span>; $PgBin = <span class="s">'C:\Program Files\PostgreSQL\19\bin'</span>
+$Out = <span class="s">"C:\erp-backup\$(Get-Date -Format yyyyMMdd-HHmmss)"</span>
+New-Item -ItemType Directory -Force <span class="s">"$Out\db"</span>, <span class="s">"$Out\home"</span> | Out-Null
+
+<span class="c"># 1) PostgreSQL — ค่าเชื่อมต่อจาก config\api.env (ไม่พิมพ์รหัสออกจอ)</span>
+$e = @{}; Get-Content <span class="s">"$Home_\config\api.env"</span> | % { <span class="k">if</span> ($_ -match <span class="s">'^\s*([A-Z0-9_]+)\s*=\s*(.*)$'</span>) { $e[$Matches[1]] = $Matches[2].Trim(<span class="s">'"'</span>) } }
+<span class="k">foreach</span> ($bc <span class="k">in</span> <span class="s">'AUTH'</span>,<span class="s">'IAM'</span>,<span class="s">'INVENTORY'</span>,<span class="s">'SUPPLIER'</span>,<span class="s">'SALES'</span>,<span class="s">'FINANCE'</span>,<span class="s">'REPORT'</span>) {
+  $db = $e[<span class="s">"${bc}_DB_NAME"</span>]; $env:PGPASSWORD = $e[<span class="s">"${bc}_DB_PASSWORD"</span>]
+  &amp; <span class="s">"$PgBin\pg_dump.exe"</span> -h $e[<span class="s">"${bc}_DB_HOST"</span>] -p $e[<span class="s">"${bc}_DB_PORT"</span>] -U $e[<span class="s">"${bc}_DB_USERNAME"</span>] `
+      -d $db --format=custom --file <span class="s">"$Out\db\$db.dump"</span>
+  &amp; <span class="s">"$PgBin\pg_restore.exe"</span> --list <span class="s">"$Out\db\$db.dump"</span> | Out-Null   <span class="c"># ยืนยันว่าอ่านได้</span>
+}
+Remove-Item Env:PGPASSWORD
+
+<span class="c"># 2) RustFS — tar ใน WSL เขียนตรงลง C: (อย่า pipe binary ผ่าน PowerShell 5.1 — ไฟล์จะเสีย)</span>
+$w = <span class="s">"/mnt/c/erp-backup/$(Split-Path $Out -Leaf)/rustfs-data.tar.gz"</span>
+wsl -d erp-infra -u root -e sh -c <span class="s">"tar czf '$w' -C /var/lib/docker/volumes/erp-infra_rustfs-data/_data ."</span>
+
+<span class="c"># 3) installer home ที่โหลดใหม่ไม่ได้</span>
+<span class="k">foreach</span> ($d <span class="k">in</span> <span class="s">'config'</span>,<span class="s">'caddy-data'</span>,<span class="s">'caddy-config'</span>,<span class="s">'backups'</span>) {
+  robocopy <span class="s">"$Home_\$d"</span> <span class="s">"$Out\home\$d"</span> /E /R:1 /W:1 /NFL /NDL /NJH /NP | Out-Null   <span class="c"># exit 0–7 = สำเร็จ</span>
+}
+Copy-Item <span class="s">"$Home_\state.json"</span>, <span class="s">"$Home_\Caddyfile"</span>, <span class="s">"$Home_\erp-local-ca.crt"</span> <span class="s">"$Out\home\"</span></pre>
+          </div>
+          <p class="text-sm mt-3" style="color:var(--ink-soft)">เคสจริง: 52 ไฟล์ 10.5 MB ใน ~1 นาที · ไฟล์บนไดรฟ์ที่เสียบางตัวอาจคัดลอกไม่ได้ (robocopy exit ≥ 8) — DB กับ RustFS ยังครบถ้าอยู่ไดรฟ์อื่น ·
+          <b>backup มีรหัส DB — เก็บเป็นความลับ และคัดลอกออกนอกเครื่องอีกชุด</b> (ดิสก์ภายนอก) · <span class="mono text-[12px]">erp backup</span> ทำข้อ 1 ได้เหมือนกันแต่เขียนลง <span class="mono text-[12px]">BACKUP_DIR</span> ซึ่งค่าเริ่มต้นอยู่ใน &lt;home&gt; (ไดรฟ์ที่เสีย)</p>
+        </div>
+
+        <div class="step">
+          <span class="sn">2</span>
+          <h3 class="font-semibold text-[16px] mb-2">ลดการเขียนลงไดรฟ์นั้นจนกว่าจะซ่อม</h3>
+          <p class="text-sm" style="color:var(--ink-soft)">งดลบ/ล้าง <span class="mono text-[12px]">releases\</span> เอง · ถ้าจำเป็นต้อง update ก่อนซ่อม ให้ย้าย pnpm store ออกก่อน (<a href="runbook-erp-update-fails.html#fix" class="underline" style="color:var(--accent)">Runbook 07 §5</a>) — ยังเขียน release ลงไดรฟ์เดิมอยู่ จึงเป็นทางชั่วคราวเท่านั้น</p>
+        </div>
+
+        <div class="step">
+          <span class="sn">3</span>
+          <h3 class="font-semibold text-[16px] mb-2">chkdsk — PowerShell แบบ Administrator · นัดหยุดระบบ</h3>
+          <p class="text-sm mb-3" style="color:var(--ink-soft)">ถ้าโค้ด ERP อยู่บนไดรฟ์นั้น <span class="mono text-[12px]">/f</span> จะ dismount ไดรฟ์ — PM2 ทุก process ล้มกลางทาง จึงต้อง stop ก่อน · ไม่มีสิทธิ์ admin = <span class="mono text-[12px]">Access is denied</span> ทุกคำสั่ง</p>
+          <div class="code p-5">
+<pre>fsutil dirty query D:                <span class="c"># "is Dirty" = Windows รู้แล้วว่าต้องซ่อม</span>
+chkdsk D: /scan                      <span class="c"># สแกนออนไลน์ ไม่หยุดระบบ — ดูขนาดปัญหาก่อน</span>
+
+cd &lt;home&gt;
+.\erp.cmd stop                       <span class="c"># เริ่มหยุดระบบ</span>
+chkdsk D: /f /x                      <span class="c"># ซ่อม metadata (dismount ไดรฟ์)</span>
+<span class="c"># ถ้ารายงาน bad sectors หรือ error เยอะ: chkdsk D: /r  (อ่านทุก sector — HDD 1 TB ใช้หลายชั่วโมง)</span>
+.\erp.cmd start
+.\erp.cmd status</pre>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="sn">4</span>
+          <h3 class="font-semibold text-[16px] mb-2">ถ้าเป็นฮาร์ดแวร์ — ย้าย ERP ออกจากดิสก์ลูกนั้น</h3>
+          <p class="text-sm" style="color:var(--ink-soft)">สัญญาณ: Event 55 กลับมาหลัง chkdsk · <span class="mono text-[12px]">ReadErrorsUncorrected</span> &gt; 0 · chkdsk /r เจอ bad sector ·
+          ทางเลือก: ติดตั้ง ERP ใหม่บนดิสก์ที่ดี (<span class="mono text-[12px]">erp install &lt;release&gt; --home C:\erp</span>) แล้วคัดลอก <span class="mono text-[12px]">config\</span> + <span class="mono text-[12px]">caddy-data\</span> จาก backup มาไว้ก่อน start
+          (DB/RustFS ไม่ต้องย้ายถ้าอยู่ดิสก์อื่นอยู่แล้ว) · ห้ามย้ายไป <b>partition อื่นของดิสก์ลูกเดียวกัน</b></p>
+        </div>
+      </section>
+
+      <div class="rule my-14"></div>
+
+      <!-- ========== 6 VERIFY ========== -->
+      <section id="verify" class="section py-4 pb-20">
+        <div class="eyebrow text-[var(--accent)] mb-3">6 — ยืนยัน + ป้องกัน (Verify / Prevent)</div>
+        <h2 class="display text-3xl mb-6">ไดรฟ์กลับมา Healthy และไม่มี Event 55 ใหม่</h2>
+
+        <div class="step">
+          <span class="sn">1</span>
+          <h3 class="font-semibold text-[16px] mb-2">หลัง chkdsk</h3>
+          <div class="code p-5">
+<pre>Get-Volume -DriveLetter D | Select HealthStatus           <span class="c"># Healthy</span>
+fsutil dirty query D:                                     <span class="c"># is NOT Dirty</span>
+Get-WinEvent -FilterHashtable @{LogName=<span class="s">'System'</span>; ProviderName=<span class="s">'Ntfs'</span>; Id=55; StartTime=(Get-Date).AddHours(-1)} -EA SilentlyContinue |
+  Measure | Select Count                                  <span class="c"># 0 — แล้วเช็คซ้ำพรุ่งนี้</span></pre>
+          </div>
+        </div>
+
+        <div class="step">
+          <span class="sn">2</span>
+          <h3 class="font-semibold text-[16px] mb-2">ERP ปกติ</h3>
+          <p class="text-sm" style="color:var(--ink-soft)"><span class="mono text-[12px]">erp status</span> ไม่มี fail · ทดสอบ <span class="mono text-[12px]">erp update --check</span> แล้ว update ครั้งถัดไปผ่าน · ทดสอบพิมพ์ด้วยวิธีอ่านอย่างเดียว (<a href="runbook-print-fails.html#verify" class="underline" style="color:var(--accent)">Runbook 09 §6</a>)</p>
+        </div>
+
+        <div class="rulebox mt-8">
+          <div class="rc mb-1">ป้องกัน</div>
+          <p class="text-[13.5px] text-[var(--ink-soft)] leading-relaxed">
+            UPS กับเครื่อง ERP · ตั้ง <span class="mono text-[12px]">BACKUP_DIR</span> ไปดิสก์ลูกอื่น + คัดลอกออกนอกเครื่องสม่ำเสมอ ·
+            วาง <span class="mono text-[12px]">&lt;home&gt;</span>, PostgreSQL และ WSL บน SSD ที่สุขภาพดี · เช็ค Ntfs Event 55 เป็นรายสัปดาห์
+            (ยังไม่มี alert อัตโนมัติ — <span class="mono text-[12px]">erp status</span> ไม่ได้ดู Event Log)
+          </p>
+        </div>
+      </section>
+
+      <!-- FOOTER -->
+      <erp-footer
+        line1="ERP SYSTEM · RUNBOOK · DISK / NTFS CORRUPTION"
+        line2="backup to another disk → chkdsk /scan → /f /x → replace if hardware · verified 2026-12-13">
+      </erp-footer>
+
+    </div>
+  </main>
+</div>
+
+<script>
+  const links = [...document.querySelectorAll('#nav .navlink')];
+  const map = new Map(links.map(l => [l.getAttribute('href').slice(1), l]));
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        links.forEach(l => l.classList.remove('active'));
+        const link = map.get(e.target.id);
+        if (link) link.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px', threshold: 0 });
+  document.querySelectorAll('section[id]').forEach(s => obs.observe(s));
+</script>
+
+</body>
+</html>

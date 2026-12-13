@@ -38,6 +38,11 @@
       <div class="rule my-4" style="background:rgba(255,255,255,.08)"></div>
       <div class="navsub">Application</div>
       <a href="runbook-image-confirm-storage-403.html" class="navlink"><span class="n" style="color:var(--signal)">05</span> อัปโหลดรูปสินค้าไม่สำเร็จ (Storage 403)</a>
+      <a href="runbook-print-fails.html" class="navlink"><span class="n" style="color:var(--signal)">09</span> พิมพ์เอกสารไม่ได้ (404 / 503)</a>
+      <div class="rule my-4" style="background:rgba(255,255,255,.08)"></div>
+      <div class="navsub">ERP บนเครื่องลูกค้า (on-premise)</div>
+      <a href="runbook-erp-update-fails.html" class="navlink"><span class="n" style="color:var(--signal)">07</span> erp update ไม่สำเร็จ (ERR_PNPM_UNKNOWN)</a>
+      <a href="runbook-disk-ntfs-corruption.html" class="navlink"><span class="n" style="color:var(--signal)">08</span> ฮาร์ดดิสก์ / NTFS เสีย</a>
     </nav>
     <div slot="footnote">
       <a href="postgresql-pgpool-cluster-guide.html" class="mono text-[10px] leading-relaxed text-[#7FE3DE] hover:text-white transition-colors">→ Pgpool-II Cluster Guide (Setup/Deep-dive)</a>
@@ -214,10 +219,38 @@
               403 จาก WAF ถูกตีเป็น "ไม่มีไฟล์" — รวม 4 ทางที่เคยเดินผิดเพื่อให้ข้ามไปได้เลย
             </p>
           </a>
+          <a href="runbook-print-fails.html" class="bc-card block p-6 no-underline">
+            <div class="chip mb-4"><span class="dot" style="background:var(--signal)"></span>REPORT-BC · PRINT</div>
+            <h3 class="text-lg font-semibold mb-2" style="color:var(--ink)">พิมพ์เอกสารไม่ได้ (404 / 503)</h3>
+            <p class="text-sm" style="color:var(--muted)">
+              <span class="mono text-[12px]">DocumentType with code '…' not found</span> = เครื่องใหม่ยังไม่ seed template ·
+              <span class="mono text-[12px]">Failed to load the template HTML</span> = release เก่า fetch presigned URL ผ่าน HTTPS ที่ Node ไม่เชื่อ CA
+            </p>
+          </a>
+        </div>
+
+        <h2 class="display text-3xl mb-6 mt-14">ERP บนเครื่องลูกค้า (on-premise · Windows)</h2>
+        <div class="grid sm:grid-cols-2 gap-5">
+          <a href="runbook-erp-update-fails.html" class="bc-card block p-6 no-underline">
+            <div class="chip mb-4"><span class="dot" style="background:var(--signal)"></span>INSTALLER · PNPM</div>
+            <h3 class="text-lg font-semibold mb-2" style="color:var(--ink)">erp update ไม่สำเร็จ (ERR_PNPM_UNKNOWN)</h3>
+            <p class="text-sm" style="color:var(--muted)">
+              ล้มตรงติดตั้ง dependency ที่ไฟล์เดิมทุกรอบ · ระบบเดิมยังรัน · ต้นเหตุคือ pnpm store บนไดรฟ์ที่ MFT เสีย —
+              ย้ายด้วย <span class="mono text-[12px]">PNPM_STORE_DIR</span>
+            </p>
+          </a>
+          <a href="runbook-disk-ntfs-corruption.html" class="bc-card block p-6 no-underline">
+            <div class="chip mb-4"><span class="dot" style="background:var(--signal)"></span>WINDOWS · DISK</div>
+            <h3 class="text-lg font-semibold mb-2" style="color:var(--ink)">ฮาร์ดดิสก์ / NTFS เสีย</h3>
+            <p class="text-sm" style="color:var(--muted)">
+              <span class="mono text-[12px]">Ntfs Event 55</span> · volume <span class="mono text-[12px]">Warning</span> — หาว่าข้อมูล ERP อยู่ไหน,
+              backup ไปดิสก์ลูกอื่น, <span class="mono text-[12px]">chkdsk</span>, ตัดสินใจเปลี่ยนดิสก์
+            </p>
+          </a>
         </div>
 
         <p class="mt-8 text-[13.5px]" style="color:var(--muted)">
-          ยังไม่มี runbook สำหรับหมวดอื่น (RabbitMQ jam, IAM permission sync ฯลฯ) — เพิ่มเข้ามาเมื่อเจอเหตุการณ์จริงและอยากกันไม่ให้ทีมเสียเวลาซ้ำ
+          เลข 07–09 เรียงตามวันที่เพิ่ม ไม่ใช่ตามหมวด (เหมือน 05/06) · ยังไม่มี runbook สำหรับหมวดอื่น (RabbitMQ jam, IAM permission sync ฯลฯ) — เพิ่มเข้ามาเมื่อเจอเหตุการณ์จริงและอยากกันไม่ให้ทีมเสียเวลาซ้ำ
         </p>
       </section>
 
