@@ -21,6 +21,7 @@
 | [`HANDOFF-Configurable-Chart-Of-Accounts.md`](features/HANDOFF-Configurable-Chart-Of-Accounts.md) | ผังบัญชีที่ลูกค้าแก้ไขเองได้ |
 | [`HANDOFF-Financial-Statements.md`](features/HANDOFF-Financial-Statements.md) | งบการเงิน — งบดุล / งบกำไรขาดทุน |
 | [`HANDOFF-Fiscal-Year-Closing.md`](features/HANDOFF-Fiscal-Year-Closing.md) | ปิดปีบัญชี + ยอดยกมา |
+| [`HANDOFF-Print-Template-Visual-Designer.md`](features/HANDOFF-Print-Template-Visual-Designer.md) | โหมดออกแบบใบพิมพ์แบบไม่เขียน HTML (แนว Jasper Studio) + เลือกข้อมูลจากเส้น `GET` — แผน P0–P5 ยังไม่เริ่ม |
 
 ## `infra/` — โครงสร้างพื้นฐาน / ฐานข้อมูล
 
