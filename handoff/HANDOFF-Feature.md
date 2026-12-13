@@ -217,6 +217,21 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-13 · พรีวิวใบพิมพ์ด้วยค่าตั้งที่ยังไม่บันทึก (BE-77, `feat/be-77-print-settings-preview` จาก main `13abf4e7`) — 🟡 **`pnpm verify report-bc` ครบ 6 ขั้นบน local (smoke ใหม่ `print-settings-preview`) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · เปิด PR แล้ว · สถานะ deploy เติมหลัง merge**
+
+ที่มา: hand-off `pos-2026-11/BE-77` (คู่ FE-94) — ผู้ใช้ตั้งขนาดตัวหนังสือผิดแถวเพราะไม่เห็นว่ากำลังแก้ใบไหน
+
+- **ทำ:** `POST /document-types/:id/print-settings/preview` → PDF · กติกาที่ srs-p6 `#be77-print-settings-preview` · API ที่ api-workflow-guide `#print-settings-preview`
+- **ใช้ร่วมกับใบจริง:** `PrintTemplatesService.renderToBuffer()` (แยกจาก `render()` ซึ่งเหลือหน้าที่อัปโหลด) · `mergePrintParams()` (แยกจาก private `mergeParams` ของ `DocumentPrintsService`) — แก้หน้าตาใบจริงแล้วพรีวิวตามเอง
+- **route อยู่ใน `DocumentPrintModule`** ไม่ใช่ `DocumentTypeModule` ไม่งั้นเป็น module cycle
+- **เวลาตอบบน local:** 39 ประเภท median 1,294 ms · p95 1,368 ms · สูงสุด 1,691 ms
+
+**กับดัก:**
+1. **เพิ่มแม่แบบใหม่ต้องเพิ่มข้อมูลตัวอย่าง** ใน `print-sample-params.util.ts` — `print-sample-params.util.spec.ts` ไล่ทุกแม่แบบใน `manifest.json` ถ้ามี placeholder ไม่ถูกเติมจะแดง
+2. **`previewRender()` เดิมใช้แทนไม่ได้** — ไม่ส่ง `margins`/`emulatedMediaType` สลิป 80mm ขอบจะไม่ตรงใบจริง
+3. **smoke พรีวิวทุกประเภทใกล้เพดาน 60/นาที** — เจอ 429 แล้วรอหน้าต่างถัดไปเอง
+4. **พรีวิวใช้แม่แบบใน DB เหมือนใบจริง** — ถ้ายังไม่อัปโหลดแม่แบบรุ่น BE-66/BE-67 เปลี่ยนขนาดแล้วพรีวิวไม่เปลี่ยน หรือสลิปขนาดใหญ่ตัวเลขซ้อนกัน (ใบจริงก็ออกแบบเดียวกัน) · เทียบ `html_hash` กับไฟล์ใน repo ก่อนสงสัยโค้ด
+
 ### 2026-12-11 · ตัวกรองรายงานขาย/จัดซื้อ: พนักงาน · ลูกค้า/ผู้ขาย · คลังที่รับเข้า (BE-72, `feat/be-72-report-filters` จาก main `6a00f735`) — ✅ **merge + deploy + backfill บน env แล้ว 2026-12-11 (erp-api PR #118 → `6357ce3e` · plan-erp PR #87) · `pnpm verify supplier-bc` · `inventory-bc` · `sales-bc` ครบ 6 ขั้นบน local (smoke ใหม่ `purchase-report-filters` · `goods-receipt-po-warehouse` · `sales-report-customer-filter` + ทุกไฟล์เดิมผ่าน) · migration `AddPurchaseOrderReceiptWarehouse` รันบน env โดย deploy · backfill บน env ครบรอบเดียว**
 
 ที่มา: hand-off `pos-2026-11/BE-72` (คู่ FE-78) — ผู้ใช้ขอช่องค้นหาพนักงาน · ลูกค้า/ผู้ขาย · คลัง ในรายงานขายและจัดซื้อ

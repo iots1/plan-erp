@@ -2815,6 +2815,18 @@ sequenceDiagram
             <b>แม่แบบใน DB ไม่เปลี่ยนเอง</b> — บรรทัดรอง (sku · ชื่ออังกฤษ) เปลี่ยนทันทีหลัง deploy แต่การซ่อนคอลัมน์ในตารางต้องอัปโหลดแม่แบบ 15 ไฟล์ที่มี <span class="mono text-[12px]">col-&lt;key&gt;</span> ด้วย <span class="mono text-[12px]">PUT /report-bc/v1/print-templates/{{id}}</span> (รวมกับของ BE-66 ครั้งเดียว · เทียบ <span class="mono text-[12px]">html_hash</span> ก่อน)
           </p>
         </div>
+        <div class="rulebox mb-4" id="print-settings-preview">
+          <div class="rc mb-1">พรีวิวใบพิมพ์ด้วยค่าตั้งที่ยังไม่บันทึก (BE-77 · 2026-12-13)</div>
+          <p class="text-[13.5px]">
+            <span class="mono text-[12px]">POST /report-bc/v1/document-types/{id}/print-settings/preview</span> · สิทธิ์ <span class="mono text-[12px]">document_print_setting:read</span> ·
+            <b>body</b> <span class="mono text-[12px]">{ font_size?: 8–32 | null, visible_item_columns?: string[] | null, locale?: "th" | "en" }</span> — ทุกคีย์ไม่บังคับ ไม่ส่ง body เลยก็ได้ · <b>ไม่ส่งคีย์ = ค่าที่บันทึกไว้</b> · <span class="mono text-[12px]">null</span> = ค่าเริ่มต้นของแม่แบบ · ตรวจค่าเหมือน <span class="mono text-[12px]">PUT</span> ทุกข้อ ·
+            <b>ตอบ</b> 200 <span class="mono text-[12px]">application/pdf</span> เป็นตัวไฟล์ตรงๆ ไม่ใช่ซอง JSON:API (<span class="mono text-[12px]">Cache-Control: no-store</span>) ·
+            <b>ผิดพลาด</b> (เป็นซอง JSON ปกติ) ค่าไม่ผ่าน → 400 <span class="mono text-[12px]">400001</span> · ไม่มีประเภทนี้ → 404 · เกิน 60 ครั้ง/นาที/ผู้ใช้ → 429 (ค่าที่ไม่ผ่านการตรวจไม่นับโควตา) ·
+            <b>ไม่มีผลข้างเคียง</b> — ไม่บันทึกค่าตั้ง ไม่เพิ่ม <span class="mono text-[12px]">document_prints</span> ไม่กินเลขสำเนา ไม่อัปโหลดไฟล์ ·
+            ข้อมูลเอกสารเป็นข้อมูลสมมติ ประทับ "ตัวอย่าง · SAMPLE" · หัวบริษัท/โลโก้/หมายเหตุท้ายใบเป็นของร้านจริง · ชุดต้นฉบับ+สำเนาแสดงเฉพาะต้นฉบับ ·
+            <b>เวลาตอบ</b> (วัดบน local 39 ประเภท) median 1,294 ms · p95 1,368 ms · สูงสุด 1,691 ms — หน้าจอควร debounce และยกเลิก request เก่า
+          </p>
+        </div>
         <div class="rulebox mb-4" id="pos-line-vat">
           <div class="rc mb-1">VAT รายบรรทัดบนบิล POS + backfill บิลเก่า (BE-09a · 2026-11-17)</div>
           <p class="text-[13.5px]">
@@ -2872,6 +2884,7 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">PUT /report-bc/v1/document-types/{id}/footer-notes</td><td class="mono text-[11px]">document_footer_note:assign</td><td>กำหนดหมายเหตุที่ประเภทเอกสารนี้พิมพ์ ทั้งชุด ตามลำดับ</td></tr>
               <tr><td class="mono text-[11.5px]">GET /report-bc/v1/document-types/print-settings</td><td class="mono text-[11px]">document_print_setting:read</td><td>ขนาดตัวหนังสือใบพิมพ์ทุกประเภทเอกสาร (BE-66) — ดูกล่อง <a href="#print-font-size" style="color:var(--blueprint);text-decoration:underline">ขนาดตัวหนังสือใบพิมพ์</a></td></tr>
               <tr><td class="mono text-[11.5px]">PUT /report-bc/v1/document-types/{id}/print-settings</td><td class="mono text-[11px]">document_print_setting:update</td><td>ตั้งขนาดตัวหนังสือฐาน (px 8–32) ของประเภทนี้ · null = ค่าเดิมของแม่แบบ</td></tr>
+              <tr><td class="mono text-[11.5px]">POST /report-bc/v1/document-types/{id}/print-settings/preview</td><td class="mono text-[11px]">document_print_setting:read</td><td>พรีวิว PDF ด้วยค่าที่ยังไม่บันทึก (BE-77) — ดูกล่อง <a href="#print-settings-preview" style="color:var(--blueprint);text-decoration:underline">พรีวิวใบพิมพ์</a></td></tr>
               <tr><td class="mono text-[11.5px]">GET /report-bc/v1/print-template-histories</td><td class="mono text-[11px]">report:print_template_history_read</td><td>ประวัติเวอร์ชันเทมเพลต</td></tr>
             </tbody>
           </table>
@@ -3616,6 +3629,7 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/report-bc/v1/document-types/print-settings</td><td class="mono text-[11px]">document_print_setting:read</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/report-bc/v1/document-types/{id}/print-settings</td><td class="mono text-[11px]">document_print_setting:read</td></tr>
               <tr><td class="mono text-[11.5px]">PUT</td><td class="mono text-[11.5px]">/report-bc/v1/document-types/{id}/print-settings</td><td class="mono text-[11px]">document_print_setting:update</td></tr>
+              <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/report-bc/v1/document-types/{id}/print-settings/preview</td><td class="mono text-[11px]">document_print_setting:read</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/report-bc/v1/footer-notes</td><td class="mono text-[11px]">document_footer_note:read</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/report-bc/v1/footer-notes</td><td class="mono text-[11px]">document_footer_note:create</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/report-bc/v1/footer-notes/{id}</td><td class="mono text-[11px]">document_footer_note:read</td></tr>
