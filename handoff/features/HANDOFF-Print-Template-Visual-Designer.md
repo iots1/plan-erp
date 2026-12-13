@@ -651,7 +651,7 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - [x] โมดูลใหม่ `api-catalog` ใน report-bc: entity 2 ตัว → `migration:generate:report` · sync service (กรอง `GET`, deref `$ref`,
       จำแนก `response_kind`, flatten field tree, `spec_hash`, mark `is_available`) · controller 2 ตัว · proxy-service ต่อ BC ใต้ `integrations/`
 - [x] `DatasetResolverService` + formatter ชุดปิด (unit spec ต่อ formatter — โดยเฉพาะวันที่ข้ามเที่ยงคืน/17:00 UTC) + `POST /print-templates/data-previews`
-- [ ] DTO validate `data_sources` (ซ้อนชั้น, DAG, ขีดจำกัด) · กฎ "เทมเพลตที่ผูก document type ห้ามมี `api`" (ทั้งตอน save เทมเพลต **และ** ตอนผูก document type → `DocumentTypesService`)
+- [x] DTO validate `data_sources` (ซ้อนชั้น, DAG, ขีดจำกัด) · กฎ "เทมเพลตที่ผูก document type ห้ามมี `api`" (ทั้งตอน save เทมเพลต **และ** ตอนผูก document type → `DocumentTypesService`)
 - [x] config `<PREFIX>_INTERNAL_URL` (ไม่บังคับ — ค่าเริ่มต้น loopback + `<PREFIX>_MODULE_HTTP_PORT`) + `.env.example` · deny-list = auth/storage ไม่อยู่ในแค็ตตาล็อกตั้งแต่ต้น
 - [ ] UI: "เพิ่มชุดข้อมูลจาก API" (เลือก BC → ค้น operation → ผูก param → ติ๊ก field/ตั้งชื่อ/format → "ทดสอบดึงข้อมูล") ·
       ปุ่ม "ใช้เป็นข้อมูลตัวอย่าง" (เขียนลง `mock_data`) · ป้าย drift · ปุ่ม sync catalog
@@ -680,7 +680,15 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - ขีดจำกัดที่สอดคล้องกัน: 500 แถว/หน้า (เท่า `QUERY_MAX_LIMIT` ค่าเริ่มต้น) · ≤ 20 request · `max_rows` ≤ 5,000 (= 10 request) · **รวมทั้งครั้ง ≤ 45 วิ** (timeout ต่อเส้นถูกตัดตามเวลาที่เหลือ) · key ห้ามลงท้าย `_th`/`_en`
 - `from: field` อ่านได้เฉพาะชุด **ระเบียนเดียว** — ต่อแถวของ list คือ subreport (ยังไม่ทำ · รอคำตอบเรื่องย้าย subreport มา P2)
 - smoke `print-template-data-preview.smoke.mjs`: อ่านใบเสนอราคาจริงพร้อม `relations=items` และ list ที่กรองด้วย constant · ตรวจค่ากับ DB ของ sales-bc · id ไม่ใช่ uuid / query สงวน / พารามิเตอร์ไม่ส่ง / operation ปลอม / แถวเกิน → ถูกปฏิเสธ · ผู้ใช้ที่มีแค่สิทธิ์ preview แต่ไม่มี `quotation:view` → **403 `DATASET_FORBIDDEN`** ระบุชุดและสิทธิ์
-- **ยังเปิด (ตัดสินก่อนชิ้นที่บันทึก `data_sources` — กระทบรูปที่เก็บ):** แถวของตารางรายการต้องอยู่ที่ `items` ระดับบนสุด (กฎ P1) — ชุดระเบียนเดียวที่มี `items` ซ้อน (`quotation.items`) ยังป้อนตารางไม่ได้ (เช่น ตัวเลือก "ใช้เป็นแถวของตาราง" ต่อฟิลด์ array)
+- ~~ยังเปิด: ชุดระเบียนเดียวที่มี `items` ซ้อนป้อนตารางไม่ได้~~ → ปิดในชิ้นที่ 3 ด้วย `is_item_rows`
+
+**ผล P2 ชิ้นที่ 3 — บันทึก `data_sources` (2026-12-13)**
+
+- `data_sources` ผ่าน `POST /designs` / `PUT /:id/design` (ไม่ส่ง = คงเดิม · `null`/`[]` = ล้าง) · ประทับ `spec_hash` จากแค็ตตาล็อกเมื่อไม่ได้ส่ง · `GET /:id` คืน `data_source_warnings`
+- `is_item_rows` ต่อฟิลด์ array ระดับบนของชุดระเบียนเดียว → แถวไปที่ `items` ระดับบนสุด · แหล่งแถวได้แหล่งเดียวต่อเทมเพลต
+- กฎสองทาง: `PRINT_TEMPLATE_USED_BY_DOCUMENT_TYPE` (บันทึกชุดข้อมูลบนเทมเพลตที่ประเภทเอกสารใช้) · `DOCUMENT_TYPE_TEMPLATE_READS_API` (ผูกประเภทเอกสารกับเทมเพลตที่อ่าน API — ตรวจใน transaction หลังเขียน จึง rollback ทั้งก้อน)
+- ช่องโหว่ที่รู้และยอมรับ: บันทึกเทมเพลตกับผูกประเภทเอกสารพร้อมกันแบบ race ผ่านทั้งคู่ได้ (ตรวจแยก transaction) · กู้คืนเวอร์ชันจากประวัติที่มีชุดข้อมูลไม่ผ่านกฎนี้ — ยังไม่มีผู้ใช้ ทำทีหลังถ้าจำเป็น
+- smoke `print-template-data-sources.smoke.mjs`
 
 ### P3 — พิมพ์จริงแบบ pull
 
