@@ -704,7 +704,7 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - [x] `PrintTemplateRunJobsController` (`@Cron`): ล้าง `params` + ลบ PDF ของแถวที่ `expires_at` ผ่านแล้ว → `purged_at` ·
       dep tree ต้อง static (`ModuleRef`) และ lock ต่อ tick เพราะ PM2 มี 2 worker · ลบไฟล์ผ่าน RPC `Storage.Remove` นอก transaction ·
       smoke: แถวที่ตั้ง `expires_at` ย้อนหลัง ถูกล้างและ `GET` ไม่คืน URL
-- [ ] ปุ่ม "พิมพ์ทดสอบด้วยข้อมูลจริง" ในหน้า admin · หน้า list ประวัติการรัน (ตาม convention list page)
+- [x] ปุ่ม "พิมพ์ทดสอบด้วยข้อมูลจริง" ในหน้า admin · ประวัติการรัน — ทำเป็น **dialog ต่อเทมเพลต** ในแผงชุดข้อมูล (ไม่ใช่หน้า list แยก: ไม่ต้องเพิ่มหน้า เมนู และ ui permission ใหม่) · หน้า list รวมทุกเทมเพลตเลื่อนไปทำเมื่อมีคนขอ
 - [ ] FE: ส่ง issue ให้ทีม frontend — จุดเรียกใช้รายงานกำหนดเอง (เมนู/ปุ่มพิมพ์) + UI กรอก report parameter จาก `parameters[]`
 - [ ] permissions 2 ตัว (2 deploy) · smoke `print-template-runs.smoke.mjs` · docs
 
