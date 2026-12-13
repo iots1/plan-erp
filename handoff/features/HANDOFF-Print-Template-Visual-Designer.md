@@ -650,9 +650,9 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
       · **พบระหว่างทาง (แก้แล้ว):** `TRANSPORT=tcp` (fallback ที่ rule บอกว่ามี) ใช้ไม่ได้เลยสักเส้น — `RmqAckInterceptor` เรียก `getChannelRef()` บน TcpContext → ทุก RPC ตอบ 500 · แก้ให้ข้ามเมื่อไม่มี channel + unit test
 - [x] โมดูลใหม่ `api-catalog` ใน report-bc: entity 2 ตัว → `migration:generate:report` · sync service (กรอง `GET`, deref `$ref`,
       จำแนก `response_kind`, flatten field tree, `spec_hash`, mark `is_available`) · controller 2 ตัว · proxy-service ต่อ BC ใต้ `integrations/`
-- [ ] `DatasetResolverService` + formatter ชุดปิด (unit spec ต่อ formatter — โดยเฉพาะวันที่ข้ามเที่ยงคืน/17:00 UTC) + `POST /print-templates/data-previews`
+- [x] `DatasetResolverService` + formatter ชุดปิด (unit spec ต่อ formatter — โดยเฉพาะวันที่ข้ามเที่ยงคืน/17:00 UTC) + `POST /print-templates/data-previews`
 - [ ] DTO validate `data_sources` (ซ้อนชั้น, DAG, ขีดจำกัด) · กฎ "เทมเพลตที่ผูก document type ห้ามมี `api`" (ทั้งตอน save เทมเพลต **และ** ตอนผูก document type → `DocumentTypesService`)
-- [ ] config `<PREFIX>_INTERNAL_URL` + `.env.example` + deny-list service
+- [x] config `<PREFIX>_INTERNAL_URL` (ไม่บังคับ — ค่าเริ่มต้น loopback + `<PREFIX>_MODULE_HTTP_PORT`) + `.env.example` · deny-list = auth/storage ไม่อยู่ในแค็ตตาล็อกตั้งแต่ต้น
 - [ ] UI: "เพิ่มชุดข้อมูลจาก API" (เลือก BC → ค้น operation → ผูก param → ติ๊ก field/ตั้งชื่อ/format → "ทดสอบดึงข้อมูล") ·
       ปุ่ม "ใช้เป็นข้อมูลตัวอย่าง" (เขียนลง `mock_data`) · ป้าย drift · ปุ่ม sync catalog
 - [ ] `scripts/deploy-app.sh`: sync catalog หลัง deploy (best-effort)
@@ -667,10 +667,20 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - sync จริงครั้งแรก: **211 GET endpoint จาก 6 BC** · sync ซ้ำบนโค้ดเดิม = ไม่เพิ่ม/ไม่ลบอะไร (smoke `api-catalog.smoke.mjs`)
 - ตาราง `api_catalog_operations` เพิ่ม `required_permission` (ไม่อยู่ใน §5.2 เดิม — ใช้บอกผู้ออกแบบว่าผู้พิมพ์ต้องมีสิทธิ์อะไร) · `api_catalog_syncs` เพิ่ม `unchanged_count`
 - RPC ของ catalog ยิง **ครั้งเดียว ไม่ retry** (timeout 30 วิ) — sync ถามทุก BC พร้อมกันและตอบทาง HTTP จึงต้องจบใต้ read timeout 60 วิ ของ gateway
-- ⚠️ **verify ต้องใช้ TCP:** broker ที่ใช้ร่วมกันมี consumer ของโค้ด main อยู่ด้วย — คำขอ catalog ที่ไปตกที่ consumer ที่ยังไม่มี handler จะถูก nack แล้ว timeout ·
-  ใช้ `TRANSPORT=tcp` + `*_MODULE_MICROSERVICE_HOST=127.0.0.1` + iam แยกพอร์ต (3402/4402) ตอนรัน smoke จนกว่า branch นี้จะ deploy
+- verify บน RMQ ปกติใช้ได้ — ทุก BC ตอบ catalog RPC ครบในทุกรอบที่รัน (ข้อกังวลว่า consumer ของโค้ด main บน broker ร่วมจะแย่งข้อความ **ไม่เกิดจริง**) ·
+  ถ้าต้องการตัด broker ออก: `TRANSPORT=tcp` + `*_MODULE_MICROSERVICE_HOST=127.0.0.1` + iam แยกพอร์ต (3402/4402) — ใช้ได้หลังแก้ `RmqAckInterceptor` ข้างบนแล้ว
 - ⚠️ **แก้ข้อสรุป §14.3:** `*_MODULE_MICROSERVICE_HOST` **ไม่ใช่**ที่อยู่ที่ report-bc เรียก BC ทาง HTTP ได้เสมอ — ใน `.env` ของเครื่อง dev ค่าเหล่านี้ชี้ไปเครื่องอื่น ·
   executor ของ dataset (ชิ้นถัดไป) จะใช้ `<PREFIX>_INTERNAL_URL` ค่าเริ่มต้น `http://127.0.0.1:<PREFIX>_MODULE_HTTP_PORT` (PM2 เครื่องเดียว) และ deploy หลายเครื่องต้องตั้งเอง
+
+**ผล P2 ชิ้นที่ 2 — dataset resolver (2026-12-13)**
+
+- `POST /print-templates/data-previews` (`report:print_template_data_preview`) — โมดูลใหม่ `dataset` (ไม่ใส่ใน `PrintTemplateModule` เพื่อไม่ให้ต้อง import แค็ตตาล็อก)
+- `data_sources[]` ที่ implement จริงต่างจากร่าง §7.2: `path_params`/`query_params` เป็น **array ของ `{ name, from, key, value, dataset, path }`** (ไม่ใช่ object) เพื่อให้ validate ด้วย DTO ได้ ·
+  ไม่มี `root` (ตัดสินจาก `response_kind` ของแค็ตตาล็อก) · `format` เป็น `{ kind, decimals, true_label, false_label, labels }` · `default_value` ต่อฟิลด์ · `max_rows` ต่อชุด
+- ขีดจำกัดที่สอดคล้องกัน: 500 แถว/หน้า (เท่า `QUERY_MAX_LIMIT` ค่าเริ่มต้น) · ≤ 20 request · `max_rows` ≤ 5,000 (= 10 request) · **รวมทั้งครั้ง ≤ 45 วิ** (timeout ต่อเส้นถูกตัดตามเวลาที่เหลือ) · key ห้ามลงท้าย `_th`/`_en`
+- `from: field` อ่านได้เฉพาะชุด **ระเบียนเดียว** — ต่อแถวของ list คือ subreport (ยังไม่ทำ · รอคำตอบเรื่องย้าย subreport มา P2)
+- smoke `print-template-data-preview.smoke.mjs`: อ่านใบเสนอราคาจริงพร้อม `relations=items` และ list ที่กรองด้วย constant · ตรวจค่ากับ DB ของ sales-bc · id ไม่ใช่ uuid / query สงวน / พารามิเตอร์ไม่ส่ง / operation ปลอม / แถวเกิน → ถูกปฏิเสธ · ผู้ใช้ที่มีแค่สิทธิ์ preview แต่ไม่มี `quotation:view` → **403 `DATASET_FORBIDDEN`** ระบุชุดและสิทธิ์
+- **ยังเปิด (ตัดสินก่อนชิ้นที่บันทึก `data_sources` — กระทบรูปที่เก็บ):** แถวของตารางรายการต้องอยู่ที่ `items` ระดับบนสุด (กฎ P1) — ชุดระเบียนเดียวที่มี `items` ซ้อน (`quotation.items`) ยังป้อนตารางไม่ได้ (เช่น ตัวเลือก "ใช้เป็นแถวของตาราง" ต่อฟิลด์ array)
 
 ### P3 — พิมพ์จริงแบบ pull
 
