@@ -653,7 +653,7 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - [x] `DatasetResolverService` + formatter ชุดปิด (unit spec ต่อ formatter — โดยเฉพาะวันที่ข้ามเที่ยงคืน/17:00 UTC) + `POST /print-templates/data-previews`
 - [x] DTO validate `data_sources` (ซ้อนชั้น, DAG, ขีดจำกัด) · กฎ "เทมเพลตที่ผูก document type ห้ามมี `api`" (ทั้งตอน save เทมเพลต **และ** ตอนผูก document type → `DocumentTypesService`)
 - [x] config `<PREFIX>_INTERNAL_URL` (ไม่บังคับ — ค่าเริ่มต้น loopback + `<PREFIX>_MODULE_HTTP_PORT`) + `.env.example` · deny-list = auth/storage ไม่อยู่ในแค็ตตาล็อกตั้งแต่ต้น
-- [ ] UI: "เพิ่มชุดข้อมูลจาก API" (เลือก BC → ค้น operation → ผูก param → ติ๊ก field/ตั้งชื่อ/format → "ทดสอบดึงข้อมูล") ·
+- [x] UI: "เพิ่มชุดข้อมูลจาก API" (เลือก BC → ค้น operation → ผูก param → ติ๊ก field/ตั้งชื่อ/format → "ทดสอบดึงข้อมูล") ·
       ปุ่ม "ใช้เป็นข้อมูลตัวอย่าง" (เขียนลง `mock_data`) · ป้าย drift · ปุ่ม sync catalog
 - [ ] `scripts/deploy-app.sh`: sync catalog หลัง deploy (best-effort)
 - [ ] permissions 3 ตัว (2 deploy) + manifest — ทำแล้ว 2 ตัว (`report:api_catalog_read`, `report:api_catalog_sync`, deploy ที่ 1) · `report:print_template_data_preview` มากับชิ้น dataset
@@ -689,6 +689,13 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - กฎสองทาง: `PRINT_TEMPLATE_USED_BY_DOCUMENT_TYPE` (บันทึกชุดข้อมูลบนเทมเพลตที่ประเภทเอกสารใช้) · `DOCUMENT_TYPE_TEMPLATE_READS_API` (ผูกประเภทเอกสารกับเทมเพลตที่อ่าน API — ตรวจใน transaction หลังเขียน จึง rollback ทั้งก้อน)
 - ช่องโหว่ที่รู้และยอมรับ: บันทึกเทมเพลตกับผูกประเภทเอกสารพร้อมกันแบบ race ผ่านทั้งคู่ได้ (ตรวจแยก transaction) · กู้คืนเวอร์ชันจากประวัติที่มีชุดข้อมูลไม่ผ่านกฎนี้ — ยังไม่มีผู้ใช้ ทำทีหลังถ้าจำเป็น
 - smoke `print-template-data-sources.smoke.mjs`
+
+**ผล P2 ชิ้นที่ 4 — หน้าจอชุดข้อมูล (2026-12-14)**
+
+- `apps/iam/public/pages/print-templates/js/designer/dataset-editor.js` + แผงในแท็บออกแบบ + dialog แก้ชุดข้อมูล/ผลทดสอบ · บันทึกพร้อมแบบ (`data_sources` ใน payload ของ `/design`)
+- แก้ชุดข้อมูลแล้วกด "ใช้ชุดข้อมูลนี้" = ผูกกับสัญญาปัจจุบัน (`spec_hash` ใหม่) → ล้างป้าย drift ของชุดนั้น
+- smoke iam `print-template-datasets-page.smoke.mjs` (headless Chrome: ค้น endpoint → ผูก → เลือกฟิลด์ + item rows → ทดสอบกับใบเสนอราคาจริง → ใช้เป็นข้อมูลตัวอย่าง → บันทึก → อ่านกลับ)
+- **ยังไม่ทำใน P2:** ปุ่ม sync ใน `scripts/deploy-app.sh` (แก้ไฟล์นี้ = redeploy ทุก BC — ทำพร้อม deploy รอบอื่น) · grant migration (หลัง PR #124 merge)
 
 ### P3 — พิมพ์จริงแบบ pull
 
