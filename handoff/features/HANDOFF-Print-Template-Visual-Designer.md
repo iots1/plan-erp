@@ -622,7 +622,7 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - [x] `PUT /print-templates/:id/design` + **`POST /print-templates/designs`** (สร้างใหม่ — แยก path เพราะ `POST /print-templates` บังคับ `html_content`) · `preview` รับ `design` · `GET /:id` hydrate `design` (แยกเป็น `findByIdWithDesign()` — `findById()` ที่การพิมพ์จริงใช้ไม่ดึงแบบ) · กฎ eject บน `PUT /:id`
 - [x] `resolvePrintFontScale()` / `resolveVisibleItemColumns()` รองรับเทมเพลตโหมด designer (§4.4) — อ่าน `layout_config.base_font_size_px` / `item_column_keys` ที่ server เขียนตอนบันทึกแบบ · clamp 9–16px ตอนพิมพ์ (D-7 ตามข้อเสนอ — **ยังรอยืนยัน**)
 - [x] `_README.md`: runbook `PUT` ต้องเช็ก `editor_mode` ก่อน (แถว `designer` = ของลูกค้า ห้ามทับ)
-- [x] `@RequirePermission('report:print_template_design', …)` (deploy ที่ 1) · [ ] grant migration (deploy ที่ 2 — ยังไม่ทำ โดยตั้งใจ)
+- [x] `@RequirePermission('report:print_template_design', …)` (deploy ที่ 1) · [x] grant migration `GrantPrintTemplateDesignerPermissionsToTemplateEditors` (deploy ที่ 2 หลัง PR #124 merge — ผู้ถือ `report:print_template_update` ได้ทั้ง 7 สิทธิ์)
 
 **Admin UI (iam)**
 - [x] `form.ejs`: 3 แท็บ · panel `report` → `advanced` (ย้าย ไม่เขียนใหม่) · panel `designer` ใหม่
@@ -695,7 +695,7 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - `apps/iam/public/pages/print-templates/js/designer/dataset-editor.js` + แผงในแท็บออกแบบ + dialog แก้ชุดข้อมูล/ผลทดสอบ · บันทึกพร้อมแบบ (`data_sources` ใน payload ของ `/design`)
 - แก้ชุดข้อมูลแล้วกด "ใช้ชุดข้อมูลนี้" = ผูกกับสัญญาปัจจุบัน (`spec_hash` ใหม่) → ล้างป้าย drift ของชุดนั้น
 - smoke iam `print-template-datasets-page.smoke.mjs` (headless Chrome: ค้น endpoint → ผูก → เลือกฟิลด์ + item rows → ทดสอบกับใบเสนอราคาจริง → ใช้เป็นข้อมูลตัวอย่าง → บันทึก → อ่านกลับ)
-- **ยังไม่ทำใน P2:** ปุ่ม sync ใน `scripts/deploy-app.sh` (แก้ไฟล์นี้ = redeploy ทุก BC — ทำพร้อม deploy รอบอื่น) · grant migration (หลัง PR #124 merge)
+- **ยังไม่ทำใน P2:** ปุ่ม sync ใน `scripts/deploy-app.sh` (แก้ไฟล์นี้ = redeploy ทุก BC — ทำพร้อม deploy รอบอื่น) · ~~grant migration~~ → ทำแล้ว (ดูด้านบน)
 
 ### P3 — พิมพ์จริงแบบ pull
 
