@@ -7,7 +7,8 @@
 > ต้องยิง API เส้นไหนบ้าง แล้ว map ผลลัพธ์ลง JSON → HTML
 >
 > **สถานะ: ⬜ ยังไม่เริ่ม** — เคาะแล้ว 2026-12-13: **D-1, D-3, D-4, D-5, D-6** → ไม่มีข้อไหนบล็อก P1–P3 แล้ว ·
-> ยังเปิด: D-2 (ไม่บล็อก) · ที่เหลือก่อนลงมือคือ spike ใน P0
+> ยังเปิด: D-2 (ไม่บล็อก), **D-7** (ใหม่จาก spike — ขนาดตัวหนังสือต่อ document type กับเทมเพลตโหมด designer) ·
+> **P0 spike ทำแล้ว 2026-12-13 — ผลอยู่ใน §14** (อ่านก่อนเริ่ม P1: มี 6 จุดที่แก้ดีไซน์ใน §4–§7)
 >
 > **อ่านคู่กับ**
 > - `HANDOFF-Document-Print-Pipeline.md` §2.2 / §2.3 — **ฟีเจอร์นี้ขัดกับข้อตัดสินใจเดิมตรงนั้นหนึ่งจุด** ดู §3
@@ -22,9 +23,7 @@
 > `document-type` ของ report-bc, `form.ejs`, `bootstrap.util.ts` (ส่วน docs), `_README.md` ของเทมเพลต ·
 > `print-templates.service.js` ดูแค่รายชื่อฟังก์ชัน ไม่ได้อ่านทั้งไฟล์
 >
-> ⚠️ **บทความ Jaspersoft เรื่อง Subreports ที่เจ้าของงานแนบมา เปิดไม่ได้ตอนเขียนแผน (HTTP 403)** —
-> ส่วน subreport ใน §2 เขียนจากความเข้าใจทั่วไปของ Jaspersoft Studio ไม่ได้เทียบกับบทความนั้นทีละข้อ
-> ก่อนเริ่ม P4 ให้เปิดบทความเทียบอีกรอบ (P0 checklist)
+> บทความ Jaspersoft "Subreports" ที่เจ้าของงานแนบ: ตอนเขียนแผนเปิดไม่ได้ (403) — **อ่านแล้วตอน P0 ผ่านเบราว์เซอร์** ผลเทียบอยู่ใน §14.5
 
 ---
 
@@ -38,7 +37,7 @@
 | **ตารางใหม่** | `api_catalog_operations`, `api_catalog_syncs` (P2) · `print_template_runs` (P3) — ทั้งหมดใน `erp_report` |
 | **คอลัมน์ใหม่** | `print_templates`: `editor_mode`, `design_bucket`/`design_path`/`design_hash`, `data_sources` (jsonb) · `print_template_histories`: `design_bucket`/`design_path`/`design_hash` |
 | **ใครยิง `GET` ตอนพิมพ์จริง** | ✅ เคาะแล้ว (§3.3): report-bc ยิงเองด้วย **token ของผู้ที่กดพิมพ์** เฉพาะ "รายงานกำหนดเอง" · เอกสารภาษี 39 code เดิม**ยังพิมพ์ผ่าน mapper ของ BC เจ้าของเอกสารเหมือนเดิม** |
-| **Subreport** | แกนของ subreport (รายงานลูกมีข้อมูลของตัวเอง + รับ parameter จากแม่) = **dataset ลูกที่ param ผูกกับ field ของ dataset แม่ — ได้ตั้งแต่ P2** · ส่วนที่เลื่อนไป P4 คือการวนต่อแถว, fragment ที่ใช้ซ้ำ และค่าที่ลูกส่งกลับแม่ (return value → computed field) |
+| **Subreport** | P2 ได้ dataset ลูกแบบ**หนึ่งต่อหนึ่ง** (เอกสาร → ลูกค้า) · สิ่งที่บทความ Jasper สาธิตคือ**รายการย่อยต่อแถวใน Detail** (แถวแม่ส่ง id ให้ลูก) — เอนจินรองรับแล้ว (ทดสอบใน P0) เหลืองานฝั่งดึงข้อมูล · แผนเดิมวางไว้ P4 มีข้อเสนอย้ายมาท้าย P2 (§14.5) |
 | **ลำดับงาน** | P0 spike → **P1 designer + mock data** (ไม่ขึ้นกับข้อเคาะเรื่อง API) → P2 API catalog + dataset + preview ข้อมูลจริง → P3 พิมพ์จริงแบบ pull → P4 subreport/ตัวแปร/เงื่อนไข → P5 ย้ายเทมเพลตเดิม + เอกสาร |
 
 ---
@@ -686,6 +685,7 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 | # | คำถาม | ข้อเสนอ | บล็อกเฟส |
 |---|---|---|---|
 | ~~D-1~~ | ตอนพิมพ์จริง ใครยิง `GET` ด้วยสิทธิ์ใคร · เอกสารภาษี 39 code เข้า pull ด้วยไหม | ✅ **เคาะ 2026-12-13**: report-bc ยิงด้วย credential ของผู้พิมพ์ เฉพาะรายงานกำหนดเอง · เอกสารทางการคง mapper เดิม (§3.3) | — |
+| **D-7** | เทมเพลตโหมด designer กับ "ขนาดตัวหนังสือต่อ document type" (BE-66, 8–32px): กล่องกว้างคงที่ ตัวหนังสือใหญ่ขึ้น = ข้อความถูกตัด `…` มากขึ้น | ข้อเสนอจาก spike (§14.1): ความสูง/ตำแหน่งแนวตั้งขยายตามตัวหนังสือ ความกว้างคงที่ และ**จำกัดช่วงที่ตั้งได้เป็น 9–16px** สำหรับเทมเพลตโหมด designer | P1 (ส่วน compile) |
 | **D-2** | เปิด `GET /<resource>/:id/print-params` ให้เอกสารทางการ preview ด้วยข้อมูลจริงใน designer ไหม | ยังไม่ทำ — ใช้ mock data + "พิมพ์จริง 1 ใบแล้วดู `document_prints.params`" ไปก่อน | — |
 | ~~D-3~~ | Catalog ได้ OpenAPI จากไหน | ✅ **เคาะ 2026-12-13: RPC กลางทุก BC** (§5.1) | — |
 | ~~D-4~~ | `PUT /:id/design` แยกเส้น + สิทธิ์ `report:print_template_design` แยกจาก `_update` | ✅ **เคาะ 2026-12-13: แยก** | — |
@@ -772,3 +772,97 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 | 2026-12-13 | D-1 | pull เฉพาะรายงานกำหนดเอง ด้วย credential ของผู้พิมพ์ · เอกสารทางการ 39 code คง mapper เดิม |
 | 2026-12-13 | D-5 | `print_template_runs`: เก็บ params + PDF เต็ม 90 วัน แล้วล้าง เหลือ hash + สถิติ |
 | 2026-12-13 | D-6 | ข้อความเกินกล่อง: ตัวเลือกต่อ element · default ตัดแล้วต่อ `…` · ขึ้นบรรทัดใหม่ผู้ใช้เปิดเอง |
+
+---
+
+## 14 · ผล P0 spike (2026-12-13)
+
+ทำใน worktree สาขา `spike/print-template-designer` (ตัดจาก main `14a73e77`) · **ไม่มีการแก้โค้ดใน repo, ไม่มี migration,
+ไม่มี `permissions:sync`** · สคริปต์ทดลองเป็นของใช้แล้วทิ้ง (อยู่นอก repo) · render ผ่าน Gotenberg ของ dev ทีละไฟล์ รวม 13 ไฟล์
+
+| # | Spike | ผล | กระทบแผน |
+|---|---|---|---|
+| 14.1 | Compiler: band ความสูงคงที่ + element แบบ absolute บน paginator ตัวจริง | ✅ ผ่าน — มีข้อแก้ 3 จุด | §4.3, §4.4, §4.5 |
+| 14.2 | API catalog: เอกสาร OpenAPI ตัวจริงของ `sales-bc` | ✅ ผ่าน (ครึ่ง in-process) · ครึ่ง RPC **ยังไม่ได้ทดสอบ** | §5 ง่ายขึ้น |
+| 14.3 | Credential forwarding + base URL ภายใน | ✅ ตอบได้จากโค้ด ไม่ต้องสร้างอะไร | §7.3: ไม่ต้องมี env ใหม่ |
+| 14.4 | Canvas ภายใต้ CSP ของ admin | ⚠️ ตอบได้แค่ข้อจำกัด — **ยังไม่ได้ทำ prototype** | §6.4 |
+| 14.5 | บทความ Jaspersoft Subreports | ✅ อ่านแล้ว — **แผนเดิมจัดเฟสผิด** | §2, P2/P4 |
+
+### 14.1 Compiler
+
+เขียน HTML "ที่ compiler ควรปล่อยออกมา" ด้วยมือ (ใบเสนอราคา: หัว 52mm, ตาราง 5 คอลัมน์, สรุป 42mm, ท้าย 8mm) ประกอบด้วย
+`paginator.inline.js` + ฟอนต์ + CSP ตัวเดียวกับที่ `GotenbergService` ใช้ แล้ว render คู่กับ `quotation.html` ของจริง
+
+- **ตัดหน้าถูก**: band ที่กำหนด `height` เป็น mm ชัดเจน (ลูกเป็น absolute) ถูก paginator วัดได้ตามปกติ — 5 แถว = 1 หน้า,
+  45 แถว = 3 หน้า (ของจริง 4 หน้า เพราะหัว/สรุปของจริงสูงกว่า ไม่ใช่ข้อผิดพลาด), filler เต็มหน้า, สรุปไปอยู่หน้าสุดท้าย, เลขหน้าถูก
+- **D-6 ใช้ได้จริงกับ TH Sarabun New**: `nowrap` + `text-overflow: ellipsis` และ `-webkit-line-clamp` ตัดแล้วขึ้น `…` ถูกทั้งสองแบบ ·
+  สระบน/วรรณยุกต์ (น้ำ, ผู้, ปุ๋ย, กู้, ปู่) **ไม่ถูกตัด**ในกล่องสูงหนึ่งบรรทัด (4.5mm ที่ 11px, line-height 1.45)
+- 🔧 **`:empty` ต้องผูกกับ element ชนิดฟิลด์เท่านั้น** — รอบแรกใส่ `.el:empty { display:none }` แล้ว**กรอบและเส้นหายทั้งใบ**
+  (กรอบ/เส้นเป็น `<div>` ว่างโดยธรรมชาติ) → compiler ต้องแยก class ของ field ออกจาก shape
+- 🔧 **Detail ต้องอยู่ที่ `items` ระดับบนสุดของ params** — paginator อ่าน `data.items` ตายตัว (PASS 1) · `bind: "quotation.items"`
+  แบบในตัวอย่าง §7.2 **ใช้ไม่ได้** → `DatasetResolverService` ต้องยก array ที่ผูกกับ Detail ขึ้นมาเป็น `items` (ไม่แก้ paginator)
+- 🔧 **ขนาดตัวหนังสือต่อ document type (BE-66) ชนกับกล่อง mm คงที่** — ที่ 32px ตัวหนังสือถูกตัดกลางตัวอักษรทั้งหัว/สรุป/ท้าย อ่านไม่ได้
+  (ตารางรายการไม่เป็นไร เพราะแถวสูงตามเนื้อหา) · ทางแก้ที่ทดสอบแล้วได้ผล: **คูณ `top`/`height` ของทุก element และความสูง band ด้วย
+  `var(--print-font-scale)` แต่คง `left`/`width`** — ที่ 16px ออกมาสะอาด กล่องสูงขึ้นตามตัวหนังสือ ข้อความที่ยาวเกินความกว้างขึ้น `…` ตาม D-6 ·
+  แต่ยิ่งขยายยิ่งถูกตัดมาก จึงเสนอจำกัดช่วง (**D-7**) · หมายเหตุ: ที่ 32px เทมเพลต HTML ของจริงเองก็ออกมา 47 หน้า (แถวละหน้า) — ปลายช่วงนั้นใช้งานจริงไม่ได้อยู่แล้ว
+- เวลา render ต่อครั้ง ~1.6–2.3 วิ → Live Preview ของ designer ต้อง debounce / กดเอง ตามที่วางไว้
+
+### 14.2 API catalog (`sales-bc` build จาก main, เปิด ~10 วิ บนพอร์ตแยก แล้วปิด)
+
+| วัดได้ | ค่า |
+|---|---|
+| ขนาดเอกสารทั้งก้อน | 422 KB · 60 path · 82 operation · **33 `GET`** · 91 schema |
+| เฉพาะ operation `GET` (ยังไม่รวม schema ที่อ้าง) | 141 KB → **กรองฝั่ง BC ก่อนส่งผ่าน RPC** ไม่ส่งทั้งก้อน |
+| `GET` ที่มี response schema | **33/33** |
+| `operationId` | default ของ Nest (`QuotationsController_findOne`) ไม่ซ้ำกัน — เปลี่ยนเมื่อ rename method ตามที่คาด → ตัวระบุคง `service + method + path` |
+| `path` | **รวม prefix แล้ว** (`/sales-bc/v1/quotations/{id}`) — §5.2 เขียนว่า "ไม่รวม prefix" → เก็บตามที่ OpenAPI ให้มา ไม่ต้องประกอบเอง |
+| response | envelope → `data.attributes` → `$ref` DTO · `QuotationResponseDTO` 37 field · `{ th, en }` เห็นเป็น object ที่มี `th`/`en` (ตรวจจับ `localized` ได้) · `items` เป็น array ของ `$ref` (ซ้อนได้) |
+| extension | **มี `x-required-permission` และ `x-resource-type` อยู่แล้วทุก operation** → งาน "เพิ่ม `x-permission`" ใน §5.2 / P2 **ตัดทิ้ง** |
+
+ข้อที่ต้องรับมือใน P2:
+- field วันที่เป็น `type: string` **ไม่มี `format`** (`document_date`) → เดาชนิด `date` จาก schema ไม่ได้ ต้องให้ผู้ใช้เลือกชนิดเอง (เดาจากชื่อ/ค่าตัวอย่างเป็นค่าเริ่มต้น)
+- path param `id` เป็น `type: string` ไม่มี `format: uuid` → executor ตรวจ uuid จาก schema ไม่ได้ · ข้อเสนอ: **path param ทุกตัวต้องเป็น uuid เว้นแต่ catalog ระบุเป็นอย่างอื่น**
+- เส้น `GET /…/{id}` ประกาศ query param ของ list มาด้วยทั้งชุด (`page`, `filter`, `sort`, …) → UI ผูก param ต้องกรองให้เหลือที่มีความหมาย (`relations`, `fields`)
+- เซิร์ฟเวอร์ dev ตอบ **401** ที่ `/<bc>/v1/json-docs` ทุก BC (basic auth) — ยืนยัน §1.3 ว่าเบราว์เซอร์ดึงเองไม่ได้
+- **ครึ่ง RPC ยังไม่ได้พิสูจน์** (สร้าง document โดยไม่ mount docs + handler กลางใน `@lib/common`) — ไม่ได้ลองบน RMQ vhost ที่ใช้ร่วมกัน
+  เพราะ consumer ตัวอื่นที่ไม่มี handler ใหม่จะ nack แล้วอ่านผลผิด → งานแรกของ P2 ทำด้วย `TRANSPORT=tcp` + พอร์ต microservice แยก
+
+### 14.3 Credential + base URL (อ่านจาก `auth.guard.ts`, `csrf.guard.ts`, `.env.example`)
+
+- `AuthGuard.extractToken()`: `Authorization: Bearer` มาก่อน ไม่มีจึงใช้ cookie `access_token` → executor อ่านแบบเดียวกันแล้ว**ส่งต่อเป็น Bearer** ได้เลย
+- `CsrfGuard` ตรวจเฉพาะ request ที่**แก้ข้อมูล**และมี cookie `csrf_token` → `GET` + Bearer ไม่เกี่ยว
+- session ตรวจจาก Redis ด้วย `jti` ทุก request → token ที่**หมดอายุ/ถูกเพิกถอนกลางทาง** (ระหว่างไล่หน้า) ทำให้การรันล้มทั้งครั้ง — ถูกต้องแล้ว ไม่ต้องกลบ
+- ผู้เรียกแบบ **access key (HMAC) ส่งต่อไม่ได้** (ไม่มี token) → รายงานแบบ pull ใช้ได้กับ user session เท่านั้น ตอบ 401/403 ชัด ๆ สำหรับ access key
+- **ไม่ต้องเพิ่ม `<PREFIX>_INTERNAL_URL`** — มี `<PREFIX>_MODULE_MICROSERVICE_HOST` (ที่ Caddy ใช้เป็น upstream อยู่แล้ว) + `<PREFIX>_MODULE_HTTP_PORT` ครบทุก BC ·
+  ข้อควรระวัง: `HTTP_BIND_HOST=127.0.0.1` (แนะนำเมื่อ gateway อยู่เครื่องเดียวกัน) ใช้ได้เมื่อ report-bc อยู่เครื่องเดียวกับ BC ปลายทางเท่านั้น — deploy หลายเครื่องต้องตรวจตอน P2
+
+### 14.4 Canvas
+
+CSP ของ admin: `script-src 'self'` และ **`style-src 'self' 'nonce-…'` — ไม่มี `'unsafe-inline'`** → `style="…"` ใน markup / `innerHTML` /
+`setAttribute('style')` และ `<style>` ที่ inject โดยไม่มี nonce **ถูกบล็อก** · ใช้ได้เฉพาะ CSSOM (`el.style.left = …`) และ class จากไฟล์ CSS
+
+→ **เขียน canvas เองบน Pointer Events + CSSOM** (ตัดตัวเลือกไลบรารีลาก/ปรับขนาดที่ inject style ทิ้ง) · ยังไม่ได้ทำ prototype —
+ย้ายเป็นงานแรกของ P1 (1–2 วัน) เพราะความเสี่ยงที่เหลือคือปริมาณงาน UI ไม่ใช่ความเป็นไปได้
+
+### 14.5 บทความ Jaspersoft "Subreports"
+
+สิ่งที่บทความสาธิต: รายงานหลัก (รายชื่อบริษัท) วาง **subreport 2 ตัวใน Detail band** — แต่ละตัวมี query ของตัวเอง รับ parameter
+`ACCOUNT_ID` ← field `ID` ของแถวแม่ แล้วพิมพ์**รายการย่อยของแถวนั้น** (อีเมล / เบอร์โทร) · ใช้ connection เดียวกับรายงานหลัก · ไม่มีเรื่อง return value
+
+เทียบกับแผน:
+- สิ่งนี้คือ **"dataset ลูกแบบต่อแถว + รายการย่อยในแถว"** ซึ่งแผนเดิมวางไว้ P4 — ส่วน "dataset ลูกผูก field ของแม่" ที่ TL;DR บอกว่าได้ใน P2
+  เป็นแบบ**หนึ่งต่อหนึ่ง** (เอกสาร → ลูกค้า) ไม่ใช่สิ่งที่บทความทำ → **TL;DR ข้อ Subreport พูดเกินจริง**
+- ฝั่งเอนจิน**รองรับแล้ววันนี้** (ทดสอบ): `<template data-repeat="row.contacts">` ซ้อนใน band `detail-row` วนรายการย่อยของแต่ละแถวได้
+  อ่านค่าของแม่ได้ (`{{document_number}}`) แถวสูงตามจำนวนรายการย่อย และตัดหน้าถูก (12 แถว → 2 หน้า) — แถวหนึ่งไม่ถูกแบ่งข้ามหน้า
+- ที่เหลือจึงเป็นงานฝั่งข้อมูลล้วน: ยิง `GET` ลูกต่อแถว (N+1) + เพดาน request + รวมเป็นก้อนเดียวเมื่อเส้นรองรับ `filter=…||$in||…`
+
+**ข้อเสนอปรับเฟส** (รอเจ้าของงานเคาะ): ย้าย "dataset ลูกต่อแถว + element รายการย่อยใน Detail" จาก P4 มา **ท้าย P2** (+3–4 วัน)
+เพราะเป็นแกนของสิ่งที่เจ้าของงานอ้างถึง และเอนจินไม่ต้องแก้ · fragment ที่ใช้ซ้ำ / ตารางหลักตัวที่สอง คง P4
+
+### 14.6 ผลต่อประมาณการ
+
+| เฟส | เดิม | หลัง spike | เหตุผล |
+|---|---|---|---|
+| P1 | 12–16 | **13–17** | + canvas prototype ที่เลื่อนมา, กฎขยายแนวตั้ง, แยก class field/shape · ความเสี่ยงของ compiler ลดลง (พิสูจน์แล้ว) |
+| P2 | 10–14 | **9–13** (หรือ **12–17** ถ้ารับข้อเสนอย้าย subreport ต่อแถว) | − `x-permission`, − env ใหม่ · + ผู้ใช้เลือกชนิด field เอง |
+| P3–P5 | — | ไม่เปลี่ยน | |
