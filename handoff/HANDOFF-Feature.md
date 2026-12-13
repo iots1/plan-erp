@@ -217,7 +217,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-12-11 · ตัวกรองรายงานขาย/จัดซื้อ: พนักงาน · ลูกค้า/ผู้ขาย · คลังที่รับเข้า (BE-72, `feat/be-72-report-filters` จาก main `6a00f735`) — 🟡 **`pnpm verify supplier-bc` · `inventory-bc` · `sales-bc` ครบ 6 ขั้นบน local (smoke ใหม่ `purchase-report-filters` · `goods-receipt-po-warehouse` · `sales-report-customer-filter` + ทุกไฟล์เดิมผ่าน) · `tsc -p tsconfig.json` 0 · migration `AddPurchaseOrderReceiptWarehouse` generate จาก entity รันบน local แล้ว · backfill บน local ครบ 358/358 แถว · ยังไม่ commit · สถานะ deploy เติมหลัง merge**
+### 2026-12-11 · ตัวกรองรายงานขาย/จัดซื้อ: พนักงาน · ลูกค้า/ผู้ขาย · คลังที่รับเข้า (BE-72, `feat/be-72-report-filters` จาก main `6a00f735`) — ✅ **merge + deploy + backfill บน env แล้ว 2026-12-11 (erp-api PR #118 → `6357ce3e` · plan-erp PR #87) · `pnpm verify supplier-bc` · `inventory-bc` · `sales-bc` ครบ 6 ขั้นบน local (smoke ใหม่ `purchase-report-filters` · `goods-receipt-po-warehouse` · `sales-report-customer-filter` + ทุกไฟล์เดิมผ่าน) · migration `AddPurchaseOrderReceiptWarehouse` รันบน env โดย deploy · backfill บน env ครบรอบเดียว**
 
 ที่มา: hand-off `pos-2026-11/BE-72` (คู่ FE-78) — ผู้ใช้ขอช่องค้นหาพนักงาน · ลูกค้า/ผู้ขาย · คลัง ในรายงานขายและจัดซื้อ
 
@@ -225,6 +225,15 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **supplier-bc:** `created_by` / `supplier_id` / `warehouse_id` ใน `PurchaseReportRangeQueryDTO` · คลัง = **คลังที่รับเข้า** เก็บใหม่ที่ `purchase_order_receipts.warehouse_id` (uuid null + index) · `IApplyGoodsReceiptLine.warehouse_id` optional ฝั่ง supplier (deploy คนละจังหวะได้) · เมื่อกรองคลัง SQL สร้างยอดจากบรรทัด × `wh.qty` (qty ที่ใบรับที่ยังไม่ยกเลิกนำเข้าคลังนั้น — subquery join ใน `warehouseItems()`) — **ผู้ใช้เลือกแบบ (ก) "ตามบรรทัดที่รับเข้าคลังนั้น" 2026-12-11** · ค้างรับไม่มีคลัง → outstanding ใช้ EXISTS (ใบที่เคยรับเข้าคลังนั้น) · `GET /purchase-orders?received_warehouse_id=` (หา `po_id` แล้วต่อ `id||$in||…` · ไม่มีเลย = nil UUID → ว่าง)
 - **inventory-bc:** ส่ง `grn.warehouse_id` ทุกบรรทัดของ `ApplyGoodsReceipt` · RPC ใหม่ `GoodsReceiptResources.GetWarehousesByGrnIds` (`findWarehousesByIds` — ทุกสถานะ รวมแถวที่ soft-delete)
 - **backfill:** `POST /supplier-bc/v1/purchase-order-receipt-warehouse-backfills` (facade `PurchaseOrderReceiptWarehousesService` → `PurchaseOrdersService` เจ้าของตาราง + `GoodsReceiptsProxyService`) · สิทธิ์ใหม่ `purchase_order:backfill_receipt_warehouse` (ผู้ใช้เลือก 2026-12-11 แทนการยืม `purchase_order:backfill_vat`) · ไม่มี grant migration — superadmin ได้จาก sync · **หลัง deploy ต้องเรียกจน `remaining_grn_count = 0`** ไม่งั้นตัวกรองคลังไม่เห็นการรับเข้าเก่า
+
+**ผล deploy + live-verify บน env (2026-12-11 · Sonnet 5.5 · ดูเฉพาะ status code กับจำนวน ไม่สร้างเอกสารใหม่):**
+- Deploy run ของ main `6357ce3e` สำเร็จ (scope: 8 แอป · migrate=supplier) · `GET /{supplier-bc,sales-bc,inventory-bc}/v1/health` คืน `version` = `6357ce3edbbf` ครบสามตัว
+- migration `AddPurchaseOrderReceiptWarehouse1796966751510` รันโดย deploy (ล็อก "executed successfully") · สิทธิ์ `purchase_order:backfill_receipt_warehouse` ถูก sync เข้า catalog + ผูก super admin โดยขั้น pre-migration `permissions:sync` ของ deploy เอง — ไม่ต้องรัน sync มือ
+- **backfill** `POST /supplier-bc/v1/purchase-order-receipt-warehouse-backfills {"limit":1000}` → 201 รอบเดียว: scanned_grn_count 65 · updated_row_count 66 · unknown_grn_ids [] · remaining_grn_count 0
+- รายงานจัดซื้อ `summary`: ไม่กรอง po_count 10 / ค้างรับ 950 · `warehouse_id` 7 / 450 · `supplier_id` 5 / 950 · `created_by` 10 / 950 · ครบสามตัว 2 / 450 · warehouse uuid มั่ว 200 ผลว่าง · ผิดรูป 400 · `/purchase-orders?received_warehouse_id=` ได้ 7 ใบ (ตรงกับ po_count ของรายงาน) · uuid มั่ว 200 ว่าง · ผิดรูป 400
+- รายงานขาย `summary?customer_id=`: ลูกค้าที่มีบิลได้ bill_count 9 ตรงกับแถวของลูกค้าคนนั้นในแท็บลูกค้า · ลูกค้ามั่ว 200 ศูนย์ · ผิดรูป 400
+- **BE-73:** บน env policy ที่ถือ `stock_entry:view` มี 2 ตัว (Staff General Access · Superadmin Full Access) และทั้งสองถือ `page:view_stock_transfers` แล้ว
+- ที่ตรวจไม่ได้: ผล UI จริงของผู้ใช้ที่ไม่ใช่ super admin (ตรวจที่ระดับ policy statement เท่านั้น)
 
 **กับดักที่เจอ:**
 1. **migration `AddStockSettingsSingleton` ล้มบน DB local ด้วย "column is_singleton already exists"** — schema ตรงกับ migration ทุกอย่างแล้วแต่ไม่มีแถวใน `migrations` (น่าจะมาจาก worktree อื่นที่ใช้ DB เดียวกัน) · แก้บน local โดย INSERT แถว migration นั้นเอง แล้วรัน `DedupeStockSettings` ต่อ · ใครเจอซ้ำให้เทียบ `\d stock_settings` กับไฟล์ migration ก่อน
