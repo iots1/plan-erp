@@ -627,6 +627,7 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 **Admin UI (iam)**
 - [x] `form.ejs`: 3 แท็บ · panel `report` → `advanced` (ย้าย ไม่เขียนใหม่) · panel `designer` ใหม่
 - [x] โมดูล `designer/` (`design-model.js` + `report-designer.js`): state + undo/redo, canvas (Pointer Events + CSSOM), band resize, palette P1, properties, แผงข้อมูล (จาก `mock_data` + ตัวแปรระบบ), ตัวออกแบบคอลัมน์ของ Detail, ดูตัวอย่าง PDF, อัปโหลดรูปคงที่
+      · **ลบได้ทุกส่วน (2026-12-14 · ผู้ใช้ถามว่าทำไมลบตารางไม่ได้):** เดิม Delete/Backspace ลบได้แค่กล่อง และตารางถอดได้เฉพาะ checkbox "แถบที่ใช้" ในแผงหน้ากระดาษ (ซ่อนอยู่ตอนเลือกตาราง) · ตอนนี้คลิกแถบใดก็ได้ → canvas รับ focus → Delete/Backspace/ปุ่มลบ ลบทั้งแถบ (`detail`/`summary`/`page_footer_last` → `null`; `page_header`/`page_footer` ที่ validator บังคับมี → `{ height_mm: 0, elements: [] }`) · ปุ่ม "ล้างทั้งหน้า" = หน้าเปล่า · smoke หน้าจอครอบ: Backspace ลบตาราง → undo กลับ, ล้างทั้งหน้า → preview PDF ได้
       · **ยังไม่ทำใน P1:** outline (รายการกล่องเป็น tree), เลือกหลายกล่อง/จัดแนว/snap เส้นนำ, copy-paste, handle ปรับขนาดมีมุมเดียว (ล่างขวา), field tree จาก `parameters[]` (ใช้ `mock_data` อย่างเดียว — Mock Data ยังแก้ที่แท็บขั้นสูง)
 - [x] โหมด: แบนเนอร์/เริ่มออกแบบใหม่/eject (ใช้ `showConfirmDialog`) · แท็บขั้นสูงอ่านอย่างเดียวเมื่อ `designer` (ล็อก HTML/JS + ขนาดกระดาษ/แนว/เอนจินในแท็บรายละเอียด) · บันทึกในโหมด designer ไปเส้น `/design` / `/designs`
 - [x] ประวัติ/กู้คืน ทำงานกับเวอร์ชันโหมด designer (preview เวอร์ชันเก่าใช้ HTML ที่ compile เก็บไว้ — ไม่ต้องแก้)
