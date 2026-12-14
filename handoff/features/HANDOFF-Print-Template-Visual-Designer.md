@@ -727,7 +727,8 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - [x] Element **รายการย่อย** (`data-repeat`) — คอลัมน์ `list_bind`/`list_text`/`max_list_rows` อ่านข้อมูลที่ซ้อนมาแล้ว (P4 ชิ้นที่ 1, 2026-12-14)
 - [x] dataset ลูกแบบ **ต่อแถว** สำหรับ endpoint ที่ไม่มี relation — `join` · batch `filter=<fk>||$in||…` ครั้งละ 40 id แล้วจับคู่กลับตาม fk (P4 ชิ้นที่ 2, 2026-12-14)
 - [ ] **Fragment template** (subreport ใช้ซ้ำ): ชนิดเทมเพลตใหม่ + inline ตอน compile + pin เวอร์ชัน
-- [ ] Computed: `sum`/`count`/`baht_text` · เงื่อนไขแสดงผลแบบง่าย (field ว่าง/ไม่ว่าง → class ที่ resolver ใส่ให้ — เอนจินไม่มี if)
+- [x] Computed: `sum`/`count`/`baht_text` — `aggregate` บนฟิลด์ + `totals` ของชุดแบบรายการ (P4 ชิ้นที่ 3, 2026-12-14)
+- [ ] เงื่อนไขแสดงผลแบบง่าย (field ว่าง/ไม่ว่าง → class ที่ resolver ใส่ให้ — เอนจินไม่มี if)
 - [ ] Flow layout / stretch-with-overflow (§4.5) · รองรับ `Roll80`
 - [ ] (ไม่ผูกมัด) ตารางหลักตัวที่สองที่ตัดหน้าเอง — แก้ `paginator.inline.js`
 
@@ -743,6 +744,16 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - smoke `print-template-dataset-join.smoke.mjs`: ลูกค้า 3 ราย (2 รายมีใบเสนอราคา 1 รายไม่มี) + ใบเสนอราคาต่อแถว → นับตรงกับ DB ของ sales-bc ใน **1 request** · unit: แบ่งก้อน 40 id, จับคู่, id ไม่ใช่ uuid, join กับชุดระเบียนเดียว
 - หน้าจอ: ส่วน "รายการย่อยต่อแถว" ใน dialog ชุดข้อมูล (เลือกชุดแม่ + 3 ช่อง)
 - **แก้ระหว่างทาง (กระทบ P2/P3 ด้วย):** resolver ใช้ `data.attributes` อย่างเดียว ซึ่งใน envelope JSON:API **ไม่มี `id`** (อยู่ข้าง `attributes`) → ฟิลด์ `id` ของทุก record อ่านได้ค่าว่าง (พิมพ์ `id` หรือผูก `from: field` กับ `id` ไม่ได้) · แก้ให้ใส่ `id` ของ resource กลับเข้า record — smoke join จับได้เพราะ unit test เดิมจำลอง envelope ผิด (ใส่ `id` ไว้ใน attributes)
+
+**ผล P4 ชิ้นที่ 3 — ฟิลด์คำนวณ (2026-12-14)**
+
+- `IDataSourceField.aggregate = { op: 'sum' | 'count', path }` — คำนวณจาก array ที่ `path` ชี้ แล้วพิมพ์ผ่าน `format` · format ใหม่ `baht_text` (`toThaiBahtText` ของ `@lib/common`) · `data_sources[].totals = [{ key, aggregate, format }]` = ยอดรวมทุกระเบียนของชุดแบบรายการ เป็นชื่อระดับบนสุด (เก็บใน jsonb เดิม — ไม่มี migration; แถวเดิมไม่มี key ใหม่ = `null`)
+- บวกเป็นจำนวนเต็มหน่วย 1/10,000 จากค่าดิบ · `money` (`formatAmount`) และ `baht_text` ปัดสตางค์ด้วย `roundSatang()` ของ `@lib/common` (BE-79) แบบเดียวกัน · ⚠️ `toThaiBahtText()` เองยังปัดจาก float (`Math.round(value * 100)`) — ค่า 1.0050 ได้ "หนึ่งบาทถ้วน" ขณะที่ตัวเลขพิมพ์ 1.01 · ชุดข้อมูลปัดก่อนส่งเข้า จึงไม่โดน แต่ BC อื่นที่ส่งยอดที่ยังไม่ปัดเข้าไปตรง ๆ ยังเสี่ยง (ติดตามแยก)
+- ค่าไม่ใช่ตัวเลข → 422 `DATASET_AGGREGATE_NOT_NUMERIC` · null → ไม่นับ · array ไม่มี → `default_value`
+- ขอบเขตที่ตั้งใจ: ผลรวมต่อแถวของชุดที่ join ยังทำไม่ได้ (ลูกถูก map และแปะหลังแถวแม่ถูก map แล้ว) · ยอดรวมของชุด join ปฏิเสธ · `baht_text` เป็นภาษาไทยเสมอ
+- หน้าจอ: ส่วน "ฟิลด์คำนวณ" ใน dialog — ค่าของฟิลด์ (สำเนาในอีกรูปแบบ) / ผลรวม / นับจำนวน · ต่อ array หรือ "ทุกแถวของชุดนี้" (= totals) · reload แล้วกลับมาครบ (ฟิลด์ path ซ้ำ/aggregate แยกเป็นแถวคำนวณ)
+- smoke `print-template-computed-fields.smoke.mjs`: ใบเสนอราคาจริง — จำนวนบรรทัดและผลรวม `line_total` ตรงกับ DB ของ sales-bc, คำว่าสตางค์/บาทถ้วนตรงกับเศษ, totals ของรายการใบเสนอราคาของลูกค้าตรงกับ DB, และตัวอักษรทั้งบรรทัดอยู่ใน PDF (กล่องเปิด wrap) · browser smoke ของ dialog สร้างฟิลด์คำนวณ 2 แบบ บันทึก แล้วเปิดใหม่
+- ⚠️ **กับดักใน smoke:** text layer ของ PDF ที่ `pdf-content.mjs` อ่านได้ **ทิ้งสระบน/ล่างและวรรณยุกต์ของไทย** (`ร้อย` → `รอย`, `ำ` → `ํา`) — เทียบข้อความไทยกับ PDF ต้องเทียบ "โครง" (ตัด U+0E31, U+0E34–0E3A, U+0E47–0E4E และ glyph PUA U+F700–F7FF ที่ฟอนต์ใช้แทนวรรณยุกต์ที่เลื่อนตำแหน่ง; ำ → า) ทั้งสองฝั่ง ไม่อย่างนั้น smoke แดงทั้งที่พิมพ์ครบ
 
 ### P5 — ย้ายของเดิม + ส่งมอบ
 
