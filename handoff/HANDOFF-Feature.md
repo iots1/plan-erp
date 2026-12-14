@@ -217,6 +217,22 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-14 · ยอดท้ายเอกสารปัดเศษครั้งเดียวให้บวกลงตัว (BE-79, `fix/be-79-document-rounding` จาก main `e57fe263`) — 🟡 **`pnpm verify` sales · finance · supplier · inventory · report ครบ 6 ขั้นบน local (smoke ใหม่ `pos-document-rounding` · `print-template-dataset-join` ต้องมีลูกค้าที่ไม่มีใบเสนอราคาใน DB) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · เปิด PR แล้ว · สถานะ deploy เติมหลัง merge**
+
+ที่มา: hand-off `pos-2026-11/BE-79` (คู่ FE-97) — ใบกำกับพิมพ์ 172.53 + 129.40 + 12.08 แต่ยอดรวม 314.00 และบิล 89.991 จ่าย 89.99 ไม่ได้
+
+- **กติกา:** srs-p5 `#p5-document-rounding` · กฎสำหรับคนเขียนโค้ดอยู่ที่ `.claude/rules/business-documents.md`
+- **ทำที่ `@lib/common` จุดเดียว:** `roundSatang()` · `resolveHeaderVatAmounts()` · `summarizeVat()` คืน `total` เพิ่ม · `computeDocumentTotals()` · `splitPosTenders()` — sales · finance · supplier · inventory · ตัวอย่างใบพิมพ์ของ report-bc ใช้ตามกันหมด · WHT ท้ายใบปัด 2 ตำแหน่งด้วย
+- **ใบลดหนี้ใบสุดท้ายรับเศษ:** `settleCreditNoteRounding()` · เงินคืนบิลใบเสร็จธรรมดาทำแบบเดียวกันใน `CustomerRefundsService`
+- **ใบเก่า:** ไม่ backfill · พิมพ์ซ้ำได้ตัวเลขเดิม (ผู้ใช้ตัดสิน 2026-12-14) · ตัวที่แยกยอดใหม่ดู `isWholeSatang()` ของหัวเอกสารก่อน
+- **ภ.พ.30:** ไม่แตะโค้ดรายงาน แต่ใบใหม่เข้ารายงานเป็นยอด 2 ตำแหน่งทันทีที่ deploy — **ให้ฝ่ายบัญชียืนยันก่อน merge**
+
+**กับดัก / ข้อจำกัดที่รู้อยู่:**
+1. **ใบกำกับจากใบส่งของหลายเที่ยวปัดแยกใบ** ผลรวมจึงต่างจากใบสั่งขายได้ 0.01 (smoke `delivery-note-tax-invoice` · `sales-documents-uom` ยอมรับส่วนนี้)
+2. **เอกสารที่คีย์ราคาไม่รวม VAT:** `net_amount` เป็นผลต่าง จึงต่างจากผลรวมบรรทัดได้ 0.01
+3. **รายงานที่แบ่งยอดจากบรรทัด** (จัดซื้อ: รับแล้ว/คืน/ค้างรับ และแท็บสินค้า) ยังเป็น 4 ตำแหน่ง รวมแล้วต่างจากยอดสรุปได้ครึ่งสตางค์ต่อใบ (smoke `purchase-report-vat-basis` ยอมรับเท่านี้)
+4. **ยังไม่ได้ทำ:** "เรื่องเล็ก" ของใบงาน — สลิปพิมพ์บรรทัดหลังหักส่วนลด แต่ "รวมเป็นเงิน" เป็นยอดก่อนหัก · รอผู้ใช้เลือก เพราะกระทบการพิมพ์ซ้ำใบเก่า
+
 ### 2026-12-14 · ตัวออกแบบเทมเพลตพิมพ์ (visual designer) P1 + P2 + พิมพ์แบบ pull (`feat/print-template-designer` → PR #124) — ✅ **merge + deploy 2026-12-14 (erp-api PR #124 → `19863905`) · แผนและผลทุกชิ้นอยู่ที่ `handoff/features/HANDOFF-Print-Template-Visual-Designer.md`**
 
 - **อะไรขึ้นไป:** โหมดออกแบบของเทมเพลต (`editor_mode`, design JSON compile เป็น HTML ตอนบันทึก) · RPC แค็ตตาล็อก OpenAPI ในทุก BC (`libs/common`) + แก้ `RmqAckInterceptor` ให้ `TRANSPORT=tcp` ใช้ได้ · แค็ตตาล็อก API ใน report-bc · ชุดข้อมูลจาก API + `data-previews` · บันทึก `data_sources` · หน้าจอชุดข้อมูลใน iam · `print_template_runs` + `POST /print-templates/:id/runs` + job ล้างทุกชั่วโมง (report-bc มี `ScheduleModule` เป็นครั้งแรก) · migration report 3 ตัว (รันบน DB ร่วมก่อน merge แล้ว) · สิทธิ์ใหม่ 7 ตัว
