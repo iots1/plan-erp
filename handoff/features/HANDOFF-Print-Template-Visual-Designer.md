@@ -728,7 +728,7 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - [x] dataset ลูกแบบ **ต่อแถว** สำหรับ endpoint ที่ไม่มี relation — `join` · batch `filter=<fk>||$in||…` ครั้งละ 40 id แล้วจับคู่กลับตาม fk (P4 ชิ้นที่ 2, 2026-12-14)
 - [ ] **Fragment template** (subreport ใช้ซ้ำ): ชนิดเทมเพลตใหม่ + inline ตอน compile + pin เวอร์ชัน
 - [x] Computed: `sum`/`count`/`baht_text` — `aggregate` บนฟิลด์ + `totals` ของชุดแบบรายการ (P4 ชิ้นที่ 3, 2026-12-14)
-- [ ] เงื่อนไขแสดงผลแบบง่าย (field ว่าง/ไม่ว่าง → class ที่ resolver ใส่ให้ — เอนจินไม่มี if)
+- [x] เงื่อนไขแสดงผลแบบง่าย — `show_if: { bind, when: filled | empty }` บนกล่อง · ทำด้วย CSS `:has(:empty)` ใน compiler แทน class จาก resolver จึงใช้ได้กับการพิมพ์เอกสารด้วย (P4 ชิ้นที่ 4, 2026-12-15)
 - [ ] Flow layout / stretch-with-overflow (§4.5) · รองรับ `Roll80`
 - [ ] (ไม่ผูกมัด) ตารางหลักตัวที่สองที่ตัดหน้าเอง — แก้ `paginator.inline.js`
 
@@ -754,6 +754,14 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - หน้าจอ: ส่วน "ฟิลด์คำนวณ" ใน dialog — ค่าของฟิลด์ (สำเนาในอีกรูปแบบ) / ผลรวม / นับจำนวน · ต่อ array หรือ "ทุกแถวของชุดนี้" (= totals) · reload แล้วกลับมาครบ (ฟิลด์ path ซ้ำ/aggregate แยกเป็นแถวคำนวณ)
 - smoke `print-template-computed-fields.smoke.mjs`: ใบเสนอราคาจริง — จำนวนบรรทัดและผลรวม `line_total` ตรงกับ DB ของ sales-bc, คำว่าสตางค์/บาทถ้วนตรงกับเศษ, totals ของรายการใบเสนอราคาของลูกค้าตรงกับ DB, และตัวอักษรทั้งบรรทัดอยู่ใน PDF (กล่องเปิด wrap) · browser smoke ของ dialog สร้างฟิลด์คำนวณ 2 แบบ บันทึก แล้วเปิดใหม่
 - ⚠️ **กับดักใน smoke:** text layer ของ PDF ที่ `pdf-content.mjs` อ่านได้ **ทิ้งสระบน/ล่างและวรรณยุกต์ของไทย** (`ร้อย` → `รอย`, `ำ` → `ํา`) — เทียบข้อความไทยกับ PDF ต้องเทียบ "โครง" (ตัด U+0E31, U+0E34–0E3A, U+0E47–0E4E และ glyph PUA U+F700–F7FF ที่ฟอนต์ใช้แทนวรรณยุกต์ที่เลื่อนตำแหน่ง; ำ → า) ทั้งสองฝั่ง ไม่อย่างนั้น smoke แดงทั้งที่พิมพ์ครบ
+
+**ผล P4 ชิ้นที่ 4 — เงื่อนไขแสดงผล (2026-12-15)**
+
+- `IReportDesignElement.show_if = { bind, when }` · validator: `bind` เป็น path ของเอกสาร (ไม่ใช่ `row.…`), `when` ∈ `filled`/`empty`, ไม่รับ key อื่น
+- compiler ห่อกล่องด้วย `<div class="cnd cnd-<when>"><span class="cw">{{bind}}</span>…</div>` (`display: contents`) + CSS `.cnd-filled:has(> .cw:empty)` / `.cnd-empty:has(> .cw:not(:empty))` → `display: none` · CSS ใส่เฉพาะแบบที่มีเงื่อนไข จึงไม่เปลี่ยน HTML ของแบบเดิม (golden file เดิมผ่าน) · **ไม่แก้ paginator** — เปลี่ยนจากแผนเดิม (class ที่ resolver ใส่) เพราะ resolver มีเฉพาะการพิมพ์แบบ pull
+- ค่าว่าง = ค่าที่ paginator พิมพ์เป็นว่าง (ไม่มี, null, '') — `0` ไม่ว่าง · กล่องที่ซ่อนยังกินที่ (ไม่ดันของอื่น)
+- หน้าจอ: "แสดงเมื่อ" + ฟิลด์ที่ใช้ตัดสิน · canvas ขอบเส้นประ, จางเมื่อข้อมูลตัวอย่างทำให้ซ่อน
+- smoke `print-template-show-if.smoke.mjs`: preview แบบเดียวกันสองรอบ (มี/ไม่มี remark) อ่าน PDF — กล่อง filled/empty ขึ้นถูกฝั่งเท่านั้น · browser smoke ตั้งเงื่อนไขผ่านแผง เห็นกล่องจาง/ไม่จางตามข้อมูลตัวอย่าง แล้วบันทึกได้ `show_if` และ marker ใน HTML
 
 ### P5 — ย้ายของเดิม + ส่งมอบ
 
