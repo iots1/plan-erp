@@ -723,11 +723,18 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 
 ### P4 — ความสามารถขั้นสูง (แบ่งส่งทีละชิ้น ไม่ต้องครบ)
 
-- [ ] Element **รายการย่อย** (`data-repeat`) + dataset ลูกแบบ **ต่อแถว** (N+1 — ต้องมีเพดาน request และ batch ผ่าน `filter=id||$in||…` เมื่อเส้นรองรับ)
+- [x] Element **รายการย่อย** (`data-repeat`) — คอลัมน์ `list_bind`/`list_text`/`max_list_rows` อ่านข้อมูลที่ซ้อนมาแล้ว (P4 ชิ้นที่ 1, 2026-12-15)
+- [ ] dataset ลูกแบบ **ต่อแถว** สำหรับ endpoint ที่ไม่มี relation — **ห้าม N+1** (งบ 20 request ≈ 19 แถว): batch ด้วย `filter=<fk>||$in||…` แบ่งก้อนตามความยาว URL แล้วจับคู่กลับตาม fk
 - [ ] **Fragment template** (subreport ใช้ซ้ำ): ชนิดเทมเพลตใหม่ + inline ตอน compile + pin เวอร์ชัน
 - [ ] Computed: `sum`/`count`/`baht_text` · เงื่อนไขแสดงผลแบบง่าย (field ว่าง/ไม่ว่าง → class ที่ resolver ใส่ให้ — เอนจินไม่มี if)
 - [ ] Flow layout / stretch-with-overflow (§4.5) · รองรับ `Roll80`
 - [ ] (ไม่ผูกมัด) ตารางหลักตัวที่สองที่ตัดหน้าเอง — แก้ `paginator.inline.js`
+
+**ผล P4 ชิ้นที่ 1 — รายการย่อยต่อแถว (2026-12-15)**
+
+- `IReportDesignColumn` + `list_bind` (`row.<path>`), `list_text` (`{field}`), `max_list_rows` (1–25, ค่าเริ่มต้น 10) · compiler ออก `<template data-repeat="row.x">` แบบเดียวที่ `paginator.inline.js` อ่าน · **ไม่แก้ paginator**
+- ข้อจำกัดของ paginator ที่กำหนดรูปแบบ: ภายใน repeat `row` คือสมาชิก (ฟิลด์แม่อ่านไม่ได้) · regex ไม่รองรับซ้อนสองชั้น · แถวไม่ถูกแบ่งข้ามหน้า (แถวสูงเกินหน้าถูกตัด) → จำกัดบรรทัดด้วย CSS `nth-child` + `…`
+- smoke `print-template-sub-list.smoke.mjs` อ่านข้อความใน PDF: แถวไม่มี / 2 / 5 รายการ (cap 3) → ครบตาม cap, บรรทัดเกินไม่ถูกวาด, มี `…` · browser smoke ของตัวออกแบบตั้งรายการย่อยผ่านแผงคอลัมน์แล้วบันทึก
 
 ### P5 — ย้ายของเดิม + ส่งมอบ
 
