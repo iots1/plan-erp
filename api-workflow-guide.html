@@ -1313,6 +1313,7 @@ sequenceDiagram
             ผลรวม ≥ ยอดบิล มิฉะนั้น <span class="mono text-[12px]">400 PAID_AMOUNT_TOO_LOW</span> <span class="mono text-[12px]">{ total, paid_amount }</span> ·
             ผลรวมที่<b>ไม่ใช่เงินสด</b> ≤ ยอดบิล มิฉะนั้น <span class="mono text-[12px]">400 NON_CASH_OVERPAYMENT</span> <span class="mono text-[12px]">{ total, non_cash_amount }</span> (บัตร/โอน/QR ทอนไม่ได้) ·
             เงินทอน = ผลรวม − ยอดบิล หักจากเงินสดรายการท้ายสุดก่อน<br>
+            <b>ยอดบิลที่ใช้เทียบเป็นสตางค์เสมอ (BE-79)</b>: 99.99 ลด 10% = 89.991 → ยอด 89.99 จ่าย 89.99 ได้ทั้งเงินสดและบัตร · หัวเอกสารใบใหม่ทุกยอดที่ API คืนเป็น 2 ตำแหน่งที่บวกกันลงตัว ส่วนบรรทัดยังเป็น 4 ตำแหน่ง ผลรวมบรรทัดจึงต่างจากหัวได้ไม่ถึงสตางค์ต่อการปัดหนึ่งครั้ง — หน้าจอให้แสดงยอดจากหัวเอกสาร อย่ารวมจากบรรทัดเอง<br>
             ตัวอย่าง (บิล 800): เงินสด 500 + โอน 300 → applied 500/300 ทอน 0 · เงินสด 1000 + บัตร 300 → applied 500/300 ทอน 500 · บัตร 900 → 400 · เงินสด 500 + QR 200 → 400<br>
             finance-bc ออกใบกำกับและใบรับชำระทุกใบใน<b>ธุรกรรมเดียว</b> (ล้มใบไหน rollback เลขใบกำกับด้วย) · รายการที่ <span class="mono text-[12px]">applied_amount = 0</span> ไม่มีใบรับชำระ (<span class="mono text-[12px]">payment_entry_id = null</span>) ·
             void ยกเลิกใบรับชำระ<b>ทุกใบ</b>ของบิล · รายงานยอดตามวิธีชำระต้องรวม <span class="mono text-[12px]">applied_amount</span> ไม่ใช่ <span class="mono text-[12px]">amount</span>
