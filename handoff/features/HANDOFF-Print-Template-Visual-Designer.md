@@ -724,20 +724,20 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 
 ### P4 — ความสามารถขั้นสูง (แบ่งส่งทีละชิ้น ไม่ต้องครบ)
 
-- [x] Element **รายการย่อย** (`data-repeat`) — คอลัมน์ `list_bind`/`list_text`/`max_list_rows` อ่านข้อมูลที่ซ้อนมาแล้ว (P4 ชิ้นที่ 1, 2026-12-15)
-- [x] dataset ลูกแบบ **ต่อแถว** สำหรับ endpoint ที่ไม่มี relation — `join` · batch `filter=<fk>||$in||…` ครั้งละ 40 id แล้วจับคู่กลับตาม fk (P4 ชิ้นที่ 2, 2026-12-15)
+- [x] Element **รายการย่อย** (`data-repeat`) — คอลัมน์ `list_bind`/`list_text`/`max_list_rows` อ่านข้อมูลที่ซ้อนมาแล้ว (P4 ชิ้นที่ 1, 2026-12-14)
+- [x] dataset ลูกแบบ **ต่อแถว** สำหรับ endpoint ที่ไม่มี relation — `join` · batch `filter=<fk>||$in||…` ครั้งละ 40 id แล้วจับคู่กลับตาม fk (P4 ชิ้นที่ 2, 2026-12-14)
 - [ ] **Fragment template** (subreport ใช้ซ้ำ): ชนิดเทมเพลตใหม่ + inline ตอน compile + pin เวอร์ชัน
 - [ ] Computed: `sum`/`count`/`baht_text` · เงื่อนไขแสดงผลแบบง่าย (field ว่าง/ไม่ว่าง → class ที่ resolver ใส่ให้ — เอนจินไม่มี if)
 - [ ] Flow layout / stretch-with-overflow (§4.5) · รองรับ `Roll80`
 - [ ] (ไม่ผูกมัด) ตารางหลักตัวที่สองที่ตัดหน้าเอง — แก้ `paginator.inline.js`
 
-**ผล P4 ชิ้นที่ 1 — รายการย่อยต่อแถว (2026-12-15)**
+**ผล P4 ชิ้นที่ 1 — รายการย่อยต่อแถว (2026-12-14)**
 
 - `IReportDesignColumn` + `list_bind` (`row.<path>`), `list_text` (`{field}`), `max_list_rows` (1–25, ค่าเริ่มต้น 10) · compiler ออก `<template data-repeat="row.x">` แบบเดียวที่ `paginator.inline.js` อ่าน · **ไม่แก้ paginator**
 - ข้อจำกัดของ paginator ที่กำหนดรูปแบบ: ภายใน repeat `row` คือสมาชิก (ฟิลด์แม่อ่านไม่ได้) · regex ไม่รองรับซ้อนสองชั้น · แถวไม่ถูกแบ่งข้ามหน้า (แถวสูงเกินหน้าถูกตัด) → จำกัดบรรทัดด้วย CSS `nth-child` + `…`
 - smoke `print-template-sub-list.smoke.mjs` อ่านข้อความใน PDF: แถวไม่มี / 2 / 5 รายการ (cap 3) → ครบตาม cap, บรรทัดเกินไม่ถูกวาด, มี `…` · browser smoke ของตัวออกแบบตั้งรายการย่อยผ่านแผงคอลัมน์แล้วบันทึก
 
-**ผล P4 ชิ้นที่ 2 — ชุดข้อมูลลูกต่อแถว (2026-12-15)**
+**ผล P4 ชิ้นที่ 2 — ชุดข้อมูลลูกต่อแถว (2026-12-14)**
 
 - `data_sources[].join = { dataset, parent_path, child_path, as }` (เก็บใน jsonb เดิม — ไม่มี migration) · resolver `fetchJoined()` · ตรวจ: แม่และลูกเป็นรายการ, ลูกรับ `filter`, ไม่ join ตัวเอง, `as` ไม่ชนฟิลด์แม่, id แม่เป็น uuid
 - smoke `print-template-dataset-join.smoke.mjs`: ลูกค้า 3 ราย (2 รายมีใบเสนอราคา 1 รายไม่มี) + ใบเสนอราคาต่อแถว → นับตรงกับ DB ของ sales-bc ใน **1 request** · unit: แบ่งก้อน 40 id, จับคู่, id ไม่ใช่ uuid, join กับชุดระเบียนเดียว
