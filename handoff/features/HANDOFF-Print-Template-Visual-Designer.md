@@ -724,7 +724,7 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 ### P4 — ความสามารถขั้นสูง (แบ่งส่งทีละชิ้น ไม่ต้องครบ)
 
 - [x] Element **รายการย่อย** (`data-repeat`) — คอลัมน์ `list_bind`/`list_text`/`max_list_rows` อ่านข้อมูลที่ซ้อนมาแล้ว (P4 ชิ้นที่ 1, 2026-12-15)
-- [ ] dataset ลูกแบบ **ต่อแถว** สำหรับ endpoint ที่ไม่มี relation — **ห้าม N+1** (งบ 20 request ≈ 19 แถว): batch ด้วย `filter=<fk>||$in||…` แบ่งก้อนตามความยาว URL แล้วจับคู่กลับตาม fk
+- [x] dataset ลูกแบบ **ต่อแถว** สำหรับ endpoint ที่ไม่มี relation — `join` · batch `filter=<fk>||$in||…` ครั้งละ 40 id แล้วจับคู่กลับตาม fk (P4 ชิ้นที่ 2, 2026-12-15)
 - [ ] **Fragment template** (subreport ใช้ซ้ำ): ชนิดเทมเพลตใหม่ + inline ตอน compile + pin เวอร์ชัน
 - [ ] Computed: `sum`/`count`/`baht_text` · เงื่อนไขแสดงผลแบบง่าย (field ว่าง/ไม่ว่าง → class ที่ resolver ใส่ให้ — เอนจินไม่มี if)
 - [ ] Flow layout / stretch-with-overflow (§4.5) · รองรับ `Roll80`
@@ -735,6 +735,13 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - `IReportDesignColumn` + `list_bind` (`row.<path>`), `list_text` (`{field}`), `max_list_rows` (1–25, ค่าเริ่มต้น 10) · compiler ออก `<template data-repeat="row.x">` แบบเดียวที่ `paginator.inline.js` อ่าน · **ไม่แก้ paginator**
 - ข้อจำกัดของ paginator ที่กำหนดรูปแบบ: ภายใน repeat `row` คือสมาชิก (ฟิลด์แม่อ่านไม่ได้) · regex ไม่รองรับซ้อนสองชั้น · แถวไม่ถูกแบ่งข้ามหน้า (แถวสูงเกินหน้าถูกตัด) → จำกัดบรรทัดด้วย CSS `nth-child` + `…`
 - smoke `print-template-sub-list.smoke.mjs` อ่านข้อความใน PDF: แถวไม่มี / 2 / 5 รายการ (cap 3) → ครบตาม cap, บรรทัดเกินไม่ถูกวาด, มี `…` · browser smoke ของตัวออกแบบตั้งรายการย่อยผ่านแผงคอลัมน์แล้วบันทึก
+
+**ผล P4 ชิ้นที่ 2 — ชุดข้อมูลลูกต่อแถว (2026-12-15)**
+
+- `data_sources[].join = { dataset, parent_path, child_path, as }` (เก็บใน jsonb เดิม — ไม่มี migration) · resolver `fetchJoined()` · ตรวจ: แม่และลูกเป็นรายการ, ลูกรับ `filter`, ไม่ join ตัวเอง, `as` ไม่ชนฟิลด์แม่, id แม่เป็น uuid
+- smoke `print-template-dataset-join.smoke.mjs`: ลูกค้า 3 ราย (2 รายมีใบเสนอราคา 1 รายไม่มี) + ใบเสนอราคาต่อแถว → นับตรงกับ DB ของ sales-bc ใน **1 request** · unit: แบ่งก้อน 40 id, จับคู่, id ไม่ใช่ uuid, join กับชุดระเบียนเดียว
+- หน้าจอ: ส่วน "รายการย่อยต่อแถว" ใน dialog ชุดข้อมูล (เลือกชุดแม่ + 3 ช่อง)
+- **แก้ระหว่างทาง (กระทบ P2/P3 ด้วย):** resolver ใช้ `data.attributes` อย่างเดียว ซึ่งใน envelope JSON:API **ไม่มี `id`** (อยู่ข้าง `attributes`) → ฟิลด์ `id` ของทุก record อ่านได้ค่าว่าง (พิมพ์ `id` หรือผูก `from: field` กับ `id` ไม่ได้) · แก้ให้ใส่ `id` ของ resource กลับเข้า record — smoke join จับได้เพราะ unit test เดิมจำลอง envelope ผิด (ใส่ `id` ไว้ใน attributes)
 
 ### P5 — ย้ายของเดิม + ส่งมอบ
 
