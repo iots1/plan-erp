@@ -726,7 +726,7 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 
 - [x] Element **รายการย่อย** (`data-repeat`) — คอลัมน์ `list_bind`/`list_text`/`max_list_rows` อ่านข้อมูลที่ซ้อนมาแล้ว (P4 ชิ้นที่ 1, 2026-12-14)
 - [x] dataset ลูกแบบ **ต่อแถว** สำหรับ endpoint ที่ไม่มี relation — `join` · batch `filter=<fk>||$in||…` ครั้งละ 40 id แล้วจับคู่กลับตาม fk (P4 ชิ้นที่ 2, 2026-12-14)
-- [ ] **Fragment template** (subreport ใช้ซ้ำ): ชนิดเทมเพลตใหม่ + inline ตอน compile + pin เวอร์ชัน
+- [x] **Fragment template** (subreport ใช้ซ้ำ): `template_kind = fragment` + element `fragment` ที่เก็บ**สำเนา** + `design_hash` (pin) — compile ไม่ต้องอ่านต้นฉบับ (P4 ชิ้นที่ 5, 2026-12-15)
 - [x] Computed: `sum`/`count`/`baht_text` — `aggregate` บนฟิลด์ + `totals` ของชุดแบบรายการ (P4 ชิ้นที่ 3, 2026-12-14)
 - [x] เงื่อนไขแสดงผลแบบง่าย — `show_if: { bind, when: filled | empty }` บนกล่อง · ทำด้วย CSS `:has(:empty)` ใน compiler แทน class จาก resolver จึงใช้ได้กับการพิมพ์เอกสารด้วย (P4 ชิ้นที่ 4, 2026-12-15)
 - [ ] Flow layout / stretch-with-overflow (§4.5) · รองรับ `Roll80`
@@ -762,6 +762,16 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - ค่าว่าง = ค่าที่ paginator พิมพ์เป็นว่าง (ไม่มี, null, '') — `0` ไม่ว่าง · กล่องที่ซ่อนยังกินที่ (ไม่ดันของอื่น)
 - หน้าจอ: "แสดงเมื่อ" + ฟิลด์ที่ใช้ตัดสิน · canvas ขอบเส้นประ, จางเมื่อข้อมูลตัวอย่างทำให้ซ่อน
 - smoke `print-template-show-if.smoke.mjs`: preview แบบเดียวกันสองรอบ (มี/ไม่มี remark) อ่าน PDF — กล่อง filled/empty ขึ้นถูกฝั่งเท่านั้น · browser smoke ตั้งเงื่อนไขผ่านแผง เห็นกล่องจาง/ไม่จางตามข้อมูลตัวอย่าง แล้วบันทึกได้ `show_if` และ marker ใน HTML
+
+**ผล P4 ชิ้นที่ 5 — ส่วนประกอบใช้ซ้ำ (fragment template) (2026-12-15)**
+
+- ตัดสินใจ: **สำเนา + pin** แทนการอ้างถึงแล้ว inline ตอน compile — แต่ละเวอร์ชันของเทมเพลตเก็บ design ของตัวเองใน storage อยู่แล้ว การเก็บสำเนาจึงทำให้ compile ยังเป็น pure, restore เวอร์ชันเก่าไม่ต้องรู้จัก fragment, และลบต้นฉบับได้โดยไม่ทำให้แบบที่ใช้อยู่พัง · drift = เทียบ `design_hash` ตอนอ่าน (แบบเดียวกับ `data_source_warnings`)
+- schema: `print_templates.template_kind` (`document` | `fragment`, default `document`, `@Check`) — migration `AddPrintTemplateKind` (เพิ่มคอลัมน์อย่างเดียว · รันบน DB ร่วมแล้ว 2026-12-15) · ไม่มี permission ใหม่ (ใช้เส้นและสิทธิ์ออกแบบเดิม)
+- ด่านที่ปฏิเสธ fragment: `renderToBuffer` (ครอบ `/render`, การพิมพ์เอกสาร, pull run), document type (`assertTemplatePrintsDocuments`), eject ผ่าน `PUT /:id`, รูปทรงของ fragment ตอนบันทึก (ไม่มีตาราง/สรุป/ท้าย/ชุดข้อมูล/ซ้อน) · แบบที่อ้างเทมเพลตที่ไม่ใช่ fragment → 400
+- validator: element `fragment` ต้องมี ref (uuid, code, hash 64 hex) + `elements` ที่ตรวจเหมือนกล่องในแถบ (เทียบกรอบของบล็อก, id แยกต่อบล็อก — วางบล็อกเดียวกันสองที่ในแถบเดียวได้) · ซ้อนไม่ได้ · ห้าม style · กล่องลูกนับรวมเพดานต่อแถบ
+- หน้าจอ: ชนิดเทมเพลตในแท็บรายละเอียด (ล็อกหลังสร้าง) · แบบเริ่มต้นของ fragment · ปุ่ม "ส่วนประกอบ" + dialog เลือก · บล็อกวาดเป็นชิ้นเดียว (กล่องลูก `pointer-events: none`, ไม่มี handle ปรับขนาด) · แผงคุณสมบัติ: ตำแหน่ง, แสดงเมื่อ, อัปเดตเป็นล่าสุด, แยกเป็นกล่องธรรมดา, คำเตือน drift · หน้าประเภทเอกสารกรอง `template_kind = document`
+- ปิดค้างจากชิ้นที่ 4: "แสดงเมื่อ" ที่ยังไม่ใส่ฟิลด์ถูกเตือนก่อนบันทึก · รูปไม่ใช้ `bind` ของตัวเองเป็นค่าเริ่มต้นของเงื่อนไข (จะคัดลอก `data:` URI ทั้งก้อนลง marker)
+- smoke `print-template-fragment.smoke.mjs`: สร้าง fragment → แบบที่คัดลอกไปพิมพ์บล็อกได้ → แก้ fragment: แบบเดิมยังพิมพ์สำเนาเดิม + `fragment_warnings: changed` → อัปเดตสำเนา: พิมพ์บล็อกใหม่, ไม่มีคำเตือน · fragment ที่มีตาราง / render fragment / ผูกประเภทเอกสาร / อ้างเทมเพลตที่ไม่ใช่ fragment → ปฏิเสธ · browser smoke วางบล็อกจาก dialog แล้วบันทึก
 
 ### P5 — ย้ายของเดิม + ส่งมอบ
 
