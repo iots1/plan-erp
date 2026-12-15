@@ -217,6 +217,15 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-15 · ใบที่ยกเลิกแล้วพิมพ์มีตรา "ยกเลิก · CANCELLED" และไม่มีชุดต้นฉบับ (BE-82, `feat/be-82-cancelled-print-stamp` จาก main `87a6ce5e`) — 🟡 **`pnpm verify` finance · sales · inventory · supplier ครบ 6 ขั้นบน local · report-bc ครบยกเว้น smoke `print-template-computed-fields` / `print-template-dataset-join` ที่ต้องมีข้อมูลบน DB (ไม่เกี่ยวกับ BE-82) · smoke ใหม่ `cancelled-*-print` 5 ไฟล์ผ่าน · เปิด PDF ดูแล้ว 4 แบบ · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
+
+ที่มา: hand-off `pos-2026-11/BE-82` (จาก MAN-07/MAN-09) — ABB และ IVTX ที่ void แล้วพิมพ์ซ้ำได้หน้าตาเหมือนใบจริง บางใบมีป้าย "ต้นฉบับ"
+
+- `IPrintDocumentRequest.cancelled_at` (บังคับ) · report-bc ประทับตราตอน render (`applyCancelledStamp()`) + บังคับสำเนาทุกชุด — กติกา `srs-p5.html#p5-print-cancelled-stamp` · ออกแบบ `HANDOFF-Document-Print-Pipeline.md` §6.3a
+- **ลำดับ deploy ไม่สำคัญ**: report-bc ใหม่ + BC เก่า = ไม่มีตรา (เหมือนเดิม) · BC ใหม่ + report-bc เก่า = ช่องเกินถูกเมิน
+- กับดัก: spec ที่ mock `findById` ของ print ต้อง mock `findByIdFromPrimary` ด้วย (print อ่านจาก primary แล้ว)
+- กับดัก: ตราแบบตัวอักษรเส้นขอบโปร่ง (`-webkit-text-stroke` + `color: transparent`) Chromium วาดเป็น path — คำหายจาก PDF · smoke BE-22 `receipt-original-and-copy-print` เลือกเฉพาะใบ ISSUED แล้ว (ใบ VOID ไม่มีต้นฉบับอีกต่อไป)
+
 ### 2026-12-14 · ยอดท้ายเอกสารปัดเศษครั้งเดียวให้บวกลงตัว (BE-79, `fix/be-79-document-rounding` จาก main `e57fe263`) — 🟡 **`pnpm verify` sales · finance · supplier · inventory · report ครบ 6 ขั้นบน local (smoke ใหม่ `pos-document-rounding` · `print-template-dataset-join` ต้องมีลูกค้าที่ไม่มีใบเสนอราคาใน DB) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · เปิด PR แล้ว · สถานะ deploy เติมหลัง merge**
 
 ที่มา: hand-off `pos-2026-11/BE-79` (คู่ FE-97) — ใบกำกับพิมพ์ 172.53 + 129.40 + 12.08 แต่ยอดรวม 314.00 และบิล 89.991 จ่าย 89.99 ไม่ได้

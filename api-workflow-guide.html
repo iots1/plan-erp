@@ -2761,6 +2761,14 @@ sequenceDiagram
             <b>แม่แบบใน DB ไม่เปลี่ยนเอง</b> — อัปโหลด <span class="mono text-[12px]">receipt-tax-invoice.html</span> และ <span class="mono text-[12px]">delivery-note.html</span> ด้วย <span class="mono text-[12px]">PUT /report-bc/v1/print-templates/{id}</span> หลัง deploy (แถวที่ยังเป็นแม่แบบเก่าพิมพ์ 2 ชุดได้ แต่ไม่มีป้าย)
           </p>
         </div>
+        <div class="rulebox mb-4" id="print-cancelled-stamp">
+          <div class="rc mb-1">เอกสารที่ยกเลิกแล้ว พิมพ์ออกมามีตรา "ยกเลิก · CANCELLED" + วันที่ยกเลิก (BE-82 · 2026-12-15)</div>
+          <p class="text-[13.5px]">
+            ทุก endpoint <span class="mono text-[12px]">POST …/{id}/print</span> ของเอกสารที่ยกเลิก/void แล้ว (ใบเสร็จ/ใบกำกับ ใบลดหนี้ ใบรับคืน POS ใบเสนอราคา ใบสั่งขาย ใบส่งของ ใบรับคืน ใบสั่งซื้อ ใบรับสินค้า ใบคืนผู้ขาย ใบตั้งหนี้ ใบสำคัญรับ/จ่าย ใบวางบิล เครดิต/คืนเงิน) ยังพิมพ์ได้ แต่ทุกหน้ามีตรา "ยกเลิก · CANCELLED dd/mm/yyyy" — A4 เป็นตรากรอบสองบรรทัดสีเทาแนวทแยงกลางหน้า สลิปเป็นแถบตัวดำบนสุดและล่างสุด ·
+            <b>request ไม่เปลี่ยน</b> · <b>response:</b> <span class="mono text-[12px]">is_original</span> เป็น <span class="mono text-[12px]">false</span> เสมอ และ <span class="mono text-[12px]">copies</span> ของใบที่พิมพ์ต้นฉบับ+สำเนา เป็น <span class="mono text-[12px]">["copy","copy"]</span> แม้ยังไม่เคยพิมพ์ — ใบที่ยกเลิกไม่มีชุด "ต้นฉบับ" ·
+            ใบที่ยังใช้งานอยู่พิมพ์เหมือนเดิมทุกอย่าง · ไม่ต้องอัปโหลดแม่แบบใหม่ ตราประทับตอน render ทุกแม่แบบรวมแม่แบบของร้าน · snapshot อยู่ใน <span class="mono text-[12px]">document_prints.params.is_cancelled</span> / <span class="mono text-[12px]">cancelled_stamp_text</span> · กติกาเต็ม: <span class="mono text-[12px]">srs-p5.html#p5-print-cancelled-stamp</span>
+          </p>
+        </div>
         <div class="rulebox mb-4" id="print-revision-label">
           <div class="rc mb-1">บิล POS ที่ถูกแก้ทับเลขเดิม พิมพ์ป้าย "ฉบับแก้ไขครั้งที่ n" (BE-18c · 2026-11-23)</div>
           <p class="text-[13.5px]">
