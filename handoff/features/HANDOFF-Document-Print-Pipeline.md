@@ -292,6 +292,21 @@ export class CompanyBranch extends BaseEntity {
   ธงมา ฉบับร่างจะพิมพ์ออกมาหน้าตาเหมือนเอกสารจริง
 - เทมเพลตทุกใบต้องมี CSS ลายน้ำที่ผูกกับธงนี้ (ทำครั้งเดียวใน layout ร่วม ไม่ต้องเขียนซ้ำ 25 ใบ)
 
+### 6.3a เอกสารที่ยกเลิก/void แล้ว — ประทับ "ยกเลิก · CANCELLED" (BE-82 · 2026-12-15)
+
+กติกาเดียวกับลายน้ำฉบับร่าง: **report-bc ตัดสินเอง** จาก `cancelled_at` ที่ BC เจ้าของส่งมาใน
+`IPrintDocumentRequest` (ช่องบังคับ — ลืมส่งแล้ว TypeScript ไม่ยอม) ผู้เรียกส่ง param ทับไม่ได้
+
+- ตราไม่ได้อยู่ในแม่แบบ: `applyCancelledStamp()` (`print-template/utils/cancelled-stamp.util.ts`)
+  แทรก `<style>` ตอน render — sheet = `body::before` แบบ `position: fixed` (Chromium พิมพ์ซ้ำทุกหน้า)
+  ตรากรอบสองบรรทัด ตัวทึบสีเทา (ห้ามใช้ `-webkit-text-stroke` + สีโปร่ง: Chromium วาดเป็น path
+  คำว่า CANCELLED จะไม่อยู่ใน PDF — smoke อ่านไม่เจอ · 64px บรรทัดเดียวก็ล้นขอบ A4) · Roll80 = แถบตัวดำทึบใน flow บนสุด/ล่างสุด เพราะกระดาษความร้อนพิมพ์สีเทาไม่ขึ้น
+  จึงไม่ต้องอัปโหลดแม่แบบ และใช้ได้กับแม่แบบของร้าน (ช่อง `{{draft_watermark_text}}` ของแม่แบบจางเกินไป 10%)
+- `resolvePrintCopySets()` ถือว่าต้นฉบับ "ถูกใช้แล้ว" เมื่อยกเลิก → ทุกชุดเป็นสำเนา และ `is_original = false`
+  (`copy_number` ยังนับต่อตามปกติ)
+- BC ผู้เรียกใช้ `resolvePrintCancelledAt()` (`libs/common/src/utils/print-cancelled-at.util.ts`) และอ่าน
+  เอกสารด้วย `findByIdFromPrimary()` ก่อนพิมพ์
+
 ---
 
 ## 7 · แผนงานเป็นเฟส
