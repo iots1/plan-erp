@@ -217,6 +217,15 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-15 · รายการเข้าออกมีเลขใบ stock entry / ใบรับคืน + บรรทัดบิล POS เรียงตามที่ขาย (BE-78 + BE-81, `fix/be-78-81-ledger-doc-number` จาก main `e602aac6`) — 🟡 **`pnpm verify` inventory-bc · sales-bc ครบ 6 ขั้นบน local · ยังไม่ commit · มี migration `AddLineNoToPosSaleItems` (erp_sales) · ไม่มีสิทธิ์ใหม่**
+
+ที่มา: hand-off `pos-2026-11/BE-78`, `BE-81` (จาก MAN-05/MAN-07)
+
+- ledger: `entry_type`, `return_document_id`, `return_document_type` + เติม `source_doc_number` — `srs-p3.html` กล่อง RULE ใต้ "LEDGER ระบุเอกสารแม่ได้เอง" · RPC ใหม่ 2 ตัว จึง **deploy sales-bc พร้อมหรือก่อน inventory-bc** (ไม่งั้นแถวรับคืนได้เลข `null` ไม่พัง)
+- บรรทัดบิล: `srs-p4.html#p4-pos-line-order`
+- **กับดัก:** อ่าน `pos_sale_items` โดยไม่สั่ง `ORDER BY` ได้ลำดับตาม heap — แถวที่ถูก UPDATE (รับคืน) ย้ายไปท้าย · `created_at` ใช้เรียงไม่ได้เพราะทุกบรรทัดของบิลเท่ากัน
+- **ข้อจำกัด:** บิลที่รับคืนไปแล้วก่อน deploy (เช่น POS-2026-00889) ยังเรียงสลับ — ทดสอบซ้ำบนจอให้ใช้บิลใหม่
+
 ### 2026-12-15 · ใบที่ยกเลิกแล้วพิมพ์มีตรา "ยกเลิก · CANCELLED" และไม่มีชุดต้นฉบับ (BE-82, `feat/be-82-cancelled-print-stamp` จาก main `87a6ce5e`) — 🟡 **`pnpm verify` report · finance · sales · inventory · supplier ครบ 6 ขั้นบน local (หลัง rebase บน PR #132) · PR erp-api #133 · plan-erp #92 รอ merge · smoke ใหม่ `cancelled-*-print` 5 ไฟล์ผ่าน · เปิด PDF ดูแล้ว 4 แบบ · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
 
 ที่มา: hand-off `pos-2026-11/BE-82` (จาก MAN-07/MAN-09) — ABB และ IVTX ที่ void แล้วพิมพ์ซ้ำได้หน้าตาเหมือนใบจริง บางใบมีป้าย "ต้นฉบับ"
