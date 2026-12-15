@@ -730,7 +730,7 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - [x] Computed: `sum`/`count`/`baht_text` — `aggregate` บนฟิลด์ + `totals` ของชุดแบบรายการ (P4 ชิ้นที่ 3, 2026-12-14)
 - [x] เงื่อนไขแสดงผลแบบง่าย — `show_if: { bind, when: filled | empty }` บนกล่อง · ทำด้วย CSS `:has(:empty)` ใน compiler แทน class จาก resolver จึงใช้ได้กับการพิมพ์เอกสารด้วย (P4 ชิ้นที่ 4, 2026-12-15)
 - [x] Flow layout / stretch-with-overflow (§4.5) — `should_stretch` + `max_lines`, CSS grid ต่อแถบ ไม่แก้ paginator (P4 ชิ้นที่ 6, 2026-12-15)
-- [ ] รองรับ `Roll80`
+- [x] รองรับ `Roll80` — compile แบบไม่มี page band → ทางต่อเนื่องของ paginator (P4 ชิ้นที่ 7, 2026-12-15)
 - [ ] (ไม่ผูกมัด) ตารางหลักตัวที่สองที่ตัดหน้าเอง — แก้ `paginator.inline.js`
 
 **ผล P4 ชิ้นที่ 1 — รายการย่อยต่อแถว (2026-12-14)**
@@ -781,6 +781,14 @@ pipeline รัน `migration:run` **ก่อน** `permissions:sync` ตัว
 - compiler: แถบที่มีกล่องยืด → `display:grid` คอลัมน์เดียว, แถวกริดคั่นที่ขอบ y ทุกตัว (`minmax(Δ * --v, auto)`), กล่องวางด้วย `grid-row` + `margin-left` · ข้อความที่ยืด: `min-height` + `-webkit-line-clamp: max_lines` · กรอบ/เส้นที่ยืด: `align-self: stretch` · แถบอื่น/แบบเดิมไม่เปลี่ยน (golden file ผ่าน) · **paginator ไม่แตะ** (มันวัดความสูงจริงของหัว/สรุปผ่าน flex อยู่แล้ว)
 - ข้อจำกัดที่บันทึกไว้: กล่องข้าง ๆ ที่ขอบล่างอยู่ในช่วงของกล่องที่ยืดอาจเลื่อนลงบางส่วน (grid กระจายความสูงที่เพิ่มให้ทุกแถวที่กล่องครอบ) · กล่องที่ถูกซ่อนด้วย "แสดงเมื่อ" ยังกินที่ — การยุบที่ว่างเป็นงานแยก
 - smoke `print-template-flow-layout.smoke.mjs`: แบบเดียวพิมพ์ 3 รอบผ่าน preview (ที่อยู่ 1 บรรทัด / 4 บรรทัด / 8 บรรทัดเกินเพดาน 6) · ทุกรอบพิมพ์ครบ 80 แถวและสรุปครั้งเดียว กล่องใต้ที่อยู่ยังพิมพ์ · 4 บรรทัดพิมพ์ครบและหน้า 1 จุแถวน้อยลง (ถูกดันลงจริง) · เกินเพดานลงท้าย … และบรรทัดที่เกินไม่ถูกพิมพ์ · browser smoke เปิด "ยืด" แล้วบันทึกได้ `should_stretch` + `max_lines: 5`
+
+**ผล P4 ชิ้นที่ 7 — สลิป 80mm (Roll80) (2026-12-15)**
+
+- อ่านก่อนทำ: สลิปเดิม (`receipt-slip.html` ที่ commit แล้ว) ไม่มี `data-band` → paginator (`Object.keys(bands).length === 0`) render body ครั้งเดียว + `{{__pages}}` = 1 · แถวใช้ `<template data-repeat="items">` · Gotenberg ได้ `paperWidth/Height` = 3.15 × 11.69 นิ้วตาม `PRINT_TEMPLATE_PAPER_DIMENSIONS_IN.Roll80` (ไม่ได้ `preferCssPageSize`) — ทั้งหมดใช้ต่อได้ **ไม่ต้องแก้ paginator/Gotenberg**
+- compiler: `compileRoll()` — หัว → `<table>` + `data-repeat="items"` → สรุป → ท้ายหน้าสุดท้าย · `@page { size: 80mm auto }` · ไม่มี `{{draft_watermark_text}}` (ลายน้ำตัวอย่างใช้ `applySampleWatermark` ทับเนื้อหาเหมือนสลิปเดิม)
+- validator: `REPORT_DESIGN_PAPER_SIZES` มี Roll80 · แนวตั้งเท่านั้น · `has_filler_rows` false · ไม่มี `list_bind` (regex repeat ของ paginator ไม่รองรับซ้อน) · ข้ามการตรวจความสูงรวมกับหน้า
+- หน้าจอ: Roll80 ในตัวเลือกกระดาษ (แท็บรายละเอียดเพิ่มตัวเลือกนี้ด้วย — เดิมเทมเพลต HTML ที่เป็น Roll80 โหลดเข้า select ที่ไม่มีตัวเลือกนี้) · สลับเป็น Roll80 → แนวตั้ง, ขอบ ≤ 2 มม., ปิดแถวว่าง, ล้างรายการย่อย · ซ่อนตัวเลือกที่ใช้ไม่ได้ · `designProblem()`/แถบสถานะไม่ตรวจความสูงหน้า · **ไม่มี browser smoke ของส่วนนี้** (เป็นการซ่อน/บังคับค่าใน UI ล้วน — กฎจริงอยู่ที่ validator ซึ่ง unit/smoke ครอบ)
+- smoke `print-template-roll-slip.smoke.mjs`: 60 แถว (ยาวเกินหนึ่งแผ่น 297mm) → PDF กว้าง 80mm, ทุกแถวพิมพ์ครั้งเดียว, หัว/ยอดรวม/ท้ายพิมพ์**ครั้งเดียว** (ไม่ซ้ำต่อหน้าแบบแผ่นกระดาษ)
 
 ### P5 — ย้ายของเดิม + ส่งมอบ
 
