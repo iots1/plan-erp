@@ -217,7 +217,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-12-15 · ใบที่ยกเลิกแล้วพิมพ์มีตรา "ยกเลิก · CANCELLED" และไม่มีชุดต้นฉบับ (BE-82, `feat/be-82-cancelled-print-stamp` จาก main `87a6ce5e`) — 🟡 **`pnpm verify` finance · sales · inventory · supplier ครบ 6 ขั้นบน local · report-bc ครบยกเว้น smoke `print-template-computed-fields` / `print-template-dataset-join` ที่ต้องมีข้อมูลบน DB (ไม่เกี่ยวกับ BE-82) · smoke ใหม่ `cancelled-*-print` 5 ไฟล์ผ่าน · เปิด PDF ดูแล้ว 4 แบบ · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
+### 2026-12-15 · ใบที่ยกเลิกแล้วพิมพ์มีตรา "ยกเลิก · CANCELLED" และไม่มีชุดต้นฉบับ (BE-82, `feat/be-82-cancelled-print-stamp` จาก main `87a6ce5e`) — 🟡 **`pnpm verify` report · finance · sales · inventory · supplier ครบ 6 ขั้นบน local (หลัง rebase บน PR #132) · PR erp-api #133 · plan-erp #92 รอ merge · smoke ใหม่ `cancelled-*-print` 5 ไฟล์ผ่าน · เปิด PDF ดูแล้ว 4 แบบ · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
 
 ที่มา: hand-off `pos-2026-11/BE-82` (จาก MAN-07/MAN-09) — ABB และ IVTX ที่ void แล้วพิมพ์ซ้ำได้หน้าตาเหมือนใบจริง บางใบมีป้าย "ต้นฉบับ"
 
