@@ -217,6 +217,17 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-20 · ใบตั้งหนี้ผู้ขาย: ของที่ลดหนี้แล้วตั้งหนี้ซ้ำไม่ได้ · กรอบราคาดู VAT · ราคาใบลดหนี้ · VAT ตามใบผู้ขาย (BE-84 + BE-85, `fix/be-84-85-ap-invoice` จาก main `5a3ab0e7`) — 🟡 **typecheck + lint + unit เฉพาะไฟล์ที่แก้ + smoke ที่เกี่ยวข้องผ่านบน local (ไม่ได้รัน `pnpm verify` เต็ม ให้ CI ตรวจ) · เปิด PR แล้ว · สถานะ deploy เติมหลัง merge · มี migration `AddApInvoiceVendorVatAmount` (erp_finance) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
+
+ที่มา: hand-off `pos-2026-11/BE-84`, `BE-85` (จาก MAN-12)
+
+- กติกา: `srs-p5.html#p5-ap-credit-note-bounds` (BE-84) · `srs-p5.html#p5-ap-vendor-vat` (BE-85) · payload: `api-workflow-guide.html` A5
+- smoke ใหม่: `ap-invoice-credit-note-bounds` · `ap-invoice-vendor-vat`
+- ใบพิมพ์: param `vendor_tax_invoice_type` ส่งเป็นชื่อไทย/อังกฤษแทนรหัส ใช้ชื่อ param เดิม แม่แบบที่ร้านปรับเองไม่ต้องแก้
+- **deploy inventory-bc ก่อนหรือพร้อม finance-bc** — ไม่งั้น `is_vat_included` ของ `billable-grn-items` เป็น `null` (ไม่พัง) · ใบรับก่อน BE-19 ที่ยังไม่ backfill ก็เป็น `null`
+- **แจ้ง frontend ก่อน deploy:** หน้าจอยังเตือนด้วยกรอบราคาเดิมจนกว่า FE-105 จะขึ้น
+- **ข้อจำกัดที่ไม่ได้แก้:** แก้ฉบับร่างโดยส่งแค่ส่วนลด / `is_vat_included` / `document_date` ไม่ส่ง `items` ยอดบนใบไม่ถูกคิดใหม่ (เป็นมาก่อน · BE-85 คิดใหม่เฉพาะเมื่อมี `vendor_vat_amount` เกี่ยวข้อง) · แก้ฉบับร่างใบลดหนี้หยิบอัตรา VAT ของวันที่ใบ ไม่ใช่ของใบเดิม (มีผลเมื่ออัตราเปลี่ยนเท่านั้น)
+
 ### 2026-12-15 · รายการเข้าออกมีเลขใบ stock entry / ใบรับคืน + บรรทัดบิล POS เรียงตามที่ขาย (BE-78 + BE-81, `fix/be-78-81-ledger-doc-number` จาก main `e602aac6`) — 🟡 **`pnpm verify` inventory-bc · sales-bc ครบ 6 ขั้นบน local · ยังไม่ commit · มี migration `AddLineNoToPosSaleItems` (erp_sales) · ไม่มีสิทธิ์ใหม่**
 
 ที่มา: hand-off `pos-2026-11/BE-78`, `BE-81` (จาก MAN-05/MAN-07)
