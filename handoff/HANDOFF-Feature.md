@@ -217,7 +217,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-12-20 · ใบตั้งหนี้ผู้ขาย: ของที่ลดหนี้แล้วตั้งหนี้ซ้ำไม่ได้ · กรอบราคาดู VAT · ราคาใบลดหนี้ · VAT ตามใบผู้ขาย (BE-84 + BE-85, `fix/be-84-85-ap-invoice` จาก main `5a3ab0e7`) — 🟡 **typecheck + lint + unit เฉพาะไฟล์ที่แก้ + smoke ที่เกี่ยวข้องผ่านบน local (ไม่ได้รัน `pnpm verify` เต็ม ให้ CI ตรวจ) · เปิด PR แล้ว · สถานะ deploy เติมหลัง merge · มี migration `AddApInvoiceVendorVatAmount` (erp_finance) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
+### 2026-12-20 · ใบตั้งหนี้ผู้ขาย: ของที่ลดหนี้แล้วตั้งหนี้ซ้ำไม่ได้ · กรอบราคาดู VAT · ราคาใบลดหนี้ · VAT ตามใบผู้ขาย (BE-84 + BE-85, `fix/be-84-85-ap-invoice` จาก main `5a3ab0e7`) — 🟡 **`pnpm verify` finance-bc · inventory-bc · report-bc ผ่านบน local (report-bc ตก smoke `tax-invoice-branch-print` รอบแรก เพราะหยิบใบเสนอราคาของสินค้าที่ smoke อื่นลบไปแล้ว แก้ smoke แล้วรันขั้น smoke ซ้ำผ่าน) · เปิด PR แล้ว · สถานะ deploy เติมหลัง merge · มี migration `AddApInvoiceVendorVatAmount` (erp_finance) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
 
 ที่มา: hand-off `pos-2026-11/BE-84`, `BE-85` (จาก MAN-12)
 
