@@ -217,6 +217,20 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-21 · ยอดเงินบนเอกสารมาจากยอดที่เก็บไว้ ไม่สร้างกลับจาก `qty × import_cost` (BE-87, `fix/be-87-document-money-from-stored-amounts` จาก main `f6ff425a`) — 🟡 **`pnpm verify` inventory-bc · finance-bc ผ่านบน local ครบ 6 ขั้น (2026-12-21) · ยังไม่ commit · migration `AddApInvoiceItemVendorLineTotal` (erp_finance) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
+
+ที่มา: hand-off `pos-2026-11/BE-87` (ผู้ใช้สั่ง 2026-12-20: "ซื้อของ 20,000 ก็ต้องเห็นราคา 20,000 ไม่ใช่ 19,999.99")
+
+- กติกา: `srs-p5.html#p5-document-money-stored-amounts` · payload: `api-workflow-guide.html` A5 (`agreed_unit_price`, `billable_total_incl_vat`)
+- ใบส่งคืนสินค้า (พิมพ์): `line_total` = `vat_base` · `total` = `net_amount` · ใบก่อน BE-19 ใช้ `qty × unit_cost` ตามเดิม
+- ใบลดหนี้ผู้ขาย: บรรทัดที่ลดครบจำนวนที่เหลือได้มูลค่าที่เหลือพอดี (`settleCreditNoteRemainder`) + หัวใบปิดยอดด้วย `settleCreditNoteRounding` ของ BE-79 (ใช้ตัวเดิมของ receipt module) · ไม่เขียนทับใบที่ออกไปแล้ว มีผลกับใบลดหนี้ที่สร้าง/แก้หลัง deploy
+- test แดงก่อนแก้ทุกข้อ: พิมพ์ 18,691.58 → 18,691.59 · ลดครบ 66,666.70 → 66,666.67 · สุ่ม 5,000 ใบ (ใบส่งคืน + ใบลดหนี้) ต่างกันไม่ถึงสตางค์
+- smoke ใหม่: finance-bc `ap-invoice-stored-amounts` (billable 100 / 20,000.00 · 67/67/66 · ลดหนี้ 26,666.68 + 39,999.99 = 66,666.67 · `vendor_line_total`) · inventory-bc `purchase-return-print-stored-amounts` (พิมพ์ 18,691.59 + 1,308.41 = 20,000.00)
+- กับดัก smoke: แถวจาก `expectEnvelope(...).map(i => i.attributes ?? i)` ไม่มี `id` — หาแถว billable ด้วย `grn_item_id` · DB local มีใบรับ SUBMITTED ใบเดียวและสินค้าหน่วยไม่เป็นจำนวนเต็ม เลือกต้นแบบจากใบรับสถานะไหนก็ได้ที่สินค้า/คลังยังอยู่
+- **deploy inventory-bc ก่อนหรือพร้อม finance-bc** — ไม่งั้น `agreed_unit_price` / `billable_total_incl_vat` เป็น `null` (ไม่พัง)
+- ใบตั้งหนี้: ช่องไม่บังคับ `items[].vendor_line_total` (ยอดบรรทัดตามใบผู้ขาย ก่อนส่วนลด) แทน `qty × unit_cost` ต่างได้ ≤ 0.01 + 0.00005 × qty ไม่งั้น 400 `VENDOR_LINE_TOTAL_OUT_OF_RANGE` (ผู้ใช้อนุญาตทำข้อ 4 2026-12-21)
+- จุดอื่นที่พบ (จดในใบ BE-87 · ยังไม่แก้): การปันยอด VAT ของใบรับ/ใบส่งคืนบางส่วน (`prorateVatLine`) ไม่มี "ใบสุดท้ายรับยอดที่เหลือ" · ใบรับพิมพ์ใช้ `qty × import_cost` เมื่อไม่มีบรรทัดใบสั่งซื้อ · `line_total` ของบรรทัดใบรับ/ใบส่งคืนใน API คือมูลค่าสต็อก ไม่ใช่ยอดเอกสาร
+
 ### 2026-12-20 · ใบตั้งหนี้ผู้ขาย: ของที่ลดหนี้แล้วตั้งหนี้ซ้ำไม่ได้ · กรอบราคาดู VAT · ราคาใบลดหนี้ · VAT ตามใบผู้ขาย (BE-84 + BE-85, `fix/be-84-85-ap-invoice` จาก main `5a3ab0e7`) — 🟡 **`pnpm verify` finance-bc · inventory-bc · report-bc ผ่านบน local (report-bc ตก smoke `tax-invoice-branch-print` รอบแรก เพราะหยิบใบเสนอราคาของสินค้าที่ smoke อื่นลบไปแล้ว แก้ smoke แล้วรันขั้น smoke ซ้ำผ่าน) · เปิด PR แล้ว · สถานะ deploy เติมหลัง merge · มี migration `AddApInvoiceVendorVatAmount` (erp_finance) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
 
 ที่มา: hand-off `pos-2026-11/BE-84`, `BE-85` (จาก MAN-12)
