@@ -217,7 +217,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-12-21 · ยอดเงินบนเอกสารมาจากยอดที่เก็บไว้ ไม่สร้างกลับจาก `qty × import_cost` (BE-87, `fix/be-87-document-money-from-stored-amounts` จาก main `f6ff425a`) — 🟡 **`pnpm verify` inventory-bc · finance-bc ผ่านบน local ครบ 6 ขั้น (2026-12-21) · ยังไม่ commit · migration `AddApInvoiceItemVendorLineTotal` (erp_finance) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
+### 2026-12-21 · ยอดเงินบนเอกสารมาจากยอดที่เก็บไว้ ไม่สร้างกลับจาก `qty × import_cost` (BE-87, `fix/be-87-document-money-from-stored-amounts` จาก main `f6ff425a`) — 🟡 **`pnpm verify` inventory-bc · finance-bc ผ่านบน local ครบ 6 ขั้น (2026-12-21) · erp-api PR #136 · plan-erp PR #95 · รอ merge · migration `AddApInvoiceItemVendorLineTotal` (erp_finance) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
 
 ที่มา: hand-off `pos-2026-11/BE-87` (ผู้ใช้สั่ง 2026-12-20: "ซื้อของ 20,000 ก็ต้องเห็นราคา 20,000 ไม่ใช่ 19,999.99")
 
