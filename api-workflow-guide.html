@@ -2774,6 +2774,17 @@ sequenceDiagram
             ใบที่ยังใช้งานอยู่พิมพ์เหมือนเดิมทุกอย่าง · ไม่ต้องอัปโหลดแม่แบบใหม่ ตราประทับตอน render ทุกแม่แบบรวมแม่แบบของร้าน · snapshot อยู่ใน <span class="mono text-[12px]">document_prints.params.is_cancelled</span> / <span class="mono text-[12px]">cancelled_stamp_text</span> · กติกาเต็ม: <span class="mono text-[12px]">srs-p5.html#p5-print-cancelled-stamp</span>
           </p>
         </div>
+        <div class="rulebox mb-4" id="print-invoice-details">
+          <div class="rc mb-1">ใบที่จ่ายครบไม่มีวันครบกำหนด · ช่องจำนวนเงินฐานเดียวกับราคา · ใบลดหนี้สองฐาน (BE-80 · 2026-12-15)</div>
+          <p class="text-[13.5px]">
+            <b>request ไม่เปลี่ยน</b> — <span class="mono text-[12px]">POST /finance-bc/v1/receipts/{id}/print</span>, <span class="mono text-[12px]">POST /sales-bc/v1/pos-returns/{id}/print</span>, <span class="mono text-[12px]">POST /sales-bc/v1/pos-sales/{id}/credit-notes/{credit_note_id}/print</span> · ค่าที่เปลี่ยนอยู่ใน <span class="mono text-[12px]">document_prints.params</span>:
+            <span class="mono text-[12px]">due_date</span> เป็น <span class="mono text-[12px]">&#39;&#39;</span> เมื่อใบไม่มียอดค้างแล้ว (คำนวณตอนพิมพ์ ใบที่จ่ายทีหลังก็พิมพ์ซ้ำแล้วไม่มีวันครบกำหนด) ·
+            ช่องใหม่ <span class="mono text-[12px]">line_amount_heading</span> ("จำนวนเงิน (รวม VAT)" / "(ก่อน VAT)" / "จำนวนเงิน") · แม่แบบ A4 ใช้ <span class="mono text-[12px]">items[].priced_line_total</span> แทน <span class="mono text-[12px]">items[].line_total</span> ในคอลัมน์จำนวนเงิน (<span class="mono text-[12px]">line_total</span> ยังส่งค่าเดิม) ·
+            ใบลดหนี้/เพิ่มหนี้เพิ่ม <span class="mono text-[12px]">original_net_amount</span> และ <span class="mono text-[12px]">corrected_net_amount</span> (ก่อนภาษี) คู่กับ <span class="mono text-[12px]">original_total</span> / <span class="mono text-[12px]">corrected_total</span> (รวมภาษี) ·
+            ใบลดหนี้ POS: <span class="mono text-[12px]">items[].discount</span> เป็นยอดส่วนลดที่บรรทัดได้ (เดิมว่างเสมอ) และมี <span class="mono text-[12px]">items[].priced_line_total</span> ·
+            <b>ต้องอัปโหลดแม่แบบ A4 สามไฟล์หลัง deploy</b> — กติกาเต็ม: <a href="srs-p5.html#p5-print-invoice-details" style="color:var(--blueprint);text-decoration:underline">srs-p5 BE-80</a>
+          </p>
+        </div>
         <div class="rulebox mb-4" id="print-revision-label">
           <div class="rc mb-1">บิล POS ที่ถูกแก้ทับเลขเดิม พิมพ์ป้าย "ฉบับแก้ไขครั้งที่ n" (BE-18c · 2026-11-23)</div>
           <p class="text-[13.5px]">

@@ -307,6 +307,28 @@ export class CompanyBranch extends BaseEntity {
 - BC ผู้เรียกใช้ `resolvePrintCancelledAt()` (`libs/common/src/utils/print-cancelled-at.util.ts`) และอ่าน
   เอกสารด้วย `findByIdFromPrimary()` ก่อนพิมพ์
 
+### 6.3b ฐานของตัวเลขบนใบ A4 และวันครบกำหนดของใบที่จ่ายแล้ว (BE-80 · 2026-12-15)
+
+กติกาเต็ม `srs-p5.html#p5-print-invoice-details` · สามเรื่อง ตัดสินโดย mapper ของ BC เจ้าของเอกสาร:
+
+- **`due_date` ว่างเมื่อไม่มียอดค้าง** — `ReceiptsService.findOutstandingForPrint()` คำนวณตอนพิมพ์ด้วยสูตรเดียวกับ
+  `PaymentEntriesService.findOutstanding()` แล้วส่งเข้า `toPrintParams(…, outstanding)` · อ่านผ่าน
+  `PRIMARY_READ_COMMENT` (ตัวเลือก `isPrimaryRead` ของ `sumAllocatedByReceipt` / `sumCreditedByReceipt` /
+  `sumAppliedToReceipt`) เพราะการพิมพ์ตามหลังบิล POS ที่ตัดเงินไปไม่กี่ ms · ใส่ `.comment()` เฉพาะตอนอ่าน primary
+  — mock query builder ของ spec เดิมไม่มีเมธอดนี้
+- **คอลัมน์จำนวนเงิน A4 = `priced_line_total`** (ฐานเดียวกับราคา) + หัว `{{line_amount_heading}}` จาก
+  `formatLineAmountHeading()` (`@lib/common` — ใช้ทั้ง finance-bc และ sales-bc) · ทางที่ไม่เลือก: แยกสามคอลัมน์
+  ก่อน VAT / VAT / รวม (VAT รายบรรทัดปัดทีละบรรทัดรวมไม่ตรง VAT ท้ายใบที่ปัดครั้งเดียว — กฎ BE-79 · ตาราง 8
+  คอลัมน์แน่นอยู่แล้ว) และแค่เปลี่ยนหัวเป็น "ก่อน VAT" (ลูกค้ายังคูณ 2 × 107 ไม่ได้ 200)
+- **ใบลดหนี้สองฐาน** — `original_net_amount` / `corrected_net_amount` คู่กับ `*_total` · ฝั่ง sales-bc
+  `IPosCreditNotePrintContext` ถือ `sale_value` / `returned_to_date` เป็น `IPosInvoiceValue` (net + total) ·
+  `sumExchangeCreditTotalAgainst` → `sumExchangeCreditAgainst` คืนทั้งสองฐาน · ช่องส่วนลดของใบลดหนี้ POS =
+  `qty × unit_price − ยอดบรรทัด` (เดิม hardcode `''`)
+- `line_total` ของทุก mapper ยังส่งค่าเดิม (สลิป `pos-credit-note-slip.html` ใช้อยู่) — แม่แบบ A4 เท่านั้นที่เปลี่ยนไปใช้คีย์ใหม่
+- **ลำดับ deploy:** โค้ดก่อน แล้วค่อยอัปโหลดแม่แบบ A4 สามไฟล์ (แม่แบบใหม่ + mapper เก่า = หัวคอลัมน์ว่าง
+  และใบลดหนี้ช่องก่อนภาษีว่าง) · หัว "จำนวนเงิน (รวม VAT)" ขึ้นสองบรรทัดในคอลัมน์แคบของ `receipt-tax-invoice.html`
+  (อ่านได้ ไม่ล้น)
+
 ---
 
 ## 7 · แผนงานเป็นเฟส
