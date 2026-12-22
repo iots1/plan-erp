@@ -217,6 +217,17 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-22 · ใบเสร็จรับเงินธรรมดาเก็บประเภทภาษีจริงของสินค้า รายงานขายแบ่งเสีย/ไม่เสียภาษีถูก (BE-89, `fix/be-89-receipt-tax-treatment` จาก main `ef9b23e0`) — 🟡 **`pnpm verify` finance-bc · sales-bc ผ่านบน local ครบ 6 ขั้น (2026-12-22) · migration comment `receipt_items.vat_treatment` (erp_finance) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · ไม่ต้องแก้โค้ด frontend · บิลเก่ายังไม่แก้ รอผู้ใช้ตัดสิน**
+
+ที่มา: hand-off `pos-2026-11/BE-89` (BUGS #33) · ผู้ใช้ตัดสิน 2026-12-22 ให้แบ่งตามประเภทภาษีของสินค้า ไม่เพิ่มช่อง "ไม่ออกใบกำกับ"
+
+- ต้นเหตุ: `buildValidatedLines()` (finance-bc) บังคับ `vat_treatment = standard` ทุกบรรทัดของใบที่ไม่คิด VAT → sales-bc คัดลอกไปลงถังเสียภาษีทั้งใบ
+- แก้: เก็บประเภทจริงของสินค้า · `vat_rate` / `vat_amount` / ถัง ภ.พ.30 บนหัว `receipts` ยังเป็น 0 · sales-bc ไม่ต้องแก้ (รับคืนคัดลอกประเภทจากบรรทัดใบเสร็จอยู่แล้ว)
+- กับดัก: ใบเสร็จ A4 พิมพ์ `row.vat_label` จากค่านี้ ถ้าไม่กันไว้บรรทัดยกเว้นจะพิมพ์ "ยกเว้น" เพิ่ม → `toPrintParams()` ส่งว่างเมื่อเอกสารไม่อยู่ใน `VAT_BEARING_RECEIPT_DOCUMENT_TYPES`
+- ภ.พ.30 รวมจากถังบนหัวใบ ไม่อ่านบรรทัด · ใบลดหนี้อ้างใบเสร็จธรรมดาไม่ได้ จึงไม่กระทบทั้งคู่
+- smoke ใหม่: `finance-bc/test/smoke/pos-plain-receipt-vat-groups.smoke.mjs` (214 / 150 ถึงรายงานขาย · ไม่อยู่ใน ภ.พ.30 · ใบพิมพ์ · รับคืน)
+- บิลก่อน deploy ยังเป็น `standard` ทุกบรรทัด · แก้บิล (BE-18a) หลัง deploy จะได้ประเภทจริงของสินค้า ณ วันที่แก้
+
 ### 2026-12-22 · พิมพ์ใบกำกับเต็มรูป/ใบส่งของซ้ำ ได้ต้นฉบับ + สำเนา (BE-83, `fix/be-83-reprint-original-and-copy` จาก main `cf69ff36`) — 🟡 **โค้ด + unit test เสร็จ · `pnpm verify` report-bc · finance-bc · sales-bc ผ่านบน local ครบ 6 ขั้น (2026-12-22) · ฝั่ง finance-bc ข้ามข้อพิมพ์ซ้ำใบกำกับ เพราะ DB local ไม่มีใบ ISSUED · migration comment `document_prints.is_original` (erp_report) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · ไม่ต้องแก้โค้ด frontend**
 
 ที่มา: hand-off `pos-2026-11/BE-83` · ผู้ใช้ยืนยัน 2026-12-22 ให้ยกเลิกข้อตัดสิน BE-22 ข้อ 2 (พิมพ์ซ้ำ = สำเนา 2 ชุด)
