@@ -217,6 +217,17 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-22 · พิมพ์ใบกำกับเต็มรูป/ใบส่งของซ้ำ ได้ต้นฉบับ + สำเนา (BE-83, `fix/be-83-reprint-original-and-copy` จาก main `cf69ff36`) — 🟡 **โค้ด + unit test เสร็จ · `pnpm verify` report-bc · finance-bc · sales-bc ผ่านบน local ครบ 6 ขั้น (2026-12-22) · ฝั่ง finance-bc ข้ามข้อพิมพ์ซ้ำใบกำกับ เพราะ DB local ไม่มีใบ ISSUED · migration comment `document_prints.is_original` (erp_report) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · ไม่ต้องแก้โค้ด frontend**
+
+ที่มา: hand-off `pos-2026-11/BE-83` · ผู้ใช้ยืนยัน 2026-12-22 ให้ยกเลิกข้อตัดสิน BE-22 ข้อ 2 (พิมพ์ซ้ำ = สำเนา 2 ชุด)
+
+- กติกา: `srs-p5.html#p5-print-original-and-copy` · payload: `api-workflow-guide.html#print-original-and-copy`
+- `resolvePrintCopySets()` ตัด `has_original_been_printed` และ `is_draft` ออกจาก state เหลือแค่ `is_cancelled` · ชุด `original` ซ้ำในการพิมพ์เดียวกันยังได้ใบเดียว · `isOriginal` ของเอกสารพิมพ์เป็นชุด = มีชุดต้นฉบับในครั้งนี้ · เอกสารพิมพ์ชุดเดียวยังเป็นต้นฉบับเฉพาะครั้งแรก (`!hasOriginalBeenPrinted`)
+- ไม่เปลี่ยน: `copies: ['copy']` = สำเนาใบเดียว · ใบยกเลิก (BE-82) สำเนาเสมอ · ใบร่างไม่นับต้นฉบับ · ใบย่อ/สลิป
+- ผลที่ตามมา (แจ้งฝ่ายบัญชี): กระดาษ "ต้นฉบับ" ของเลขเดียวกันมีได้หลายแผ่น · เรื่องใบแทน ม.86/12 ยังค้างจาก BE-22 · ใช้ `copy_number` ตรวจย้อนหลังได้
+- frontend: ไม่ต้องแก้ ข้อความ "พิมพ์ออกมาเป็นสำเนาทั้งหมด" ขึ้นตาม `copies` จึงหายเอง · คู่มือ `b08.md` แก้แล้ว
+- ยังไม่แก้ (นอกขอบเขต · จดในใบ BE-83): `copy_number` ซ้ำเมื่อคำขอเหลื่อมเวลา (ล็อกไม่ครอบคลุมแถวที่ยังไม่มี)
+
 ### 2026-12-21 · ยอดเงินบนเอกสารมาจากยอดที่เก็บไว้ ไม่สร้างกลับจาก `qty × import_cost` (BE-87, `fix/be-87-document-money-from-stored-amounts` จาก main `f6ff425a`) — 🟡 **`pnpm verify` inventory-bc · finance-bc ผ่านบน local ครบ 6 ขั้น (2026-12-21) · erp-api PR #136 · plan-erp PR #95 · รอ merge · migration `AddApInvoiceItemVendorLineTotal` (erp_finance) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
 
 ที่มา: hand-off `pos-2026-11/BE-87` (ผู้ใช้สั่ง 2026-12-20: "ซื้อของ 20,000 ก็ต้องเห็นราคา 20,000 ไม่ใช่ 19,999.99")
