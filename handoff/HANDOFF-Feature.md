@@ -217,7 +217,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-12-24 · ใบลดหนี้ผู้ขายลดรวมได้ไม่เกินจำนวนที่คืนจริง (BE-91, `fix/be-91-credit-note-exceeds-returned` จาก main `a664d455`) — 🟡 **โค้ด + unit test เสร็จ 2026-12-24 (lint ไฟล์ที่แก้ · typecheck ผ่าน) · smoke ใบลดหนี้ 3 ไฟล์ (BE-84 · BE-87 · BE-91) ผ่านบน local · ไม่ได้รัน `pnpm verify` ทั้งชุด · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · ไม่ต้องแก้โค้ด frontend**
+### 2026-12-24 · ใบลดหนี้ผู้ขายลดรวมได้ไม่เกินจำนวนที่คืนจริง (BE-91, `fix/be-91-credit-note-exceeds-returned` จาก main `a664d455`) — 🟡 **`pnpm verify` finance-bc ผ่านบน local ครบ 6 ขั้น (2026-12-24) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · ไม่ต้องแก้โค้ด frontend**
 
 ที่มา: hand-off `pos-2026-11/BE-91` (พบใน FE-104)
 
