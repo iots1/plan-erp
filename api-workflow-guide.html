@@ -409,8 +409,7 @@ sequenceDiagram
   P->>SUP: POST /purchase-orders/{id}/send
   Note over SUP: PO = SENT · พร้อมรับของ
   W->>INV: GET /goods-receipts (ดูใบที่ค้าง)
-  W->>INV: POST /goods-receipts (DRAFT · อ้าง po_id)
-  W->>INV: POST /goods-receipts/{id}/submit
+  W->>INV: POST /goods-receipts/submissions (สร้าง + ยืนยันในครั้งเดียว · Idempotency-Key)
   INV->>INV: สร้าง Lot + ลง Stock Ledger
   INV->>SUP: ตัดยอด received_qty (อัตโนมัติ)
   Note over SUP: PO → PARTIAL หรือ RECEIVED
@@ -517,6 +516,7 @@ sequenceDiagram
               <tr><td class="mono">2</td><td class="mono text-[11.5px]">GET /inventory-bc/v1/warehouses</td><td class="mono text-[11px]">warehouse:view</td><td>เลือกคลังปลายทาง (ต้องเป็นคลังใบ ประเภท stock)</td></tr>
               <tr><td class="mono">3</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/goods-receipts</td><td class="mono text-[11px]">goods_receipt:create</td><td><b>DRAFT</b> · ยังไม่กระทบสต็อก</td></tr>
               <tr><td class="mono">4</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/goods-receipts/{id}/submit</td><td class="mono text-[11px]">goods_receipt:submit</td><td><b>สร้าง Lot จริง + ลงบัญชีสต็อก + ตัดยอด PO</b></td></tr>
+              <tr><td class="mono">3+4</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/goods-receipts/submissions</td><td class="mono text-[11px]">goods_receipt:create + goods_receipt:submit</td><td><b>ทำข้อ 3 และ 4 ในครั้งเดียว</b> (BE-93) · body เดียวกับข้อ 3 · บังคับ header <span class="mono text-[11px]">Idempotency-Key</span> · ล้มแล้วไม่เหลือร่าง — <a href="#be93-create-and-submit">รายละเอียด</a></td></tr>
               <tr><td class="mono">—</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/goods-receipts/{id}/cancel</td><td class="mono text-[11px]">goods_receipt:cancel</td><td>คืนสต็อก · <b>ทำไม่ได้ถ้าล็อตถูกเบิกไปแล้วแม้ชิ้นเดียว (409)</b></td></tr>
               <tr><td class="mono">—</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/goods-receipts/{id}/sync-purchase-order</td><td class="mono text-[11px]">goods_receipt:sync</td><td>ซ่อมกรณีตัดยอด PO ค้าง (<span class="mono">po_synced_at</span> เป็น null)</td></tr>
             </tbody>
@@ -550,6 +550,17 @@ sequenceDiagram
             ทั้งหมดคืน <span class="mono text-[12px]">409</span> พร้อมข้อความบอกตัวเลขที่เกินจริง FE เอาไปแสดงได้ตรง ๆ
           </p>
         </div>
+        <div class="rulebox mb-4" id="be93-create-and-submit">
+          <div class="rc ok mb-1">รับสินค้าในคำขอเดียว — POST /goods-receipts/submissions (BE-93)</div>
+          <p class="text-[13.5px]">
+            ใช้แทนการยิงสร้างแล้วยืนยันสองครั้ง · กติกาเดียวกันทุกข้อ แต่อยู่ใน transaction เดียว: ล้มที่ขั้นใดก็<b>ไม่มีใบร่าง ล็อต หรือ stock movement เหลือ</b>
+            และเลข GRN คืนกลับ (คำขอที่ล้มไม่ทำให้เลขกระโดด) · ตอบ <span class="mono text-[12px]">201</span> เป็นใบ <span class="mono text-[12px]">SUBMITTED</span> พร้อม <span class="mono text-[12px]">items</span><br>
+            <span class="mono text-[12px]">Idempotency-Key</span> (UUID) บังคับ — สร้างหนึ่งค่าต่อการเปิดฟอร์มรับของหนึ่งครั้ง แล้วใช้ค่าเดิมทุกครั้งที่กดซ้ำหรือลองใหม่:
+            เคยสำเร็จแล้ว → <span class="mono text-[12px]">201</span> ใบเดิม ไม่รับซ้ำ · ส่งพร้อมกันสองคำขอ → ได้ใบเดียวกันทั้งคู่ ·
+            คำขอที่ล้มไม่กิน key แก้จำนวนแล้วส่งด้วย key เดิมได้ · key ที่สำเร็จแล้วแต่ body หรือผู้ใช้ต่าง → <span class="mono text-[12px]">422</span> · ไม่ส่งหรือไม่ใช่ UUID → <span class="mono text-[12px]">400002</span><br>
+            รับเกินหรือวันที่อยู่ในงวดที่ปิด → <span class="mono text-[12px]">409</span> · PO ไม่ใช่ SENT/PARTIAL หรือ supplier-bc ไม่ตอบ → <span class="mono text-[12px]">400</span> · ขาดสิทธิ์ข้อใดข้อหนึ่ง → <span class="mono text-[12px]">403</span> บอกชื่อสิทธิ์ที่ขาด
+          </p>
+        </div>
         <div class="rulebox mb-8">
           <div class="rc ok mb-1">ยอดรับค้าง PO อัปเดตเองแบบ eventual</div>
           <p class="text-[13.5px]">
@@ -581,7 +592,7 @@ flowchart TD
   A -->|"false"| C["ป้ายเก่า · ยืนยันกับผู้ใช้ก่อน"] --> ADD
   A -->|"true"| ADD["บวกเข้าบรรทัดของ product_id นั้น<br/>qty += qty_per_scan"]
   ADD --> S
-  ADD --> SUB["กดบันทึก → POST /goods-receipts (DRAFT)<br/>→ POST /goods-receipts/{id}/submit"]
+  ADD --> SUB["กดบันทึก → POST /goods-receipts/submissions<br/>(สร้าง + ยืนยันในครั้งเดียว)"]
 </pre>
         </div>
         <div class="card overflow-hidden mb-5">
@@ -3305,6 +3316,7 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/inventory-bc/v1/goods-receipts/lines</td><td class="mono text-[11px]">goods_receipt:view</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/inventory-bc/v1/goods-receipts/{id}</td><td class="mono text-[11px]">goods_receipt:view</td></tr>
               <tr><td class="mono text-[11.5px]">PUT</td><td class="mono text-[11.5px]">/inventory-bc/v1/goods-receipts/{id}</td><td class="mono text-[11px]">goods_receipt:update</td></tr>
+              <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/inventory-bc/v1/goods-receipts/submissions</td><td class="mono text-[11px]">goods_receipt:create + goods_receipt:submit</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/inventory-bc/v1/goods-receipts/{id}/cancel</td><td class="mono text-[11px]">goods_receipt:cancel</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/inventory-bc/v1/goods-receipts/{id}/submit</td><td class="mono text-[11px]">goods_receipt:submit</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/inventory-bc/v1/goods-receipts/{id}/sync-purchase-order</td><td class="mono text-[11px]">goods_receipt:sync</td></tr>

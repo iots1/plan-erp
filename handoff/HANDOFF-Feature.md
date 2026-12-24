@@ -217,7 +217,21 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-12-24 · ยกเลิกใบส่งคืนไม่ได้ถ้าของนั้นลดหนี้ไปแล้ว (BE-92, `fix/be-92-cancel-return-after-credit-note` จาก main `fd540d26`) — 🟡 **`pnpm verify` inventory-bc · finance-bc ผ่านบน local ครบ 6 ขั้น (2026-12-24 · smoke finance-bc รอบแรกแดง 2 ชุดเพราะข้อมูลที่ smoke อื่นทิ้งไว้ รันซ้ำผ่าน) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · frontend: ข้อความ 409 และ `meta.warnings` → ใบ FE-112 · ข้อมูลเก่ายังไม่แก้**
+### 2026-12-24 · สร้างและยืนยันใบรับสินค้าในครั้งเดียว ไม่เหลือใบร่างค้าง (BE-93, `feat/be-93-goods-receipt-create-and-submit` จาก main `e4690961`) — 🟡 **`pnpm verify` inventory-bc ผ่านบน local ครบ 6 ขั้น · sales-bc · iam ผ่านครบเมื่อรัน smoke ซ้ำ (2026-12-24 · รอบแรกแดงอย่างละ 1 ชุดจากข้อมูลที่ smoke อื่นทิ้งไว้และ `*_PUBLIC_URL` ที่ worktree ไม่ได้ตั้ง) · migration erp_inventory `AddGoodsReceiptIdempotencyKeys` (ตารางใหม่) · ไม่มีสิทธิ์ใหม่ ไม่มี grant migration · ไม่ต้องอัปโหลดแม่แบบ · frontend: ใบ FE-113 · ใบร่างเก่าที่ค้างไม่ลบ**
+
+ที่มา: hand-off `pos-2026-11/BE-93` (จาก BE-76) · ผู้ใช้เลือกแบบ ก
+
+- ปัญหา: หน้าจอยิงสร้างแล้วยืนยันสองครั้ง ครั้งที่สองล้ม (เช่น รับเกิน) เหลือใบร่าง กดใหม่ได้ร่างเพิ่ม
+- แก้: `POST /goods-receipts/submissions` · แยก `create()`/`submit()` เป็น `prepareReceipt` · `insertDraft` · `assertSubmittable` · `postDraft` แล้วให้ทั้งสามทางเรียกชุดเดียวกัน ไม่มีด่านซ้ำ
+- PO อ่านครั้งเดียวก่อนเปิด transaction · ส่งยอดไป supplier-bc หลัง commit เหมือนเดิม
+- เลข GRN ไม่กระโดดเมื่อล้ม: ตัวนับอยู่ใน transaction เดียวกัน (smoke เทียบตัวนับก่อน/หลัง 409)
+- `Idempotency-Key` บังคับ · เก็บ key ใน transaction เดียวกับใบรับ ต่างจาก POS ที่ต้องจองล่วงหน้าเพราะข้าม BC ก่อน commit จึงไม่มี 409001 และไม่ต้องคืน key · คำขอซ้ำที่มาช้าจน PO ปิดแล้วจะล้มที่ด่าน PO จึงค้น key อีกครั้งหลังล้ม
+- `libs/common`: `@AlsoRequirePermission()` ใหม่ ให้ `PermissionGuard` ตรวจหลายสิทธิ์ (ต้องผ่านทุกตัว) · `permissions:sync` ไม่สแกน decorator นี้ จึงใส่ได้เฉพาะสิทธิ์ที่มี endpoint ประกาศไว้แล้ว · ย้าย `IdempotencyKey` และ `hashRequest` (เดิม `hashPosRequest`) จาก sales-bc มาใช้ร่วม ค่า hash เท่าเดิม
+- ข้อจำกัดเดิมที่ยังอยู่ (มีใน `submit()` ก่อนแล้ว ไม่ได้แก้): `received_qty` อัปเดตหลัง commit ใบรับคนละใบ (คนละ key) ของ PO เดียวกันที่ยืนยันพร้อมกันพอดีจึงผ่านด่านรับเกินได้ทั้งคู่ · บรรทัดซ้ำของ `po_item_id` เดียวกันในใบเดียวถูกตรวจทีละบรรทัด ไม่รวมยอด
+- กติกา: `srs-p3.html#be93-create-and-submit` · payload: `api-workflow-guide.html#be93-create-and-submit`
+- smoke ใหม่: `inventory-bc/test/smoke/goods-receipt-create-and-submit.smoke.mjs`
+
+### 2026-12-24 · ยกเลิกใบส่งคืนไม่ได้ถ้าของนั้นลดหนี้ไปแล้ว (BE-92, `fix/be-92-cancel-return-after-credit-note` จาก main `fd540d26`) — ✅ **merge + deploy แล้ว 2026-12-24 14:51 (erp-api #144 `e4690961` · plan-erp #102) · `pnpm verify` inventory-bc · finance-bc ผ่านบน local ครบ 6 ขั้น (2026-12-24 · smoke finance-bc รอบแรกแดง 2 ชุดเพราะข้อมูลที่ smoke อื่นทิ้งไว้ รันซ้ำผ่าน) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · frontend: ข้อความ 409 และ `meta.warnings` → ใบ FE-112 · ข้อมูลเก่ายังไม่แก้**
 
 ที่มา: hand-off `pos-2026-11/BE-92` (พบใน BE-91)
 
