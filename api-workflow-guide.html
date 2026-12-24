@@ -729,7 +729,7 @@ flowchart TD
           <p class="text-[13.5px]">
             <span class="mono text-[12px]">400</span> — GRN ไม่ใช่ SUBMITTED · GRN เป็นของผู้ขายคนอื่น · หา grn_item_id ไม่เจอ (หรือ inventory-bc ไม่ตอบ) ·
             ราคาเกินกรอบ <span class="mono text-[12px]">price_tolerance_percent</span> ของ <span class="mono text-[12px]">import_cost</span> (ใบราคารวม VAT + สินค้า standard เทียบกับ <span class="mono text-[12px]">import_cost × (1 + อัตรา VAT)</span> · BE-84) · อ้าง grn_item_id ซ้ำในใบเดียวกัน · <span class="mono text-[12px]">VENDOR_VAT_OUT_OF_RANGE</span> (meta <span class="mono text-[12px]">{ computed, max_difference }</span>) · <span class="mono text-[12px]">VENDOR_VAT_NOT_APPLICABLE</span> เมื่อใบไม่มี VAT (BE-85) · <span class="mono text-[12px]">VENDOR_LINE_TOTAL_OUT_OF_RANGE</span> (meta <span class="mono text-[12px]">{ grn_item_id, computed, max_difference }</span>) เมื่อ <span class="mono text-[12px]">vendor_line_total</span> ห่างจาก qty × unit_cost เกิน 0.01 + 0.00005 × qty (BE-87)<br>
-            <span class="mono text-[12px]">409</span> — ตั้งหนี้เกินจำนวนที่ยังไม่ถูกตั้งหนี้ของรายการรับเข้านั้น (มีใบอื่นตั้งไปแล้ว — ของที่คืนและลดหนี้แล้วนับว่าตั้งหนี้แล้ว) · ใบลดหนี้มีมูลค่าเกินที่ใบเดิมตั้งหนี้ไว้ (BE-84) · ใบไม่มีบรรทัด · เอกสารไม่ใช่ DRAFT ·
+            <span class="mono text-[12px]">409</span> — ตั้งหนี้เกินจำนวนที่ยังไม่ถูกตั้งหนี้ของรายการรับเข้านั้น (มีใบอื่นตั้งไปแล้ว — ของที่คืนและลดหนี้แล้วนับว่าตั้งหนี้แล้ว) · ใบลดหนี้มีมูลค่าเกินที่ใบเดิมตั้งหนี้ไว้ (BE-84) · ใบลดหนี้มีจำนวนเกินที่คืนผู้ขายจริง หักใบลดหนี้ SUBMITTED ทุกใบบนรายการรับเข้านั้น (BE-91) · ใบไม่มีบรรทัด · เอกสารไม่ใช่ DRAFT ·
             <span class="mono text-[12px]">document_date</span> ตกในงวดบัญชีที่ปิดแล้ว (ดู C6)
           </p>
         </div>
