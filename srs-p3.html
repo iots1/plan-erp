@@ -774,6 +774,7 @@ sequenceDiagram
               <thead><tr><th>Method</th><th>Route</th><th>Purpose</th><th>State</th></tr></thead>
               <tbody>
                 <tr><td>POST</td><td>/inventory/goods-receipts</td><td>สร้าง GRN (draft)</td><td>→ DRAFT</td></tr>
+                <tr><td>POST</td><td>/inventory/goods-receipts/submissions</td><td>สร้าง + submit ใน transaction เดียว (BE-93)</td><td>→ SUBMITTED</td></tr>
                 <tr><td>GET</td><td>/inventory/goods-receipts/:id</td><td>ดึงใบเดียว (response i18n-nested)</td><td>—</td></tr>
                 <tr><td>GET</td><td>/inventory/goods-receipts</td><td>list/filter (po_id · status · warehouse)</td><td>—</td></tr>
                 <tr><td>PATCH</td><td>/inventory/goods-receipts/:id</td><td>แก้ไข draft lines</td><td>DRAFT only</td></tr>
@@ -1057,6 +1058,8 @@ sequenceDiagram
             <div class="rulebox"><div class="rc mb-1">สต็อกชนะเสมอ ห้าม block</div><p class="text-[13.5px]">ถ้า supplier-bc ล่ม ระบบ <b>ไม่ rollback</b> การรับของ — ของเข้าคลังมาจริงแล้ว การปฏิเสธไม่บันทึกเพราะ network สะดุด ขัดกับหลักของเฟสนี้เองที่ว่า <i>“สต็อกในระบบต้องตรงกับของจริงเสมอ”</i> · ยอมให้ <span class="mono text-[12px]">received_qty</span> ฝั่ง PO ตามทีหลัง (eventual) ดีกว่ายอมให้สต็อกผิด</p></div>
           </div>
           <div class="edge mb-9" style="background:rgba(11,61,145,.06);border-color:rgba(11,61,145,.22)"><div class="tag mb-1" style="color:var(--blueprint)">ผลพลอยได้ · traceability</div><p class="text-[13px]">คำถามที่ตอบไม่ได้มาก่อน — <i>“ยอดรับ 40 ชิ้นบนบรรทัด PO นี้ มาจากใบรับสินค้าใบไหนบ้าง?”</i> — ตอบได้จากข้อมูลตรงๆ แล้ว ไม่ต้องไปไล่ log ข้าม service · และการยกเลิก GRN จะ <b>ไม่ลบแถวทิ้ง</b> แต่ set <span class="mono text-[12px]">reversed_at</span> เพราะ “เคยรับแล้วถูกยกเลิก” เป็นข้อมูล audit ที่มีความหมายในตัวมันเอง</p></div>
+
+          <div class="rulebox ok mb-9" id="be93-create-and-submit"><div class="rc ok mb-1">RULE · สร้าง + ยืนยันใบรับในครั้งเดียว — implement แล้ว 2026-12-24 (BE-93)</div><p class="text-[13.5px]"><span class="mono text-[12px]">POST /goods-receipts/submissions</span> ใช้โค้ดชุดเดียวกับ <span class="mono text-[12px]">create()</span> และ <span class="mono text-[12px]">submit()</span> ใน transaction เดียว — ด่านรับเกิน งวดปิด และสถานะ PO จึงเป็นกติกาเดียวกันเสมอ · อ่าน PO <b>ก่อน</b>เปิด transaction และส่งยอดกลับ supplier-bc <b>หลัง</b> commit (<span class="mono text-[12px]">po_synced_at</span> + sync ซ้ำได้เหมือนเดิม) ไม่มี RPC ข้างใน · ตัวนับ <span class="mono text-[12px]">goods_receipt_number_counters</span> อยู่ใน transaction เดียวกัน คำขอที่ล้มจึงไม่ทำให้เลข GRN กระโดด · <span class="mono text-[12px]">Idempotency-Key</span> เก็บใน <span class="mono text-[12px]">goods_receipt_idempotency_keys</span> ใน transaction เดียวกับใบรับ: คำขอซ้ำที่มาพร้อมกันรอคำขอแรกที่ unique index แล้วได้ใบเดิม ไม่มีสถานะ "กำลังทำอยู่" (409001) แบบ POS · endpoint สร้างร่างและ submit แยกยังใช้ได้เหมือนเดิม</p></div>
 
           <!-- ===== D3 · Cancel policy ===== -->
           <div class="part-label mb-4"><span class="mono text-[12px]" style="color:var(--signal)">D3</span><h4 class="font-semibold text-[16px]">ยกเลิก GRN — บล็อกทั้งใบ ไม่ย้อนบางส่วน</h4></div>
