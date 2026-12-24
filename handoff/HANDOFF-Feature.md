@@ -273,6 +273,20 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **กับดัก:** อ่าน `pos_sale_items` โดยไม่สั่ง `ORDER BY` ได้ลำดับตาม heap — แถวที่ถูก UPDATE (รับคืน) ย้ายไปท้าย · `created_at` ใช้เรียงไม่ได้เพราะทุกบรรทัดของบิลเท่ากัน
 - **ข้อจำกัด:** บิลที่รับคืนไปแล้วก่อน deploy (เช่น POS-2026-00889) ยังเรียงสลับ — ทดสอบซ้ำบนจอให้ใช้บิลใหม่
 
+### 2026-12-15 · ใบพิมพ์: ใบที่จ่ายครบไม่มีวันครบกำหนด · จำนวนเงิน A4 ฐานเดียวกับราคา · ใบลดหนี้สองฐาน (BE-80 ข้อ 2–4, `feat/be-80-print-invoice-details` จาก main `e602aac6`) — 🟡 **`pnpm verify` finance · sales · report ครบ 6 ขั้นใน worktree (พอร์ต 32xx) · smoke ใหม่ 2 ไฟล์ผ่าน · เปิด PDF ดูแล้ว (เต็มรูปจ่ายเงินสดครบ + ใบลดหนี้ POS) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ต้องอัปโหลดแม่แบบ A4 3 ไฟล์หลัง deploy · rebase บน main `9e42d2c6` 2026-12-22**
+
+ที่มา: hand-off `pos-2026-11/BE-80` (MAN-07) · ข้อ 1 ย้ายไป BE-82 แล้ว · มติผู้ใช้ 2026-12-15: ข้อ 3 ฐานเดียวกับราคา + หัวคอลัมน์บอกฐาน ·
+ข้อ 4 แสดงมูลค่าเดิม/ที่ถูกต้องทั้งสองฐาน + ช่องส่วนลดใบลดหนี้ POS แสดงยอดที่ปันมา
+
+- กติกา `srs-p5.html#p5-print-invoice-details` · สัญญา params `api-workflow-guide.html#print-invoice-details` · ออกแบบ `HANDOFF-Document-Print-Pipeline.md` §6.3b
+- **หลัง deploy:** อัปโหลด `receipt-tax-invoice.html` (3 แถว), `receipt-non-tax.html` (3 แถว), `receipt-adjustment.html`
+  (`receipt_credit_note` / `receipt_debit_note` / `pos_credit_note`) ด้วย `PUT /print-templates/{id}` — เทียบ HTML ในแถวกับเวอร์ชันใน git ก่อน
+  (บน local ทั้ง 9 แถวตรงกับ `637b7d16` อัปโหลดแล้ว)
+- smoke ใหม่: finance-bc `invoice-print-due-date-and-basis` (ลูกค้าเครดิต 30 วัน จ่ายสดครบ → `due_date` ว่าง แต่ใบเก็บวันครบกำหนด · ขายเชื่อ → มีวันที่ ·
+  2 × 107 = 214.00 หัว "รวม VAT") · sales-bc `pos-credit-note-print-details` (บิล 3 × 107 ลด 10% คืน 1 → ส่วนลด 10.70, 96.30, 270.00/288.90 → 180.00/192.60)
+- กับดัก: อีก session สลับ branch ใน checkout หลักระหว่างทำงาน ไฟล์ที่ยังไม่ commit จึงติดไปอยู่บน branch ของอีกงาน และ verify รอบแรกรันบนโค้ดผสม ·
+  ถ้ามีงานขนานกัน ให้แยก worktree พร้อมพอร์ตของตัวเองตั้งแต่ต้น (skill `fix-in-worktree`) และดู `git branch --show-current` ก่อนรัน verify
+
 ### 2026-12-15 · ใบที่ยกเลิกแล้วพิมพ์มีตรา "ยกเลิก · CANCELLED" และไม่มีชุดต้นฉบับ (BE-82, `feat/be-82-cancelled-print-stamp` จาก main `87a6ce5e`) — 🟡 **`pnpm verify` report · finance · sales · inventory · supplier ครบ 6 ขั้นบน local (หลัง rebase บน PR #132) · PR erp-api #133 · plan-erp #92 รอ merge · smoke ใหม่ `cancelled-*-print` 5 ไฟล์ผ่าน · เปิด PDF ดูแล้ว 4 แบบ · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
 
 ที่มา: hand-off `pos-2026-11/BE-82` (จาก MAN-07/MAN-09) — ABB และ IVTX ที่ void แล้วพิมพ์ซ้ำได้หน้าตาเหมือนใบจริง บางใบมีป้าย "ต้นฉบับ"
