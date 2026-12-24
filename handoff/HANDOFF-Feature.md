@@ -217,6 +217,20 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-24 · ยกเลิกใบส่งคืนไม่ได้ถ้าของนั้นลดหนี้ไปแล้ว (BE-92, `fix/be-92-cancel-return-after-credit-note` จาก main `fd540d26`) — 🟡 **`pnpm verify` inventory-bc · finance-bc ผ่านบน local ครบ 6 ขั้น (2026-12-24 · smoke finance-bc รอบแรกแดง 2 ชุดเพราะข้อมูลที่ smoke อื่นทิ้งไว้ รันซ้ำผ่าน) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · frontend: ข้อความ 409 และ `meta.warnings` → ใบ FE-112 · ข้อมูลเก่ายังไม่แก้**
+
+ที่มา: hand-off `pos-2026-11/BE-92` (พบใน BE-91)
+
+- ต้นเหตุ: `PurchaseReturnsService.cancel()` ไม่ถาม finance-bc → คืน 2 ลดหนี้ 2 แล้วยกเลิกใบส่งคืนได้ ของกลับเข้าสต็อกแต่หนี้และภาษีซื้อยังลดอยู่
+- แก้: RPC ใหม่ `financeBc.apInvoice.getCreditedByGrnItems` (ใช้ `sumSubmittedQty()` ตัวเดิม) · ยกเลิกได้เมื่อใบส่งคืนอื่นยังรองรับยอดลดหนี้ของทุก `grn_item_id` · ไม่พอ 409 `PURCHASE_RETURN_ALREADY_CREDITED` · finance-bc ไม่ตอบ 503
+- ยกเลิกใบส่งคืนสองใบพร้อมกัน: รวมยอดใบอื่น**หลัง**ล็อกล็อตครบทุกบรรทัด ใบที่สองจึงเห็นว่าใบแรกยกเลิกแล้ว
+- ชนกับการยืนยันใบลดหนี้ (ผู้ใช้เลือก "ตรวจซ้ำแล้วเตือน" 2026-12-24): สองฐานล็อกข้ามกันไม่ได้ · RPC ถือ advisory lock ชุดเดียวกับใบลดหนี้จึงรอใบที่กำลัง submit · ถามซ้ำหลัง commit แล้วเตือนใน `meta.warnings` — เป็นการตรวจพบ ไม่ใช่การกัน
+- ผลรวมที่ใช้เป็นด่านอ่านจาก primary (`PRIMARY_READ_COMMENT`) ทั้งสองฝั่ง ไม่งั้น standby ที่ตามไม่ทันจะไม่เห็นใบที่เพิ่งยืนยัน
+- แถม: ด่าน `billed − credited` ของใบลดหนี้ปัดด้วย `roundQty` (0.3 − 0.1 แล้วลด 0.2 ได้)
+- deploy: inventory-bc ใหม่คุยกับ finance-bc เก่าได้ 503 ตอนยกเลิกใบส่งคืนชั่วคราว ไม่มีอะไรเปลี่ยน ลองใหม่ได้
+- กติกา: `srs-p5.html#be92-cancel-credited-return` · payload: `api-workflow-guide.html#be92-cancel-return`
+- smoke ใหม่: `inventory-bc/test/smoke/purchase-return-cancel-credited.smoke.mjs`
+
 ### 2026-12-24 · ส่งคืนผู้ขายแล้วใบสั่งซื้อยังปิดอยู่ ค้างรับไม่เพิ่ม (BE-76, `fix/be-76-po-stays-closed-after-return` จาก main `8fb6680b`) — 🟡 **`pnpm verify` supplier-bc · inventory-bc ผ่านบน local ครบ 6 ขั้น (2026-12-24) · migration comment `purchase_order_items` (erp_supplier) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · ไม่ต้องแก้โค้ด frontend · ใบเก่ายังไม่แก้ รอผู้ใช้ตัดสิน**
 
 ที่มา: hand-off `pos-2026-11/BE-76` (พบใน MAN-04 / MAN-13)
