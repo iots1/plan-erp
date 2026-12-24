@@ -636,7 +636,7 @@ flowchart TD
               <tr><td class="mono">1</td><td class="mono text-[11.5px]">GET /inventory-bc/v1/goods-receipts?filter=status||$eq||SUBMITTED</td><td class="mono text-[11px]">goods_receipt:view</td><td>หา GRN ที่มีของให้คืน</td></tr>
               <tr><td class="mono">2</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/purchase-returns</td><td class="mono text-[11px]">purchase_return:create</td><td><b>DRAFT</b> · ยังไม่กระทบสต็อก</td></tr>
               <tr><td class="mono">3</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/purchase-returns/{id}/submit</td><td class="mono text-[11px]">purchase_return:submit</td><td><b>ตัดสต็อกออกจากล็อตที่รับเข้ามาจริง + บันทึกยอดส่งคืนบน PO (สถานะ PO ไม่เปลี่ยน)</b></td></tr>
-              <tr><td class="mono">—</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/purchase-returns/{id}/cancel</td><td class="mono text-[11px]">purchase_return:cancel</td><td>คืนจำนวนกลับเข้าล็อตเดิม</td></tr>
+              <tr><td class="mono">—</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/purchase-returns/{id}/cancel</td><td class="mono text-[11px]">purchase_return:cancel</td><td>คืนจำนวนกลับเข้าล็อตเดิม · ของที่ลดหนี้แล้วต้องยกเลิกใบลดหนี้ก่อน (BE-92)</td></tr>
               <tr><td class="mono">—</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/purchase-returns/{id}/sync-purchase-order</td><td class="mono text-[11px]">purchase_return:sync</td><td>ซ่อมกรณีตัดยอด PO ค้าง (<span class="mono">po_synced_at</span> เป็น null) — เหมือน GRN</td></tr>
             </tbody>
           </table>
@@ -662,6 +662,17 @@ flowchart TD
             (<span class="mono text-[12px]">available_qty</span> ไม่ใช่ <span class="mono text-[12px]">received_qty</span>) · เอกสารไม่ใช่ DRAFT ·
             <span class="mono text-[12px]">document_date</span> ตกในงวดที่ปิดแล้ว (<span class="mono text-[12px]">stock_frozen_upto</span>) —
             ทั้งหมดคืน <span class="mono text-[12px]">409</span> พร้อมตัวเลขจริง
+          </p>
+        </div>
+        <div class="rulebox mb-4" id="be92-cancel-return">
+          <div class="rc mb-1">สิ่งที่ทำให้ cancel ไม่ผ่าน (BE-92)</div>
+          <p class="text-[13.5px]">
+            <span class="mono text-[12px]">409</span> <span class="mono text-[12px]">PURCHASE_RETURN_ALREADY_CREDITED</span> — ใบลดหนี้ผู้ขายที่ SUBMITTED ลดของใบนี้ไปแล้ว และใบส่งคืนอื่นรองรับไม่พอ ·
+            <span class="mono text-[12px]">meta: { credit_note_numbers, lines: [{ grn_item_id, credited_qty, returned_qty_after_cancel }] }</span> → ยกเลิกใบลดหนี้ก่อน ·
+            <span class="mono text-[12px]">503</span> — finance-bc ไม่ตอบ ลองใหม่ได้ ไม่มีอะไรเปลี่ยน<br>
+            <span class="mono text-[12px]">200</span> พร้อม <span class="mono text-[12px]">meta.warnings</span> — ยกเลิกแล้ว แต่มีใบลดหนี้ถูกยืนยันพร้อมกันพอดี
+            (<span class="mono text-[12px]">PURCHASE_RETURN_CREDITED_WHILE_CANCELLING</span>) หรือตรวจซ้ำกับ finance-bc ไม่ได้
+            (<span class="mono text-[12px]">PURCHASE_RETURN_CREDIT_UNCONFIRMED</span>) → หน้าจอต้องแสดงให้ผู้ใช้ไปตรวจใบลดหนี้
           </p>
         </div>
         <div class="rulebox mb-8">
