@@ -463,7 +463,7 @@ sequenceDiagram
           <div class="rc mb-1">หน่วยที่สั่งบนบรรทัดใบสั่งซื้อ (BE-04 · 2026-11-23) — request เพิ่ม <span class="mono text-[12px]">uom_id</span> (ไม่บังคับ) response เพิ่มหน่วยและ <span class="mono text-[12px]">stock_qty</span></div>
           <p class="text-[13.5px]">
             บรรทัด create / update / revision รับ <span class="mono text-[12px]">uom_id</span> — หน่วยฐานหรือหน่วยที่มี <span class="mono text-[12px]">uom_conversion_factors</span> ชนิด <b>purchase</b> ของสินค้านั้น (หน่วยขายอย่างเดียว = 400) · <b>ไม่ส่ง = หน่วยฐาน factor 1</b> client เก่าใช้ได้เหมือนเดิม · <span class="mono text-[12px]">qty</span> และ <span class="mono text-[12px]">unit_cost</span> เป็นของหน่วยที่สั่ง · server หา <span class="mono text-[12px]">conversion_factor</span> เองจาก inventory-bc (ส่งมาใน body ถูกตัดทิ้ง) · สินค้าเดียวกันต่างหน่วยเป็นสองบรรทัดได้ ซ้ำคู่ <span class="mono text-[12px]">(product_id, uom_id)</span> = 400 · กรอบราคา <span class="mono text-[12px]">unit_cost</span>: ราคาที่ผู้ขายตั้งของหน่วยที่สั่งก่อน ไม่มีจึงหน่วยฐาน × factor ไม่มีทั้งสอง = ไม่ตรวจ (BE-29) ·
-            response ของบรรทัดเพิ่ม <span class="mono text-[12px]">uom_id</span>, <span class="mono text-[12px]">uom_name_th/en</span>, <span class="mono text-[12px]">conversion_factor</span>, <span class="mono text-[12px]">stock_qty</span> (= <span class="mono text-[12px]">qty × conversion_factor</span>), <span class="mono text-[12px]">returned_qty</span> · <b><span class="mono text-[12px]">received_qty</span> / <span class="mono text-[12px]">returned_qty</span> เป็นหน่วยฐาน</b> ยอดค้างรับ = <span class="mono text-[12px]">stock_qty − (received_qty − returned_qty)</span> ·
+            response ของบรรทัดเพิ่ม <span class="mono text-[12px]">uom_id</span>, <span class="mono text-[12px]">uom_name_th/en</span>, <span class="mono text-[12px]">conversion_factor</span>, <span class="mono text-[12px]">stock_qty</span> (= <span class="mono text-[12px]">qty × conversion_factor</span>), <span class="mono text-[12px]">returned_qty</span> · <b><span class="mono text-[12px]">received_qty</span> / <span class="mono text-[12px]">returned_qty</span> เป็นหน่วยฐาน</b> ยอดค้างรับ = <span class="mono text-[12px]">stock_qty − received_qty</span> (ของที่ส่งคืนไม่กลับมาเป็นค้างรับ — BE-76) ·
             บรรทัดก่อน BE-04: <span class="mono text-[12px]">uom_id</span> null, factor 1, <span class="mono text-[12px]">stock_qty = qty</span> ·
             <b>ใบรับสินค้า</b>: หน้าจอเติมหน่วยเริ่มต้นของบรรทัดจาก <span class="mono text-[12px]">uom_id</span> ของบรรทัด PO เอง — API ใบรับยังถือว่าไม่ส่ง <span class="mono text-[12px]">uom_id</span> = หน่วยฐาน · <span class="mono text-[12px]">import_cost</span> เป็นต่อหน่วยฐาน (ต้นทุนต่อหน่วยฐานของ PO = <span class="mono text-[12px]">unit_cost ÷ conversion_factor</span>) · เพดานรับเกินตอน submit คิดจาก <span class="mono text-[12px]">stock_qty</span> ·
             รายงาน <span class="mono text-[12px]">/purchase-reports/products|outstanding</span>: <span class="mono text-[12px]">ordered_qty</span> / <span class="mono text-[12px]">received_qty</span> / <span class="mono text-[12px]">outstanding_qty</span> เป็นหน่วยฐาน ·
@@ -635,7 +635,7 @@ flowchart TD
             <tbody>
               <tr><td class="mono">1</td><td class="mono text-[11.5px]">GET /inventory-bc/v1/goods-receipts?filter=status||$eq||SUBMITTED</td><td class="mono text-[11px]">goods_receipt:view</td><td>หา GRN ที่มีของให้คืน</td></tr>
               <tr><td class="mono">2</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/purchase-returns</td><td class="mono text-[11px]">purchase_return:create</td><td><b>DRAFT</b> · ยังไม่กระทบสต็อก</td></tr>
-              <tr><td class="mono">3</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/purchase-returns/{id}/submit</td><td class="mono text-[11px]">purchase_return:submit</td><td><b>ตัดสต็อกออกจากล็อตที่รับเข้ามาจริง + ลดยอดรับสุทธิของ PO</b></td></tr>
+              <tr><td class="mono">3</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/purchase-returns/{id}/submit</td><td class="mono text-[11px]">purchase_return:submit</td><td><b>ตัดสต็อกออกจากล็อตที่รับเข้ามาจริง + บันทึกยอดส่งคืนบน PO (สถานะ PO ไม่เปลี่ยน)</b></td></tr>
               <tr><td class="mono">—</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/purchase-returns/{id}/cancel</td><td class="mono text-[11px]">purchase_return:cancel</td><td>คืนจำนวนกลับเข้าล็อตเดิม</td></tr>
               <tr><td class="mono">—</td><td class="mono text-[11.5px]">POST /inventory-bc/v1/purchase-returns/{id}/sync-purchase-order</td><td class="mono text-[11px]">purchase_return:sync</td><td>ซ่อมกรณีตัดยอด PO ค้าง (<span class="mono">po_synced_at</span> เป็น null) — เหมือน GRN</td></tr>
             </tbody>
@@ -668,8 +668,8 @@ flowchart TD
           <div class="rc ok mb-1">ตัดจากล็อตที่รับเข้ามาจริง — ไม่ใช่ FIFO/FEFO</div>
           <p class="text-[13.5px]">
             ต่างจากใบส่งของ (ที่ตัดตาม FIFO/FEFO อัตโนมัติ) ใบส่งคืนผู้ขาย<b>ต้องคืนล็อตที่ของมาจริง</b> — เลือกไม่ได้และไม่ต้องเลือก
-            เพราะระบบดึงจาก <span class="mono text-[12px]">grn_item_id</span> ให้เอง · ยอดรับสุทธิของ PO
-            (<span class="mono text-[12px]">received_qty − returned_qty</span>) อาจทำให้ PO ที่เคย RECEIVED กลับเป็น PARTIAL ได้หลัง submit
+            เพราะระบบดึงจาก <span class="mono text-[12px]">grn_item_id</span> ให้เอง · submit แล้ว <span class="mono text-[12px]">returned_qty</span> ของ PO เพิ่ม
+            แต่<b>สถานะและยอดค้างรับไม่เปลี่ยน</b> (BE-76) — PO ที่ RECEIVED ยังปิดอยู่ ของแทนให้เปิดใบสั่งซื้อใหม่
           </p>
         </div>
 
@@ -1076,7 +1076,7 @@ sequenceDiagram
           <p class="text-[13.5px]">
             <span class="mono text-[12px]">sales_order_items.returned_qty</span> เป็นคอลัมน์ใหม่ <b>ไม่ไปลด</b> <span class="mono text-[12px]">delivered_qty</span> —
             "ส่ง 10 คืน 2" บอกอะไรที่ "ส่ง 8" ไม่บอก และทุกการคำนวณอ่านผลต่างอยู่แล้ว (สมมาตรกับ
-            <span class="mono text-[12px]">purchase_order_items.returned_qty</span> ฝั่งซื้อ)<br>
+            <span class="mono text-[12px]">purchase_order_items.returned_qty</span> ฝั่งซื้อ — แต่ฝั่งซื้อ<b>ไม่พลิกสถานะ</b>เมื่อส่งคืน ดู BE-76)<br>
             สถานะใบสั่งขายคิดจาก<b>ยอดสุทธิ</b> <span class="mono text-[12px]">delivered_qty − returned_qty</span> จึง<b>พลิก CLOSED กลับเป็น PARTIAL</b> ได้
             เมื่อลูกค้าคืนของ — ถ้าไม่พลิก จะไม่มีใครถูกเตือนให้ส่งของแทน · ยอดใช้วงเงินเครดิต (ดู B2) ก็นับของที่คืนแล้วเป็น "ยังไม่ได้ส่ง" ด้วยเหตุผลเดียวกัน
           </p>

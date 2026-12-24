@@ -217,6 +217,20 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-24 · ส่งคืนผู้ขายแล้วใบสั่งซื้อยังปิดอยู่ ค้างรับไม่เพิ่ม (BE-76, `fix/be-76-po-stays-closed-after-return` จาก main `8fb6680b`) — 🟡 **`pnpm verify` supplier-bc · inventory-bc ผ่านบน local ครบ 6 ขั้น (2026-12-24) · migration comment `purchase_order_items` (erp_supplier) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · ไม่ต้องแก้โค้ด frontend · ใบเก่ายังไม่แก้ รอผู้ใช้ตัดสิน**
+
+ที่มา: hand-off `pos-2026-11/BE-76` (พบใน MAN-04 / MAN-13)
+
+- ต้นเหตุ: สถานะและค้างรับใช้ยอดสุทธิ `received_qty − returned_qty` แต่ด่านรับเกินของใบรับใช้ยอดรวม `received_qty` → คืน 2 จาก 100 ใบกลับเป็น PARTIAL แต่รับของแทนไม่ได้ ค้างในแท็บรอรับและรายงานตลอดไป
+- ผู้ใช้ตัดสิน (2026-12-22) แบบ (ข): คืนแล้วใบยังปิด ของแทนเปิดใบสั่งซื้อใหม่
+- แก้: ค้างรับ = `stock_qty − received_qty` ทั้ง `applyDerivedReceiptStatus()` และ `OUTSTANDING_QTY` ของรายงานจัดซื้อ · `received_qty` ใน `/purchase-reports/outstanding` เป็นยอดรวมด้วย (สั่ง − รับ = ค้างรับ)
+- ไม่เปลี่ยน: ด่านรับเกิน · จำนวน/มูลค่าที่ส่งคืน · สต็อก · ใบลดหนี้ · `cancel()` และขั้นต่ำของการแก้ใบ (BE-18b) ยังวัดยอดสุทธิ
+- ผลตามมา: ใบที่รับครบแล้วคืน**ทั้งหมด**เป็น RECEIVED จึงยกเลิกไม่ได้แล้ว (เดิมกลับเป็น SENT ยกเลิกได้)
+- กติกา: `srs-p4.html#be76-return-keeps-closed` · รายงาน: `srs-p6.html` RULE รายงานจัดซื้อ
+- smoke ใหม่: `supplier-bc/test/smoke/purchase-return-keeps-order-closed.smoke.mjs`
+- ใบเก่าที่ค้าง PARTIAL/SENT: รายงานถูกทันทีหลัง deploy (คำนวณสด) แต่สถานะในแท็บรอรับไม่เปลี่ยนเองจนกว่าจะมีการรับ/คืนครั้งถัดไป
+- ยังไม่ทำ: สร้างและยืนยันใบรับในครั้งเดียว (จดในใบ BE-76)
+
 ### 2026-12-24 · ใบลดหนี้ผู้ขายลดรวมได้ไม่เกินจำนวนที่คืนจริง (BE-91, `fix/be-91-credit-note-exceeds-returned` จาก main `a664d455`) — 🟡 **`pnpm verify` finance-bc ผ่านบน local ครบ 6 ขั้น (2026-12-24) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · ไม่ต้องแก้โค้ด frontend**
 
 ที่มา: hand-off `pos-2026-11/BE-91` (พบใน FE-104)
