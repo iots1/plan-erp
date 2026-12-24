@@ -217,6 +217,16 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-22 · บิลเปลี่ยนสินค้า: ยอดของภาษีประเภทใดก็ห้ามติดลบ ปฏิเสธก่อนตัดสต็อก (BE-88, `fix/be-88-exchange-tax-group-guard` จาก main `9e42d2c6`) — 🟡 **unit ของไฟล์ที่แก้ผ่าน · `tsc` + eslint ผ่าน · smoke ทั้งชุดของ finance-bc (61) · sales-bc (51) ผ่านบน local 2026-12-22 · ขั้นอื่นของ `pnpm verify` ให้ CI ตรวจ · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · บิลเก่ายังไม่แก้ รอผู้ใช้ตัดสิน**
+
+ที่มา: hand-off `pos-2026-11/BE-88` (BUGS #55) · คู่กับ FE-108 ที่กันบนจอแล้ว
+
+- ต้นเหตุ: `assertCounterReturnTotals()` (finance-bc) ดูแค่ VAT รวมกับยอดก่อน VAT รวม ขายเสียภาษี 107 คืนยกเว้น 50 → ยกเว้น −50 แต่ยอดรวมเป็นบวก จึงผ่านเข้า ภ.พ.30
+- แก้: finance-bc ตรวจสามยอดหลังปัดระดับเอกสารด้วย รหัสเดิม `POS_NEGATIVE_LINE_VAT_BELOW_ZERO` เพิ่มสามยอดใน `meta`
+- กับดัก: ด่านของ finance-bc ทำงาน**หลัง** sales-bc ตัดสต็อกแล้ว (ปฏิเสธแล้วค่อยคืนสต็อก) → เพิ่ม `assertReturnVatGroups()` ใน sales-bc ให้ตรวจก่อนจองอะไรทั้งสิ้น ทั้ง `createSale` และ `sellHeldBill` · ยอดใน `meta` ฝั่งนี้ยังรวม VAT (`is_vat_included: true`) เพราะอัตราภาษีเป็นของ finance-bc
+- ไม่กระทบ: บรรทัดที่อ้างบิลเดิมบนใบย่อ (ออกใบลดหนี้แยก) · ใบเสร็จรับเงินธรรมดา · ตอนพักบิล
+- smoke ที่เพิ่มข้อ: `sales-bc/…/pos-exchange-credit-note` (ขายทันที + ปิดบิลพัก · ไม่มี movement) · `finance-bc/…/counter-sale-return-lines` (ไม่มีใบเสร็จเกิด)
+
 ### 2026-12-22 · ใบเสร็จรับเงินธรรมดาเก็บประเภทภาษีจริงของสินค้า รายงานขายแบ่งเสีย/ไม่เสียภาษีถูก (BE-89, `fix/be-89-receipt-tax-treatment` จาก main `ef9b23e0`) — 🟡 **`pnpm verify` finance-bc · sales-bc ผ่านบน local ครบ 6 ขั้น (2026-12-22) · migration comment `receipt_items.vat_treatment` (erp_finance) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · ไม่ต้องแก้โค้ด frontend · บิลเก่ายังไม่แก้ รอผู้ใช้ตัดสิน**
 
 ที่มา: hand-off `pos-2026-11/BE-89` (BUGS #33) · ผู้ใช้ตัดสิน 2026-12-22 ให้แบ่งตามประเภทภาษีของสินค้า ไม่เพิ่มช่อง "ไม่ออกใบกำกับ"
