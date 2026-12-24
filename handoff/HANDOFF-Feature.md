@@ -217,7 +217,21 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-12-24 · สร้างและยืนยันใบรับสินค้าในครั้งเดียว ไม่เหลือใบร่างค้าง (BE-93, `feat/be-93-goods-receipt-create-and-submit` จาก main `e4690961`) — 🟡 **`pnpm verify` inventory-bc ผ่านบน local ครบ 6 ขั้น · sales-bc · iam ผ่านครบเมื่อรัน smoke ซ้ำ (2026-12-24 · รอบแรกแดงอย่างละ 1 ชุดจากข้อมูลที่ smoke อื่นทิ้งไว้และ `*_PUBLIC_URL` ที่ worktree ไม่ได้ตั้ง) · migration erp_inventory `AddGoodsReceiptIdempotencyKeys` (ตารางใหม่) · ไม่มีสิทธิ์ใหม่ ไม่มี grant migration · ไม่ต้องอัปโหลดแม่แบบ · frontend: ใบ FE-113 · ใบร่างเก่าที่ค้างไม่ลบ**
+### 2026-12-24 · ใบลดหนี้ POS แบบ A4 พิมพ์ต้นฉบับ + สำเนา เลือกชุดได้ (BE-94, `feat/be-94-credit-note-original-and-copy` จาก main `6da6b5fb`) — 🟡 **`pnpm verify` sales-bc · report-bc ผ่านบน local ครบ 6 ขั้น (2026-12-24 · smoke 52 + 39 ชุด) · เปิด PDF ดูแล้ว (โลโก้กว้าง ชื่อร้านยาว ฟอนต์ 11/16/32px) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ต้องอัปโหลดแม่แบบ `receipt-adjustment.html` หลัง deploy · frontend: ใบ FE-115**
+
+ที่มา: hand-off `pos-2026-11/BE-94` (ผู้ใช้สั่ง 2026-12-24) · ต่อจาก BE-22, BE-83
+
+- แก้: `copies` ใน `PrintPosReturnDTO` · `resolvePosCreditNotePrintCopies()` ตัวเดียวใช้ทั้ง `print()` และ `printExchangeCreditNote()` · ตรวจ 400 ก่อนเรียก report-bc
+- สลิป และใบรับคืนของบิลใบเสร็จรับเงินธรรมดา: พิมพ์ชุดเดียวเหมือนเดิม ส่ง `copies` = 400
+- แม่แบบใช้ร่วมกับ `receipt_credit_note` / `receipt_debit_note` ของ finance-bc ซึ่งไม่ส่ง `copies`: ป้ายว่างและซ่อน (smoke อ่านข้อความใน PDF)
+- พรีวิวค่าตั้งใบพิมพ์: เพิ่ม `pos_credit_note` ใน `PRINT_SAMPLE_COPY_LABELLED_CODES` ไม่งั้นพรีวิวไม่มีป้ายทั้งที่ใบจริงมี (ใบงานไม่ได้เขียนไว้)
+- ระยะรอบป้ายคูณ `--print-font-scale`: ค่าคงที่แบบ `delivery-note.html` ทำให้วรรณยุกต์ของชื่อเอกสารแตะขอบป้ายที่ฟอนต์ 32px
+- `pageTexts()` อ่านวรรณยุกต์ที่ยกขึ้นไม่ได้ ("ต้นฉบับ" → "ตนฉบับ") และแยกสระอำ: เทียบข้อความไทยใน PDF ต้องตัดวรรณยุกต์ก่อน
+- แถวแม่แบบเก่าได้ 2 ชุดแต่ไม่มีป้าย: smoke แดงพร้อมบอกให้อัปโหลด
+- กติกา: `srs-p5.html#be94-credit-note-original-and-copy` · payload: `api-workflow-guide.html#print-original-and-copy`
+- smoke: ต่อใน `pos-credit-note-print-details` · `pos-exchange-credit-note` (sales-bc) · `pos-plain-receipt-print` · `print-original-and-copy-scope` (report-bc) ใช้ตัวช่วยร่วม `original-and-copy-print-check.mjs`
+
+### 2026-12-24 · สร้างและยืนยันใบรับสินค้าในครั้งเดียว ไม่เหลือใบร่างค้าง (BE-93, `feat/be-93-goods-receipt-create-and-submit` จาก main `e4690961`) — ✅ **merge + deploy แล้ว 2026-12-24 15:42 (erp-api #145 `6da6b5fb` · plan-erp #103) · `pnpm verify` inventory-bc ผ่านบน local ครบ 6 ขั้น · sales-bc · iam ผ่านครบเมื่อรัน smoke ซ้ำ (2026-12-24 · รอบแรกแดงอย่างละ 1 ชุดจากข้อมูลที่ smoke อื่นทิ้งไว้และ `*_PUBLIC_URL` ที่ worktree ไม่ได้ตั้ง) · migration erp_inventory `AddGoodsReceiptIdempotencyKeys` (ตารางใหม่) · ไม่มีสิทธิ์ใหม่ ไม่มี grant migration · ไม่ต้องอัปโหลดแม่แบบ · frontend: ใบ FE-113 · ใบร่างเก่าที่ค้างไม่ลบ**
 
 ที่มา: hand-off `pos-2026-11/BE-93` (จาก BE-76) · ผู้ใช้เลือกแบบ ก
 
