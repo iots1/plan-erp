@@ -217,6 +217,18 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-24 · ใบลดหนี้ผู้ขายลดรวมได้ไม่เกินจำนวนที่คืนจริง (BE-91, `fix/be-91-credit-note-exceeds-returned` จาก main `a664d455`) — 🟡 **โค้ด + unit test เสร็จ 2026-12-24 (lint ไฟล์ที่แก้ · typecheck ผ่าน) · smoke ใบลดหนี้ 3 ไฟล์ (BE-84 · BE-87 · BE-91) ผ่านบน local · ไม่ได้รัน `pnpm verify` ทั้งชุด · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · ไม่ต้องแก้โค้ด frontend**
+
+ที่มา: hand-off `pos-2026-11/BE-91` (พบใน FE-104)
+
+- ต้นเหตุ: `assertCreditNoteBounds()` เทียบจำนวนกับของที่คืนโดยไม่หักใบลดหนี้เดิม → คืน 2 ลดหนี้ 2 ซ้ำได้จนเกือบครบใบตั้งหนี้ หนี้และภาษีซื้อลดเกินจริง
+- แก้: หักใบลดหนี้ SUBMITTED ทุกใบบน `grn_item_id` เดียวกัน (`sumSubmittedQty()` ใช้ร่วมกับ `sumAlreadyInvoiced()`) · ยอดเงินยังคุมต่อใบตั้งหนี้ด้วย `sumBilledAndCredited()` เหมือนเดิม
+- submit พร้อมกัน: ล็อกแถวใบตั้งหนี้กันได้เฉพาะใบลดหนี้ของใบเดียวกัน จึงเพิ่ม `pg_advisory_xact_lock` ต่อ `grn_item_id` (`CREDIT_NOTE_GRN_ITEM_LOCK_NAMESPACE`) ก่อนอ่านยอด เรียงคีย์กัน deadlock
+- กติกา: `srs-p5.html#p5-ap-credit-note-bounds` · payload: `api-workflow-guide.html` A5
+- smoke ใหม่: `finance-bc/test/smoke/ap-invoice-credit-note-returned-once.smoke.mjs`
+- หลัง deploy: ค้นแบบอ่านอย่างเดียวว่ามี `grn_item_id` ที่ลดหนี้รวมเกินจำนวนคืนแล้วไหม
+- ยังไม่แก้ (นอกขอบเขต · จดในใบ BE-91): ยกเลิกใบส่งคืนได้แม้ของนั้นลดหนี้ไปแล้ว · ด่านตามใบตั้งหนี้ลบทศนิยมโดยไม่ปัด
+
 ### 2026-12-22 · บิลเปลี่ยนสินค้า: ยอดของภาษีประเภทใดก็ห้ามติดลบ ปฏิเสธก่อนตัดสต็อก (BE-88, `fix/be-88-exchange-tax-group-guard` จาก main `9e42d2c6`) — 🟡 **unit ของไฟล์ที่แก้ผ่าน · `tsc` + eslint ผ่าน · smoke ทั้งชุดของ finance-bc (61) · sales-bc (51) ผ่านบน local 2026-12-22 · ขั้นอื่นของ `pnpm verify` ให้ CI ตรวจ · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · บิลเก่ายังไม่แก้ รอผู้ใช้ตัดสิน**
 
 ที่มา: hand-off `pos-2026-11/BE-88` (BUGS #55) · คู่กับ FE-108 ที่กันบนจอแล้ว
