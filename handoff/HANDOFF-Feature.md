@@ -217,6 +217,15 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-25 · ยืนยันเอกสารการเงินพร้อมกัน ไม่ตัดยอดเกิน ไม่ตั้งหนี้ซ้ำ ไม่ตอบ 500 (#149 #150 #151, `fix/finance-concurrency` จาก main `b27356b6`) — 🟡 **`pnpm verify` finance-bc ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
+
+- **ต้นเหตุ:** submit ใบจ่าย/รับเงินล็อกแค่แถวของตัวเอง ไม่ล็อกใบที่ตัดยอด · ใบตั้งหนี้รวมยอดที่ตั้งไปแล้วโดยไม่มี lock ร่วมกัน · `issue()` ของใบกำกับมีช่องเดียวกันที่บรรทัดใบส่งของ
+- **แก้:** ลำดับ lock เดียวทั้ง finance-bc (ใบกำกับ/ใบตั้งหนี้ → ใบรับ/จ่ายเงิน → บรรทัดรับ/ส่งของ → เดือน VAT → ตัวนับเลข) อยู่ที่ `settlement-locks.util.ts` — โค้ดใหม่ที่ล็อกเอกสารการเงินต้องทำตามลำดับนี้
+- **#151 มีสองชั้น:** (1) query ใน transaction ที่ไม่ใช้ `manager` เปิด connection ที่สอง (2) ถึงแก้ข้อแรกแล้ว ตัวที่รอตัวนับเลขก็ยังถือ connection จนเต็ม pool → `inPostingTransaction()` ให้ต่อคิว**ก่อน**ขอ connection (พร้อมกันได้ 3 ต่อ process) ไม่ได้เพิ่ม pool · ห้ามเรียกซ้อนกัน ให้ส่ง `manager` ต่อ
+- **พิสูจน์:** smoke `concurrent-settlement` — โค้ดเก่าตัดยอดเกิน 3 เท่าและได้ 500 · โค้ดใหม่ผ่านใบเดียว และออกใบกำกับ/ยืนยันรับเงิน 15 ใบพร้อมกันผ่านครบ
+- **ยังค้าง:** RPC ข้าม BC ที่เรียกระหว่าง transaction เปิดอยู่ (AP submit, receipt issue) ถือคิวไว้ด้วยเมื่อปลายทางช้า · pool เต็มยังตอบ 500 ในทุก BC
+- **smoke 8 ชุด** ที่หยิบสินค้าจากใบเสนอราคาล่าสุด ใช้ `_quotation-line-fixture.mjs` แล้ว (ข้ามสินค้าที่ลบ)
+
 ### 2026-12-25 · event ที่ทำไม่สำเร็จได้ลองใหม่ แทนที่จะหายเงียบ (`feat/event-retry` จาก main `e214c8d6`) — 🟡 **push `main` 2026-12-25 · `pnpm verify` report-bc · finance-bc ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
 
 - **ช่องโหว่:** finance-bc/report-bc รับ event แล้ว handler throw → ถูก ack ทิ้ง ขณะที่ outbox ผู้ส่งนับว่าส่งแล้ว · นับใน DB ที่ dev ใช้ (outbox เก็บ 7 วัน): 1,098 event ถูกประมวลผลครบ **ไม่พบว่าหายจริง** · `inventory.warehouse.updated` 20 ตัวตรวจไม่ได้ เพราะไม่ claim `processed_events`
