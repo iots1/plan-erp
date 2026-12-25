@@ -217,6 +217,15 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-25 · ส่งคำขอซ้ำไม่ได้เอกสารใบที่สอง: `@Idempotent()` กลาง + key ของการพิมพ์ (`feat/idempotent-requests` จาก main `6e72fca7`) — 🟡 **push `main` 2026-12-25 · `pnpm verify` supplier-bc · report-bc · sales-bc ผ่านบน local ครบ 6 ขั้น · finance-bc · inventory-bc รอบแรกแดงอย่างละ 1 ชุดเพราะข้อมูลที่ smoke หยิบมา (แก้ smoke แล้ว กำลังรันซ้ำตอน push) · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
+
+- **`@Idempotent()`** (`libs/common`) รับ header `Idempotency-Key` แบบไม่บังคับ เปิดใช้แล้วที่ `POST /purchase-orders` และ
+  `POST /payment-entries` · กติกา: `srs-p3.html#p3-idempotent-requests` · วิธีใช้: `.claude/rules/api-contract.md`
+- interceptor ต้องลงทะเบียน**ก่อนตัวอื่น**ใน `registerGlobalMiddleware` จึงจะเก็บ response ที่ห่อ envelope แล้ว
+- การพิมพ์: ส่งซ้ำหลัง timeout ไม่ได้สำเนาซ้ำ, key ผูกกับเอกสาร, เลขรันไม่วนกลับ — `HANDOFF-Document-Print-Pipeline.md` §6.6
+- **frontend** (erp-frontend PR #148 — merge + deploy แล้ว 2026-12-25): หน้าขาย POS และหน้าสั่งซื้อส่ง key แล้ว · หน้าจอยังไม่มีหน้าที่เรียก `payment-entries`
+- **ยังค้าง:** บังคับ header, เปิดใช้กับ endpoint อื่น, แยกคิวพิมพ์, event ที่ล้มแล้วหาย (§6.6)
+
 ### 2026-12-25 · เลขผู้เสียภาษีผิดรูปแบบของผู้ขายและลูกค้าถูกปฏิเสธที่ API (BE-74, `fix/be-74-party-tax-id` จาก main `e0d4f5fd`) — 🟡 **`pnpm verify` supplier-bc · sales-bc · finance-bc · inventory-bc ผ่านบน local ครบ 6 ขั้น (2026-12-25) · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
 
 ที่มา: hand-off `pos-2026-11/BE-74` (พบใน MAN-02) · คู่กับ FE-82
