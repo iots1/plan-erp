@@ -217,7 +217,15 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-12-26 · เอกสารตามกฎหมายลงวันที่ล่วงหน้าแล้วออกเลขไม่ได้ (#157, `fix/finance-future-dates`) — 🟡 **`pnpm verify` finance-bc · sales-bc ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
+### 2026-12-26 · ค่าที่ฐานข้อมูลเก็บไม่ได้ตอบ 400 แทน 500 (#154, `fix/bad-input-400`) — 🟡 **`pnpm verify` inventory-bc · finance-bc · sales-bc ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
+
+- **อาการ:** ข้อความที่มีอักขระ NUL และตัวเลขเกิน `numeric(18,4)` ไปถึง Postgres แล้วตอบ 500 พร้อมชื่อตาราง
+- **แก้:** `RejectNulBytePipe` (body, `@Query()`, param), `@ValidatedQuery` และ `validateDto()` ปฏิเสธ NUL · ตัวแปลง error กลางแปลง `22021`/`22003` เป็น 400 ทั้ง HTTP และ RPC (`22003` ยัง log เป็น error)
+- **เพดานตัวเลข:** `qty`/`unit_price` ของบรรทัด POS และใบเสร็จไม่เกิน `NUMERIC_18_4_MAX` เพราะ POS ตัดสต็อกก่อน finance บันทึกราคา
+- **กับดัก:** global pipe ไม่เห็น query ดิบของ `@ValidatedQuery` และ body ที่ route อ่านเอง จึงต้องตรวจในตัวของมันเอง
+- **ยังค้าง:** SQLSTATE อื่นที่ไม่ได้แปลงไว้ ยังตอบ 500 พร้อมชื่อตาราง
+
+### 2026-12-26 · เอกสารตามกฎหมายลงวันที่ล่วงหน้าแล้วออกเลขไม่ได้ (#157, `fix/finance-future-dates`) — 🟢 **PR #161 merge และ deploy แล้ว 2026-12-26 · `pnpm verify` finance-bc · sales-bc ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
 
 - **อาการ:** ใบกำกับ ใบตั้งหนี้ หรือใบรับ/จ่ายเงินที่ลงวันที่ปีหน้า ออกเลขของปีหน้าและลงบัญชีในงวดที่ยังไม่ถึง
 - **แก้:** `assertNotFutureDated()` (`document-date.util.ts`) เทียบ**วันตามปฏิทินไทย** ตอน issue/submit ก่อนดึงเลข · POS ตรวจก่อนตัดหรือคืนสต็อก · ปิดงวด `upto` เกินวันนี้ไม่ได้

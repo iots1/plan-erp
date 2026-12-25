@@ -427,6 +427,9 @@ is_public: <span class="t">boolean</span>;</pre>
               <tr><td>Foreign key violation</td><td>23503</td><td>BadRequestException</td><td>400</td></tr>
               <tr><td>Not-null violation</td><td>23502</td><td>BadRequestException</td><td>400</td></tr>
               <tr><td>Invalid UUID / text format</td><td>22P02</td><td>BadRequestException</td><td>400</td></tr>
+              <tr><td>String too long for the column</td><td>22001</td><td>BadRequestException</td><td>400</td></tr>
+              <tr><td>NUL byte in text</td><td>22021</td><td>BadRequestException</td><td>400</td></tr>
+              <tr><td>Number out of range (ยัง log เป็น error)</td><td>22003</td><td>BadRequestException</td><td>400</td></tr>
               <tr><td>Optimistic lock mismatch</td><td>—</td><td>ConflictException</td><td>409</td></tr>
               <tr><td>Generic query error</td><td>—</td><td>InternalServerErrorException</td><td>500</td></tr>
             </tbody>
