@@ -1634,7 +1634,7 @@ sequenceDiagram
             <tbody>
               <tr><td class="mono">1</td><td class="mono text-[11.5px]">POST /finance-bc/v1/receipts</td><td class="mono text-[11px]">receipt:create</td><td><b>DRAFT</b> · ยังไม่มีเลขที่ · คำนวณ VAT/ยอดรวมให้แล้ว</td></tr>
               <tr><td class="mono">2</td><td class="mono text-[11.5px]">PUT /finance-bc/v1/receipts/{id}</td><td class="mono text-[11px]">receipt:update</td><td>แก้ได้เฉพาะ DRAFT</td></tr>
-              <tr><td class="mono">3</td><td class="mono text-[11.5px]">POST /finance-bc/v1/receipts/{id}/issue</td><td class="mono text-[11px]">receipt:issue</td><td><b>ออกเลขที่แบบไม่ข้ามลำดับ + ลงบัญชี</b> · ล็อกถาวร · ร่างที่อ้างใบส่งของซึ่งถูกยกเลิกไปแล้ว → 409 ก่อนดึงเลข (#30)</td></tr>
+              <tr><td class="mono">3</td><td class="mono text-[11.5px]">POST /finance-bc/v1/receipts/{id}/issue</td><td class="mono text-[11px]">receipt:issue</td><td><b>ออกเลขที่แบบไม่ข้ามลำดับ + ลงบัญชี</b> · ล็อกถาวร · ร่างที่อ้างใบส่งของซึ่งถูกยกเลิกไปแล้ว → 409 ก่อนดึงเลข (#30) · วันที่เอกสารเกินวันนี้ → 400 ก่อนดึงเลข (#157)</td></tr>
               <tr><td class="mono">—</td><td class="mono text-[11.5px]">POST /finance-bc/v1/receipts/{id}/void</td><td class="mono text-[11px]">receipt:void</td><td>ยกเลิกใบที่ออกแล้ว · <b>เก็บเลขไว้ ไม่นำกลับมาใช้ซ้ำ</b></td></tr>
               <tr><td class="mono">—</td><td class="mono text-[11.5px]">DELETE /finance-bc/v1/receipts/{id}</td><td class="mono text-[11px]">receipt:update</td><td>ลบได้เฉพาะ DRAFT (ไม่มีเลข = ไม่มีตัวตนทางกฎหมาย)</td></tr>
               <tr><td class="mono">—</td><td class="mono text-[11.5px]">POST /finance-bc/v1/receipts/{id}/print</td><td class="mono text-[11px]">receipt:print</td><td><b>ใหม่ (P2, 2026-09-06)</b> พิมพ์เป็น PDF จริง — ทำได้ทั้ง DRAFT/ISSUED ไม่เปลี่ยนสถานะเอกสาร · <span class="mono text-[11px]">format: "slip"</span> (80mm) ได้เฉพาะ RECEIPT / ABB_TAX_INVOICE ดู E3</td></tr>
@@ -1752,7 +1752,7 @@ sequenceDiagram
             <tbody>
               <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/payment-entries</td><td class="mono text-[11px]">payment_entry:create</td><td><b>DRAFT</b> · ยังไม่ถือว่าใบกำกับถูกชำระ · ส่ง header <span class="mono text-[12px]">Idempotency-Key</span> ได้ (ไม่บังคับ) — ส่งซ้ำด้วยค่าเดิมได้ใบเดิม (<a href="srs-p3.html#p3-idempotent-requests">กติกา</a>)</td></tr>
               <tr><td class="mono text-[11.5px]">PATCH /finance-bc/v1/payment-entries/{id}</td><td class="mono text-[11px]">payment_entry:update</td><td>แก้ยอด/ใบที่ตัด (DRAFT เท่านั้น)</td></tr>
-              <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/payment-entries/{id}/submit</td><td class="mono text-[11px]">payment_entry:submit</td><td>ออกเลข <span class="mono">PMT-…</span> + <b>ลงบัญชีเงินสด</b> + ตัดหนี้จริง</td></tr>
+              <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/payment-entries/{id}/submit</td><td class="mono text-[11px]">payment_entry:submit</td><td>ออกเลข <span class="mono">PMT-…</span> + <b>ลงบัญชีเงินสด</b> + ตัดหนี้จริง · <span class="mono">payment_date</span> เกินวันนี้ → 400 ก่อนดึงเลข (เช็คลงวันที่ล่วงหน้าเก็บเป็นร่างไว้ก่อน)</td></tr>
               <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/payment-entries/{id}/cancel</td><td class="mono text-[11px]">payment_entry:cancel</td><td>กลับรายการบัญชี + ปล่อยยอดที่ตัดคืน</td></tr>
             </tbody>
           </table>
@@ -1933,7 +1933,7 @@ sequenceDiagram
             <thead><tr><th>Method · Endpoint</th><th>สิทธิ์</th><th>ผลที่เกิด</th></tr></thead>
             <tbody>
               <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/finance-settings</td><td class="mono text-[11px]">period:view</td><td>ดูว่าปิดงวดล่าสุดถึงวันไหน (<span class="mono">null</span> = ยังไม่เคยปิด)</td></tr>
-              <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/finance-settings/close-period</td><td class="mono text-[11px]">period:close</td><td><b>เลื่อนล็อกไปข้างหน้า + ตีราคา unrealised FX</b> — ย้อนกลับไม่ได้ผ่าน endpoint นี้ (409)</td></tr>
+              <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/finance-settings/close-period</td><td class="mono text-[11px]">period:close</td><td><b>เลื่อนล็อกไปข้างหน้า + ตีราคา unrealised FX</b> — ย้อนกลับไม่ได้ผ่าน endpoint นี้ (409) · <span class="mono">upto</span> เกินวันนี้ → 400 (ปิดงวดก่อนวันสุดท้ายของงวดไม่ได้)</td></tr>
               <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/fx-revaluations</td><td class="mono text-[11px]">fx_revaluation:view</td><td>ประวัติการตีราคาทุก run (list, แบ่งหน้า)</td></tr>
               <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/fx-revaluations/:id</td><td class="mono text-[11px]">fx_revaluation:view</td><td>1 run พร้อมทุกบรรทัด (<span class="mono text-[12px]">?include=lines</span>) — เอกสารที่ถูกตีราคา, อัตราเดิม/อัตราปิดงวด, กำไร/ขาดทุนต่อใบ</td></tr>
             </tbody>
