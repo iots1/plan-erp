@@ -217,6 +217,14 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-25 · event ที่ทำไม่สำเร็จได้ลองใหม่ แทนที่จะหายเงียบ (`feat/event-retry` จาก main `e214c8d6`) — 🟡 **push `main` 2026-12-25 · `pnpm verify` report-bc · finance-bc ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
+
+- **ช่องโหว่:** finance-bc/report-bc รับ event แล้ว handler throw → ถูก ack ทิ้ง ขณะที่ outbox ผู้ส่งนับว่าส่งแล้ว · นับใน DB ที่ dev ใช้ (outbox เก็บ 7 วัน): 1,098 event ถูกประมวลผลครบ **ไม่พบว่าหายจริง** · `inventory.warehouse.updated` 20 ตัวตรวจไม่ได้ เพราะไม่ claim `processed_events`
+- **แก้:** `RmqAckInterceptor` + `event-retry.util.ts` — ลองใหม่หลัง 30 วินาที, 2 นาที, 10 นาที, 1 ชั่วโมง แล้วไป `erp.dlq` · ดูและส่งกลับด้วย `scripts/rmq-dead-letters.mjs` · รายละเอียดอยู่ที่ `rabbitmq-reliability-guide.html#event-retry`
+- **กับดัก:** สอง handler ของ event เดียวกันในแอปเดียวใช้ข้อความ RMQ ตัวเดียวกัน ต้องส่งสำเนาและ ack ครั้งเดียว · อย่าคัดลอก header `x-death` ไปกับสำเนา broker จะเห็นเป็นวงวนแล้วทิ้งข้อความ
+- **smoke finance-bc 9 ชุด** หยิบสินค้าจากใบรับสินค้าล่าสุด แดงเมื่อสินค้านั้นถูกลบ — ตอนนี้ข้ามสินค้าที่ลบแล้ว · ชุดของ inventory-bc/supplier-bc ที่หยิบแบบเดียวกันยังไม่ได้แก้
+- **ยังไม่มี:** alert เมื่อ `erp.dlq` มีของค้าง (มีแค่ error log) · `TRANSPORT=tcp` ไม่มี retry
+
 ### 2026-12-25 · ส่งคำขอซ้ำไม่ได้เอกสารใบที่สอง: `@Idempotent()` กลาง + key ของการพิมพ์ (`feat/idempotent-requests` จาก main `6e72fca7`) — 🟡 **push `main` 2026-12-25 · `pnpm verify` supplier-bc · finance-bc · report-bc · sales-bc · inventory-bc ผ่านบน local ครบ 6 ขั้น (แก้ smoke เดิม 6 ชุดที่แดงเพราะข้อมูลที่หยิบมา ไม่ใช่โค้ดรอบนี้) · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
 
 - **`@Idempotent()`** (`libs/common`) รับ header `Idempotency-Key` แบบไม่บังคับ เปิดใช้แล้วที่ `POST /purchase-orders` และ

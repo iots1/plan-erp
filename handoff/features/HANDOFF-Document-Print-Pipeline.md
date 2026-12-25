@@ -396,7 +396,7 @@ report-bc 1 process รับ RPC ทีละข้อความ การพ
 
 **ยังค้าง**
 
-- event ที่ handler ล้มถูก ack ทิ้ง (`RmqAckInterceptor`) และ outbox นับว่าส่งแล้ว = หายถาวร ไม่มี retry
+- ~~event ที่ handler ล้มหายถาวร~~ แก้แล้ว 2026-12-25 (`feat/event-retry`) — ดู `rabbitmq-reliability-guide.html#event-retry`
 - เพิ่มจำนวนใบที่พิมพ์พร้อมกัน: **อย่าเพิ่ม `prefetchCount` ของคิวเดิม** (event จะแย่ง pool 5 connection กันจน timeout แล้วหาย)
   ให้แยกคิวพิมพ์ prefetch 2 ต่อ worker · deploy 2 รอบ: ตัวรับ (report-bc) ก่อน ตัวส่งทีหลัง · วัด Gotenberg ก่อน
 - เอกสารที่ถูกยกเลิกระหว่างกำลังสร้าง PDF จะออกมาไม่มีตรายกเลิก

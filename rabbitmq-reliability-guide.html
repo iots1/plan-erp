@@ -31,7 +31,8 @@
       <a href="#dlx"        class="navlink"><span class="n">04</span> Dead-Letter Exchange (2026-09-05)</a>
       <a href="#policy"     class="navlink"><span class="n">05</span> Broker Policy — ทำไมแก้ที่ queue args ไม่ได้</a>
       <a href="#ops"        class="navlink"><span class="n">06</span> Monitor &amp; กู้คืนข้อความจาก DLQ</a>
-      <a href="#newconsumer" class="navlink"><span class="n">07</span> เพิ่ม consumer ใหม่ให้ปลอดภัย</a>
+      <a href="#event-retry" class="navlink"><span class="n">07</span> Event Retry — handler ทำไม่สำเร็จ</a>
+      <a href="#newconsumer" class="navlink"><span class="n">08</span> เพิ่ม consumer ใหม่ให้ปลอดภัย</a>
     </nav>
     <div slot="footnote">
       <a href="backend-convention.html" class="mono text-[10px] leading-relaxed text-[#7FE3DE] hover:text-white transition-colors">← Backend Conventions</a>
@@ -240,25 +241,52 @@ rabbitmqctl set_policy dlx-erp <span class="s">'^erp_.*_queue$'</span> \
         <div class="rulebox mb-4">
           <div class="rc mb-1">อ่าน x-death header เพื่อรู้ต้นทาง</div>
           <p class="text-[13.5px]">
-            ทุกข้อความใน <span class="mono text-[12px]">erp.dlq</span> พก header <span class="mono text-[12px]">x-death</span> (array) ที่ RabbitMQ ใส่ให้เองเสมอ —
+            ข้อความที่<b>ไม่มี handler</b> พก header <span class="mono text-[12px]">x-death</span> (array) ที่ RabbitMQ ใส่ให้เองเสมอ —
             มี <span class="mono text-[12px]">queue</span> (คิวต้นทาง, บอก BC), <span class="mono text-[12px]">reason</span> (<span class="mono text-[12px]">rejected</span> สำหรับเคสนี้),
-            <span class="mono text-[12px]">time</span>, <span class="mono text-[12px]">count</span> — เปิดดูได้จาก RabbitMQ Management UI (Queues → erp.dlq → Get messages)
+            <span class="mono text-[12px]">time</span>, <span class="mono text-[12px]">count</span> — เปิดดูได้จาก RabbitMQ Management UI (Queues → erp.dlq → Get messages) ·
+            ตัวที่ <b>handler ล้มจนครบ</b> ใช้ <span class="mono text-[12px]">x-erp-queue</span> และ <span class="mono text-[12px]">x-erp-error</span> แทน
           </p>
         </div>
         <div class="rulebox mb-8">
-          <div class="rc ok mb-1">Requeue กลับไปคิวต้นทาง — ไม่มีปุ่มอัตโนมัติ ต้องทำมือ</div>
+          <div class="rc ok mb-1">ส่งกลับด้วยคำสั่ง — แก้ต้นเหตุก่อนเสมอ (2026-12-25)</div>
           <p class="text-[13.5px]">
-            แพลตฟอร์มนี้<b>ไม่มี consumer ที่ report-bc/sales-bc/supplier-bc เลย</b> (§01) — requeue ข้อความกลับไปตอนนี้จะเจอ nack
-            ซ้ำเหมือนเดิม <b>ไม่มีประโยชน์จนกว่าจะมี consumer จริง</b> (ดู §07 และ srs-p6.html) เมื่อถึงตอนนั้นค่อย publish
-            ข้อความจาก <span class="mono text-[12px]">erp.dlq</span> กลับไปที่คิวต้นทาง (Management UI → Get messages → คัด payload → Publish message
-            ใหม่ไปคิวเดิม) — เก็บ payload ไว้นอกระบบระหว่างรอ ไม่ลบทิ้งจาก UI โดยไม่ได้ backup ก่อน
+            <span class="mono text-[12px]">node scripts/rmq-dead-letters.mjs</span> แสดงรายการโดยไม่แก้อะไร · <span class="mono text-[12px]">… redrive &lt;event_id&gt;</span> ส่งกลับทีละตัว ·
+            <span class="mono text-[12px]">… redrive --all</span> ส่งกลับทุก event · event ที่ส่งกลับเริ่มนับครั้งใหม่ และ consumer ข้ามตัวที่ทำไปแล้วเอง ·
+            ข้อความที่ไม่มี <span class="mono text-[12px]">event_id</span> (คำขอที่มีคนรอคำตอบ) จะไม่ถูกส่งกลับ เพราะผู้เรียก timeout ไปแล้ว
           </p>
         </div>
       </section>
 
-      <!-- ========== 07 NEW CONSUMER ========== -->
+      <!-- ========== 07 RETRY ========== -->
+      <section id="event-retry" class="section pt-14 pb-4">
+        <div class="eyebrow text-[var(--accent)] mb-3">07 — Event Retry</div>
+        <h2 class="display text-3xl mb-6">Handler ทำไม่สำเร็จ — ลองใหม่เอง (2026-12-25)</h2>
+        <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-8 leading-[1.85]">
+          เดิม event ที่ handler throw ถูก ack ทิ้ง ทั้งที่ outbox ของผู้ส่งนับว่าส่งแล้ว ยอดจึงขาดโดยไม่มีใครรู้
+          ตอนนี้ <span class="mono text-[12px]">RmqAckInterceptor</span> ส่งสำเนาไปพักในคิวรอ รอ broker ยืนยัน แล้วค่อย ack ตัวเดิม
+        </p>
+        <div class="card overflow-hidden mb-6">
+          <table class="d">
+            <thead><tr><th>ล้มครั้งที่</th><th>ไปที่</th></tr></thead>
+            <tbody>
+              <tr><td>1 · 2 · 3 · 4</td><td><span class="mono text-[12px]">&lt;คิวเดิม&gt;.retry.30s</span> · <span class="mono text-[12px]">.120s</span> · <span class="mono text-[12px]">.600s</span> · <span class="mono text-[12px]">.3600s</span> — ครบเวลาแล้ว RabbitMQ ส่งกลับคิวเดิมเอง ระหว่างรอไม่ขวางงานอื่น</td></tr>
+              <tr><td>5</td><td><span class="mono text-[12px]">erp.dlq</span> พร้อม header <span class="mono text-[12px]">x-erp-error</span>, <span class="mono text-[12px]">x-erp-attempt</span>, <span class="mono text-[12px]">x-erp-queue</span> และ error log <span class="mono text-[12px]">[EventRetry]</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="rulebox mb-8">
+          <div class="rc mb-1">ขอบเขต</div>
+          <p class="text-[13.5px]">
+            เฉพาะ event ที่มาจาก outbox (มี <span class="mono text-[12px]">event_id</span>) · <span class="mono text-[12px]">inventory.warehouse.updated</span> ลองใหม่ครั้งเดียว กันชื่อเก่าทับชื่อใหม่
+            (<span class="mono text-[12px]">EVENT_RETRY_LIMITS</span>) · <b>ไม่รวม</b> คำขอแบบ RPC, การสแกน <span class="mono text-[12px]">stock.low</span>/<span class="mono text-[12px]">expiry.approaching</span> ที่ส่งใหม่ทุกคืน
+            และ <span class="mono text-[12px]">TRANSPORT=tcp</span> · คิวรอถูกสร้างตอนล้มครั้งแรก จึงไม่เห็นคิวเหล่านี้ถ้ายังไม่เคยมี event ล้ม
+          </p>
+        </div>
+      </section>
+
+      <!-- ========== 08 NEW CONSUMER ========== -->
       <section id="newconsumer" class="section pt-14 pb-4">
-        <div class="eyebrow text-[var(--accent)] mb-3">07 — เพิ่ม Consumer ใหม่</div>
+        <div class="eyebrow text-[var(--accent)] mb-3">08 — เพิ่ม Consumer ใหม่</div>
         <h2 class="display text-3xl mb-6">Checklist ก่อน merge handler ใหม่</h2>
         <p class="text-[var(--ink-soft)] text-[15.5px] max-w-3xl mb-8 leading-[1.85]">
           เมื่อ P6 (หรือฟีเจอร์ไหนก็ตาม) เริ่มเพิ่ม <span class="mono text-[12px]">@EventPattern</span> ให้ report-bc/sales-bc/supplier-bc จริง
@@ -269,7 +297,7 @@ rabbitmqctl set_policy dlx-erp <span class="s">'^erp_.*_queue$'</span> \
             <thead><tr><th>เช็ค</th><th>ทำไม</th></tr></thead>
             <tbody>
               <tr><td>Controller มี <span class="mono text-[12px]">@UseInterceptors(RmqAckInterceptor)</span></td><td>ไม่งั้น handler ที่เพิ่งเพิ่มจะสร้าง head-of-line block ใหม่แทนที่จะแก้ปัญหาเดิม (§03)</td></tr>
-              <tr><td>Handler idempotent จริง (เช็ค <span class="mono text-[12px]">processed_events</span> ก่อน apply)</td><td>Retry ฝั่งผู้เรียก (§02) + at-least-once delivery ของ outbox relay ทำให้ event ซ้ำเป็นเรื่องปกติ ไม่ใช่ edge case</td></tr>
+              <tr><td>Handler idempotent จริง (เช็ค <span class="mono text-[12px]">processed_events</span> ก่อน apply)</td><td>Event ที่ล้มถูกส่งให้ทำซ้ำ (<a href="#event-retry" class="underline" style="color:var(--accent)">Event Retry</a>) + Retry ฝั่งผู้เรียก (§02) + at-least-once delivery ของ outbox relay ทำให้ event ซ้ำเป็นเรื่องปกติ ไม่ใช่ edge case</td></tr>
               <tr><td>ทดสอบ <span class="mono text-[12px]">nest start</span> จริง ไม่ใช่แค่ jest</td><td>Route map/DI resolve ผิดพลาดหลายจุดในโปรเจกต์นี้ jest จับไม่ได้ ต้อง boot จริงเทียบด้วยเสมอ</td></tr>
               <tr><td>event enum ใหม่เพิ่มใน <span class="mono text-[12px]">DOMAIN_EVENT_ROUTING</span></td><td>ไม่งั้น tsc พังทันที (<span class="mono text-[12px]">Record&lt;DomainEvent, …&gt;</span> บังคับให้ครบ) — ดู root CLAUDE.md</td></tr>
             </tbody>
