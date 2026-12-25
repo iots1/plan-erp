@@ -329,6 +329,36 @@ export class CompanyBranch extends BaseEntity {
   และใบลดหนี้ช่องก่อนภาษีว่าง) · หัว "จำนวนเงิน (รวม VAT)" ขึ้นสองบรรทัดในคอลัมน์แคบของ `receipt-tax-invoice.html`
   (อ่านได้ ไม่ล้น)
 
+### 6.4 ตัวจับเวลาแต่ละช่วงของการพิมพ์ (2026-12-25)
+
+report-bc เขียน log 1 บรรทัดต่อการพิมพ์ 1 ครั้ง ทั้ง `report.printDocument` (`source=document_print`) และ
+`POST /print-templates/:id/runs` (`source=print_template_run`) ครั้งที่พังก็เขียน (`is_success=false`):
+
+```
+[PrintTiming] source=document_print document_type_code=… source_bc=… source_document_id=… is_success=true total_ms=… issued_by=… company_profile=… … pdf=… upload=… signed_url=… insert=… db_commit=… unaccounted=…
+```
+
+- หน่วยเป็น ms ทุกช่วง · `unaccounted` = เวลาที่ไม่มีช่วงไหนรับไป ถ้าสูงแปลว่ามีงานใหม่ที่ยังไม่ได้จับเวลา
+- `db_acquire` = รอ connection จาก pool + `BEGIN` · transaction ถูกถือตั้งแต่ `document_type` ถึง `db_commit`
+- โค้ด: `PrintStepTimer` (`print-template/utils/print-step-timer.util.ts`) ส่งต่อผ่าน `IPrintRenderOptions.timer`
+- กับดัก: `LogsService` พิมพ์เฉพาะ `message` และทิ้ง `context` ตัวเลขจึงต้องอยู่ใน message
+
+ผลวัดครั้งแรก (ใบเดียวกัน สลับสองเส้นทาง เส้นทางละ 7 ครั้ง ไม่มี error · **เครื่อง dev ต่อ DB / storage /
+Gotenberg ผ่านเครือข่าย** จึงใช้ดูสัดส่วนเท่านั้น ต้องอ่านค่าจริงจาก log บนเซิร์ฟเวอร์) มัธยฐาน ms:
+
+| ช่วง | `document_print` | `print_template_run` |
+|---|---|---|
+| รวมใน report-bc | 3,423 | 3,686 |
+| `pdf` (Gotenberg) | 1,675 | 1,699 |
+| `upload` | 770 | 838 |
+| `template_assets` (อ่านแม่แบบจาก storage) | 242 | 278 |
+| `signed_url` | 178 | 176 |
+| `datasets` | – | 447 |
+| คำสั่ง DB และ RPC อื่นรวมกัน | ~530 | ~270 |
+
+ยังไม่ได้แก้: `printDocument` สร้าง PDF และอัปโหลดภายใน transaction จึงถือ connection และ lock ของเอกสารไว้เกือบ
+ตลอดการพิมพ์ (~3.2 จาก 3.4 วินาที) ขัดกับ `.claude/rules/data-access.md`
+
 ---
 
 ## 7 · แผนงานเป็นเฟส
