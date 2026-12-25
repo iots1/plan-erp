@@ -217,7 +217,18 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-12-25 · ใบรับสินค้ารับเกินใบสั่งซื้อไม่ได้อีก แม้ยืนยันพร้อมกันหรือแยกบรรทัด (BE-95, `fix/be-95-over-receipt-guard` จาก main `fa39bacd`) — 🟡 **`pnpm verify` inventory-bc · sales-bc ผ่านบน local ครบ 6 ขั้น (2026-12-25) · ยังไม่ merge · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · frontend ไม่ต้องแก้ (409 ข้อความเดิม) · ใบเก่าที่รับเกินไปแล้วไม่แก้**
+### 2026-12-25 · เลขผู้เสียภาษีผิดรูปแบบของผู้ขายและลูกค้าถูกปฏิเสธที่ API (BE-74, `fix/be-74-party-tax-id` จาก main `e0d4f5fd`) — 🟡 **`pnpm verify` supplier-bc · sales-bc · finance-bc · inventory-bc ผ่านบน local ครบ 6 ขั้น (2026-12-25) · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
+
+ที่มา: hand-off `pos-2026-11/BE-74` (พบใน MAN-02) · คู่กับ FE-82
+
+- ปัญหา: DTO ตรวจแค่ความยาวไม่เกิน 20 จึงบันทึกเลขไทย 12 หลักได้
+- แก้: `assertValidPartyTaxId()` (libs/common) ที่ `SuppliersService` และ `CustomersService` ใช้ร่วมกัน · ตรวจเมื่อประเทศว่างหรือ TH · เลขว่างผ่าน
+- แถวเก่าที่เลขผิด: ส่งเลขเดิมกลับมาได้ จึงแก้ช่องอื่นผ่าน API ได้ · **แต่ฟอร์มบนจอ (FE-82 และฟอร์มลูกค้า) ตรวจทั้งฟอร์ม จึงยังบังคับให้แก้เลขก่อนบันทึก**
+- กติกา: `srs-p2.html#be74-party-tax-id`
+- smoke: `supplier-tax-id`, `customer-tax-id` · เส้นทางแถวเก่าทดสอบด้วย unit เท่านั้น (smoke เขียน DB ตรงไม่ได้)
+- กับดัก: เลขตัวอย่าง `0105558000001` check digit ผิด ใช้ `0105558000006` · smoke สองตัวที่ยืมข้อมูลจากชุดอื่น (`supplier-name-en-nullable`, `stock-ledger-document-numbers`) แดงเพราะข้อมูลค้าง แก้ให้กรองแล้ว
+
+### 2026-12-25 · ใบรับสินค้ารับเกินใบสั่งซื้อไม่ได้อีก แม้ยืนยันพร้อมกันหรือแยกบรรทัด (BE-95, `fix/be-95-over-receipt-guard` จาก main `fa39bacd`) — ✅ **merge + deploy 2026-12-25 11:00 (erp-api #147 `e0d4f5fd` · plan-erp #105) · `pnpm verify` inventory-bc · sales-bc ผ่านบน local ครบ 6 ขั้น (2026-12-25) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · frontend ไม่ต้องแก้ (409 ข้อความเดิม) · ใบเก่าที่รับเกินไปแล้วไม่แก้**
 
 ที่มา: hand-off `pos-2026-11/BE-95` (พบใน BE-93)
 
@@ -229,7 +240,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - กติกา: `srs-p3.html#be95-over-receipt-bound`
 - smoke: ต่อใน `goods-receipt-create-and-submit` (แยกล็อตเกิน/ไม่เกิน · 3 ใบพร้อมกันทั้งแบบคำขอเดียวและแบบยืนยันใบร่าง) · `delivery-note-submit-guard` (sales-bc) สร้างสินค้าเอง ไม่ยืมจากใบเสนอราคาล่าสุดแล้ว
 
-### 2026-12-24 · ใบลดหนี้ POS แบบ A4 พิมพ์ต้นฉบับ + สำเนา เลือกชุดได้ (BE-94, `feat/be-94-credit-note-original-and-copy` จาก main `6da6b5fb`) — 🟡 **`pnpm verify` sales-bc · report-bc ผ่านบน local ครบ 6 ขั้น (2026-12-24 · smoke 52 + 39 ชุด) · เปิด PDF ดูแล้ว (โลโก้กว้าง ชื่อร้านยาว ฟอนต์ 11/16/32px) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ต้องอัปโหลดแม่แบบ `receipt-adjustment.html` หลัง deploy · frontend: ใบ FE-115**
+### 2026-12-24 · ใบลดหนี้ POS แบบ A4 พิมพ์ต้นฉบับ + สำเนา เลือกชุดได้ (BE-94, `feat/be-94-credit-note-original-and-copy` จาก main `6da6b5fb`) — ✅ **merge + deploy 2026-12-24 17:00 (erp-api #146 `18ae27bd` · plan-erp #104) · อัปโหลดแม่แบบแล้ว 2026-12-25 11:14 (BE-96) · ยังไม่ได้พิมพ์ตรวจบนจอ · `pnpm verify` sales-bc · report-bc ผ่านบน local ครบ 6 ขั้น (2026-12-24 · smoke 52 + 39 ชุด) · เปิด PDF ดูแล้ว (โลโก้กว้าง ชื่อร้านยาว ฟอนต์ 11/16/32px) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · frontend: ใบ FE-115**
 
 ที่มา: hand-off `pos-2026-11/BE-94` (ผู้ใช้สั่ง 2026-12-24) · ต่อจาก BE-22, BE-83
 
