@@ -217,7 +217,15 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-12-26 · ค่าที่ฐานข้อมูลเก็บไม่ได้ตอบ 400 แทน 500 (#154, `fix/bad-input-400`) — 🟡 **`pnpm verify` inventory-bc · finance-bc · sales-bc ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
+### 2026-12-26 · ความปลอดภัยของ login/refresh และถอด route ทดสอบ (#153 · #156 · #158, `fix/auth-iam-hardening`) — 🟡 **`pnpm verify` auth · iam ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
+
+- **#153:** refresh token หนึ่งใบแลกได้ครั้งเดียวแม้คำขอมาพร้อมกัน — `AuthService` เพิกถอนใบเดิมด้วย UPDATE แบบมีเงื่อนไขในทรานแซกชันเดียวกับการออกใบใหม่ · ตรวจ iam และเซ็น token ก่อนเพิกถอน iam ล่มชั่วคราวจึงไม่ทำให้ผู้ใช้หลุด
+- **หน้า admin:** แท็บที่ refresh ไม่ทันใช้ session ที่อีกแท็บเพิ่งได้ ไม่เด้งออก · frontend ต้องทำแบบเดียวกัน
+- **#156:** ถอด route ทดสอบ graceful shutdown ออกจาก iam · path เดิมตกไปที่ `GET /users/:id` จึงตอบ 401 (ไม่มี token) หรือ 400 (มี token) ไม่ใช่ 404
+- **#158:** login ที่ไม่ผ่านตอบเหมือนกันและใช้ขั้นตอนเท่ากัน ไม่ว่ามี username หรือไม่ · "บัญชีถูกปิดใช้งาน" ตอบหลังรหัสผ่านถูกเท่านั้น
+- **บทเรียน:** hash เทียบอย่างเดียวไม่พอ query ที่ต่างกันก็วัดเวลาได้ ต้องเดินขั้นตอนเดียวกันทั้งเส้น
+
+### 2026-12-26 · ค่าที่ฐานข้อมูลเก็บไม่ได้ตอบ 400 แทน 500 (#154, `fix/bad-input-400`) — 🟢 **PR #162 merge แล้ว 2026-12-26 · `pnpm verify` inventory-bc · finance-bc · sales-bc ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
 
 - **อาการ:** ข้อความที่มีอักขระ NUL และตัวเลขเกิน `numeric(18,4)` ไปถึง Postgres แล้วตอบ 500 พร้อมชื่อตาราง
 - **แก้:** `RejectNulBytePipe` (body, `@Query()`, param), `@ValidatedQuery` และ `validateDto()` ปฏิเสธ NUL · ตัวแปลง error กลางแปลง `22021`/`22003` เป็น 400 ทั้ง HTTP และ RPC (`22003` ยัง log เป็น error)
