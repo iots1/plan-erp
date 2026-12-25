@@ -339,7 +339,7 @@ report-bc เขียน log 1 บรรทัดต่อการพิมพ
 ```
 
 - หน่วยเป็น ms ทุกช่วง · `unaccounted` = เวลาที่ไม่มีช่วงไหนรับไป ถ้าสูงแปลว่ามีงานใหม่ที่ยังไม่ได้จับเวลา
-- `db_acquire` = รอ connection จาก pool + `BEGIN` · transaction ถูกถือตั้งแต่ `document_type` ถึง `db_commit`
+- `db_acquire` = รอ connection จาก pool + `BEGIN` · transaction ถูกถือตั้งแต่ `copy_lock` ถึง `db_commit` (ดู §6.5)
 - โค้ด: `PrintStepTimer` (`print-template/utils/print-step-timer.util.ts`) ส่งต่อผ่าน `IPrintRenderOptions.timer`
 - กับดัก: `LogsService` พิมพ์เฉพาะ `message` และทิ้ง `context` ตัวเลขจึงต้องอยู่ใน message
 
@@ -356,8 +356,23 @@ Gotenberg ผ่านเครือข่าย** จึงใช้ดูส�
 | `datasets` | – | 447 |
 | คำสั่ง DB และ RPC อื่นรวมกัน | ~530 | ~270 |
 
-ยังไม่ได้แก้: `printDocument` สร้าง PDF และอัปโหลดภายใน transaction จึงถือ connection และ lock ของเอกสารไว้เกือบ
-ตลอดการพิมพ์ (~3.2 จาก 3.4 วินาที) ขัดกับ `.claude/rules/data-access.md`
+### 6.5 สร้าง PDF ก่อนเปิด transaction · ล็อกเลขสำเนา · cache แม่แบบ (2026-12-25)
+
+- **ลำดับใหม่ของ `printDocument`:** เช็ก idempotency → อ่านข้อมูล → สร้าง PDF + อัปโหลด → เปิด transaction สั้นๆ
+  (ล็อก → เช็ก key ซ้ำ → จองเลข → INSERT) · ทำได้เพราะเลขสำเนาไม่ได้พิมพ์อยู่บนใบ · เวลาถือ transaction
+  ~3,200 → ~230 ms (เครื่อง dev) · ถ้าพังหลังอัปโหลด เหลือแค่ไฟล์ PDF ที่ไม่มีแถวชี้ถึง
+- **บั๊กที่แก้: เลขสำเนาซ้ำ** — `FOR UPDATE` บนแถวล่าสุดกันไม่ได้: ครั้งแรกไม่มีแถวให้ล็อก และตัวที่รอยังได้แถวเดิม
+  ที่เลือกไว้ก่อนแล้ว · จำลองด้วย report-bc 2 process พิมพ์พร้อมกัน 3 ครั้งได้ 42, 42, 43 · ตอนนี้ใช้
+  `pg_advisory_xact_lock(DOCUMENT_PRINT_LOCK_NAMESPACE, hashtext(source_document_id))` เป็นคำสั่งแรก ได้ 45, 44, 46
+  · แถวเลขซ้ำที่อาจเกิดก่อนหน้านี้**ไม่ได้ซ่อม** และยังไม่มี unique constraint
+- key เดียวกันส่งมาพร้อมกันสองครั้ง: ครั้งที่แพ้ได้ผลของครั้งที่ชนะ (เดิมอาจได้ 409)
+- **`TemplateAssetCache`** เก็บ HTML/JS ของแม่แบบในหน่วยความจำ ใช้ SHA-256 ของเนื้อหาเป็น key จึงไม่มีทางได้ของเก่า
+  หลังแก้แม่แบบ (~240 → 0 ms) · สูงสุด 50 ไฟล์ต่อ process ไฟล์ใหญ่กว่า 1 ล้านตัวอักษรไม่เก็บ
+
+**คอขวดที่เหลือเมื่อพิมพ์พร้อมกัน: `prefetchCount: 1`** (`microservice-transport.util.ts` ใช้ร่วมกันทุก BC) —
+report-bc 1 process รับ RPC ทีละข้อความ การพิมพ์จึงต่อคิวกันแม้เป็นคนละใบ (3 ใบพร้อมกันบน process เดียว = ~14.6 วินาที
+สำหรับคนสุดท้าย) เซิร์ฟเวอร์มี 2 process = พิมพ์พร้อมกันได้ 2 ใบ · §6.5 เป็นเงื่อนไขที่ต้องมีก่อนเพิ่มค่านี้
+(เดิมแต่ละใบถือ connection ตลอด จาก pool 5) · **ยังไม่ได้ตัดสินใจ:** event consumer ใช้คิวเดียวกัน ต้องตรวจเรื่องลำดับก่อน
 
 ---
 
