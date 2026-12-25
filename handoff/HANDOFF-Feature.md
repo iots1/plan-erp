@@ -217,6 +217,18 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-25 · ใบรับสินค้ารับเกินใบสั่งซื้อไม่ได้อีก แม้ยืนยันพร้อมกันหรือแยกบรรทัด (BE-95, `fix/be-95-over-receipt-guard` จาก main `fa39bacd`) — 🟡 **`pnpm verify` inventory-bc · sales-bc ผ่านบน local ครบ 6 ขั้น (2026-12-25) · ยังไม่ merge · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · frontend ไม่ต้องแก้ (409 ข้อความเดิม) · ใบเก่าที่รับเกินไปแล้วไม่แก้**
+
+ที่มา: hand-off `pos-2026-11/BE-95` (พบใน BE-93)
+
+- ปัญหา: ด่านรับเกินเทียบกับ `received_qty` ของ supplier-bc ซึ่งอัปเดตหลัง commit ใบรับคนละใบของ PO เดียวกันจึงผ่านทั้งคู่ถ้ายืนยันพร้อมกัน หรือใบแรกส่งยอดไม่สำเร็จ · บรรทัดซ้ำของ `po_item_id` เดียวกันถูกตรวจทีละบรรทัด
+- แก้ใน `GoodsReceiptsService.assertWithinOverReceiptBound()` ด่านเดียวที่ `submit()` และ `createAndSubmit()` ใช้ร่วมกัน: ล็อกต่อ `po_id` → รวมใบรับ `SUBMITTED` ของ inventory-bc → ใช้ค่าที่มากกว่าเทียบกับ `received_qty` → รวม `qty` ต่อ `po_item_id` ก่อนเทียบเพดาน
+- ต้องอ่านผลรวม**หลัง**ได้ล็อก และเป็นคนละ statement: ใน READ COMMITTED statement ถัดไปจึงเห็นใบที่เพิ่ง commit
+- ไม่มี RPC เพิ่มใน transaction
+- ยกเลิกใบรับแล้วส่งยอดกลับไม่สำเร็จ: `received_qty` ค้างสูง ใบใหม่ได้ 409 จนกว่าจะเรียก `POST /goods-receipts/:id/sync-purchase-order` ของใบที่ยกเลิก (เลือกกันเกินไว้ก่อน)
+- กติกา: `srs-p3.html#be95-over-receipt-bound`
+- smoke: ต่อใน `goods-receipt-create-and-submit` (แยกล็อตเกิน/ไม่เกิน · 3 ใบพร้อมกันทั้งแบบคำขอเดียวและแบบยืนยันใบร่าง) · `delivery-note-submit-guard` (sales-bc) สร้างสินค้าเอง ไม่ยืมจากใบเสนอราคาล่าสุดแล้ว
+
 ### 2026-12-24 · ใบลดหนี้ POS แบบ A4 พิมพ์ต้นฉบับ + สำเนา เลือกชุดได้ (BE-94, `feat/be-94-credit-note-original-and-copy` จาก main `6da6b5fb`) — 🟡 **`pnpm verify` sales-bc · report-bc ผ่านบน local ครบ 6 ขั้น (2026-12-24 · smoke 52 + 39 ชุด) · เปิด PDF ดูแล้ว (โลโก้กว้าง ชื่อร้านยาว ฟอนต์ 11/16/32px) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ต้องอัปโหลดแม่แบบ `receipt-adjustment.html` หลัง deploy · frontend: ใบ FE-115**
 
 ที่มา: hand-off `pos-2026-11/BE-94` (ผู้ใช้สั่ง 2026-12-24) · ต่อจาก BE-22, BE-83

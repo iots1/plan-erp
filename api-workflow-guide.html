@@ -544,7 +544,8 @@ sequenceDiagram
         <div class="rulebox mb-4">
           <div class="rc mb-1">สิ่งที่ทำให้ submit ไม่ผ่าน (409)</div>
           <p class="text-[13.5px]">
-            รับเกินจำนวนใน PO เกินเปอร์เซ็นต์ที่ตั้งไว้ (<span class="mono text-[12px]">stock_settings.over_receipt_allowance</span>) ·
+            รับเกินจำนวนใน PO เกินเปอร์เซ็นต์ที่ตั้งไว้ (<span class="mono text-[12px]">stock_settings.over_receipt_allowance</span>)
+            โดยรวมทุกบรรทัดของ <span class="mono text-[12px]">po_item_id</span> เดียวกัน และใบอื่นของ PO ที่ยืนยันแล้ว (BE-95) ·
             เอกสารไม่ใช่ DRAFT · ใบไม่มีบรรทัด · PO ไม่อยู่ในสถานะ SENT/PARTIAL ·
             <span class="mono text-[12px]">document_date</span> ตกในงวดที่ปิดแล้ว (<span class="mono text-[12px]">stock_settings.stock_frozen_upto</span>, เพิ่ม 2026-08-30) —
             ทั้งหมดคืน <span class="mono text-[12px]">409</span> พร้อมข้อความบอกตัวเลขที่เกินจริง FE เอาไปแสดงได้ตรง ๆ
