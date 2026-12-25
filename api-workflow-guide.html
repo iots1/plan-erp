@@ -3141,6 +3141,7 @@ sequenceDiagram
             รายละเอียดความสัมพันธ์ข้อมูลทุกรูปแบบ: <a href="srs-p2.html#product-shapes" style="color:var(--signal);text-decoration:underline">srs-p2 · ความสัมพันธ์ข้อมูลสินค้า</a>
           </p>
         </div>
+        <div class="rulebox mb-4" id="be74-party-tax-id"><div class="rc mb-1">สร้าง/แก้ผู้ขายและลูกค้า · เลขผู้เสียภาษีผิดรูปแบบ (BE-74)</div><p class="text-[13.5px]"><span class="mono text-[12px]">POST/PUT /supplier-bc/v1/suppliers</span> และ <span class="mono text-[12px]">/sales-bc/v1/customers</span> ตอบ <span class="mono text-[12px]">400 PARTY_INVALID_TAX_ID</span> เมื่อเลขของรายไทยผิด · <a href="srs-p2.html#be74-party-tax-id" style="text-decoration:underline">กติกา</a></p></div>
         <div class="rulebox mb-4" id="master-data-in-use-2026-09-27">
           <div class="rc mb-1">master data ที่สินค้ายังอ้างอยู่ ลบไม่ได้ &rarr; 409 (2026-09-27)</div>
           <p class="text-[13.5px]">
