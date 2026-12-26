@@ -287,7 +287,7 @@ restart (ไม่ใช่ reload) ทีละ node ให้ node ที่�
 | ทางเลือก | ได้ | เสีย | แนะนำไหม |
 |---|---|---|---|
 | `load_balance_mode = off` ใน pgpool ทั้ง 3 node | อ่านทุกอย่างที่ primary — ปัญหา A หายหมด | standby เหลือหน้าที่ HA อย่างเดียว · primary รับ SELECT เพิ่ม ~31% | **ถ้าจะแก้ ทำอันนี้** — ข้อมูลน้อย โหลดต่ำ primary รับไหว (วัดก่อน) |
-| `allow_sql_comments = on` + `/*NO LOAD BALANCE*/` ใน query ที่ต้องการ | เลือกเฉพาะจุด | ต้องแก้โค้ดทีละจุด TypeORM ใส่ comment ยาก | เฉพาะเมื่อเจอจุดจำเป็นจริง |
+| `/* NO LOAD BALANCE */` หน้า query ที่ต้องการ โดย**คง `allow_sql_comments = off`** (เปิดเป็น `on` แล้ว pgpool ข้าม comment และกระจาย query ตามปกติ) | เลือกเฉพาะจุด | ต้องแก้โค้ดทีละจุด (`PRIMARY_READ_COMMENT`) | **ใช้อยู่** เฉพาะจุดที่จำเป็นจริง |
 | `app_name_redirect_preference_list` ส่งบาง BC ไป primary | เลือกราย service | ต้องตั้ง `application_name` ต่อ BC | กลางๆ |
 | `synchronous_commit = remote_apply` + `ANY 2` | ทุก connection เห็นข้อมูลล่าสุด | standby **ตัวใดตัวหนึ่ง**ล่ม = write ค้างทั้งระบบ · commit ช้าเท่า replay | **ไม่แนะนำ** |
 | `delay_threshold` / `prefer_lower_delay_standby` | ตัด standby ที่ lag มาก | วัดทุก 5 วิ — lag ระดับ ms มองไม่เห็น ไม่ช่วยปัญหานี้ | ไม่ช่วย |

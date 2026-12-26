@@ -225,6 +225,15 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **#158:** login ที่ไม่ผ่านตอบเหมือนกันและใช้ขั้นตอนเท่ากัน ไม่ว่ามี username หรือไม่ · "บัญชีถูกปิดใช้งาน" ตอบหลังรหัสผ่านถูกเท่านั้น
 - **บทเรียน:** hash เทียบอย่างเดียวไม่พอ query ที่ต่างกันก็วัดเวลาได้ ต้องเดินขั้นตอนเดียวกันทั้งเส้น
 
+### 2026-12-26 · การชำระของบิล POS ตอนพิมพ์ใบเสร็จอ่านจาก primary (#33, `fix/pos-payments-read-primary`) — 🟡 **เปิด PR แล้ว ยังไม่ merge · `pnpm verify` sales-bc ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องแก้ pgpool**
+
+- **อาการ:** พิมพ์ใบกำกับทันทีหลังขายหรือหลัง convert แล้ว sales-bc อาจตอบว่า "ไม่มีบิล" เพราะอ่านจาก standby ที่ยังตามไม่ทัน
+- **แก้:** `PosSalesService.findPaymentsByReceipt()` ใส่ `.comment(PRIMARY_READ_COMMENT)` บน query ที่หาบิล
+- **หลักฐาน:** รัน SQL ที่ method นี้สร้างจริงผ่าน pgpool 4.3.7 ของ dev เปิด session ใหม่ทุกครั้ง · มี comment ไป primary 40/40 · ไม่มี comment ตก standby 26/40 · ครอบด้วย `BEGIN` อย่างเดียวยังตก standby 27/40
+- **กับดัก:** pgpool ไม่ได้อ่านคำว่า `NO LOAD BALANCE` แต่ไม่กระจาย SELECT ที่ขึ้นต้นด้วย comment ใดๆ **ตราบใดที่ `allow_sql_comments = off`** (ค่า default และค่าที่ dev ใช้อยู่) · เปิดเป็น `on` เมื่อไร การอ่านจาก primary ทุกจุดเลิกทำงานเงียบๆ
+- **คงการถามซ้ำของ finance-bc ไว้:** กันกรณีค่า pgpool เปลี่ยน และยังไม่มีหลักฐานว่าไม่ถูกใช้
+- **ยังไม่ได้ตรวจ:** log `POS_PAYMENTS_LOOKUP_RECOVERED` / `POS_PAYMENTS_LOOKUP_NO_BILL` บน production ซึ่ง #33 ขอให้ดูก่อน และค่า `allow_sql_comments` ของ production
+
 ### 2026-12-26 · ค่าที่ฐานข้อมูลเก็บไม่ได้ตอบ 400 แทน 500 (#154, `fix/bad-input-400`) — 🟢 **PR #162 merge แล้ว 2026-12-26 · `pnpm verify` inventory-bc · finance-bc · sales-bc ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
 
 - **อาการ:** ข้อความที่มีอักขระ NUL และตัวเลขเกิน `numeric(18,4)` ไปถึง Postgres แล้วตอบ 500 พร้อมชื่อตาราง
@@ -3914,6 +3923,7 @@ curl -s -X POST https://erp-api.<domain>/auth/v1/auth/login \
     **`synchronous_commit` กลับเป็น `on` 2026-12-04 ทำให้หน้าต่างนี้แคบลงจากหลายร้อย ms เหลือระดับ ms:** `synchronous_commit = off` **ทำให้ standby เห็น commit ช้าลงด้วย** ไม่ใช่แค่เรื่องดิสก์ของ primary — walsender ส่งให้ standby เฉพาะ WAL ที่ flush ลงดิสก์แล้ว และเมื่อ commit ไม่รอ flush ก็ต้องรอ WAL writer (`wal_writer_delay` 200ms) · วัดบน cluster จริง 2026-12-04 (commit 50 ครั้งต่อโหมด ใช้ `SET LOCAL` เฉพาะ transaction ทดสอบ แล้วถาม standby ทั้งสองซ้ำจนเห็น): **`off` → เห็นใน p50 136ms · p95 271ms · max 358ms · เห็นตั้งแต่ถามครั้งแรกแค่ 18/50** · **`on` → เห็นตั้งแต่ถามครั้งแรก 50/50** (เวลาที่วัดได้ ~43ms คือ round-trip ของ query ผ่าน VPN) · ช่วง 200–350ms ของ 404 ที่ QA เจอใน #14 ตรงกับฝั่ง `off` · ปัญหา A ยังเหลือได้ (replication ยัง async) แต่หน้าต่างแคบลงจากหลายร้อย ms เหลือระดับ ms
     **ตัดสินใจระดับ infra (2026-12-04, #14 ปิด):** คง `load_balance_mode = on` — ไม่ปิด load balance · กติกาข้างบนยังใช้ทั้งหมด · เหตุผลและวิธีปิดถ้าวันหนึ่งต้องทำ: `HANDOFF-Infra-Durability-Replication.md` §5.3
     **ยอดที่ถูกตรึงก็โดนเหมือนกัน (2026-12-04, BE-63):** ไม่ใช่แค่ "ไม่พบ" — การอ่านที่ผลถูกบันทึกเป็นหลักฐาน (ยื่น ภ.พ.30 ตรึงยอดเดือน) ตกไป standby แล้วได้ยอดก่อนใบที่เพิ่งออก **บันทึกผิดถาวร** · query builder ที่รวมยอดใส่ `.comment(PRIMARY_READ_COMMENT)` + `getMany()` ไม่มี `take`/`skip` (มี `take` แล้ว TypeORM แตก statement) · ตรวจ SQL จริงด้วย `FINANCE_DB_LOGGING=true pnpm verify finance-bc` แล้ว grep ใน `logs/verify/` ว่าขึ้นต้น `/* NO LOAD BALANCE */`
+    **RPC การชำระของบิล POS อ่านจาก primary แล้ว (2026-12-26, #33):** `findPaymentsByReceipt` ใช้ `.comment(PRIMARY_READ_COMMENT)` · **กลไกนี้ต้องการ `allow_sql_comments = off`** (default ของ pgpool 4.3): SELECT ที่ขึ้นต้นด้วย comment จะไม่ถูกกระจาย · ถ้าเปิดเป็น `on` pgpool จะข้าม comment แล้วกระจายตามปกติ · `BEGIN` ที่ยังไม่มี write ไม่ปักหมุดไป primary (วัดแล้วตก standby 27/40)
 22. **(จาก 2026-11-02, #6) `total_qty` ของ `/stock-balances` ไม่ใช่ "ขายได้"** — นับ `available_qty` ของ
     **ทุกล็อตรวมที่หมดอายุแล้ว** (ส่วนนั้นแยกบอกใน `expired_qty`) แต่ `postIssue()` ข้ามล็อตหมดอายุทิ้ง
     (srs-p3 §06 "RULE · EXPIRY FILTER") · smoke POS 7 ตัวเลือกสินค้าด้วย `total_qty >= n` แล้วไปเจอสินค้าที่ทุกหน่วย
@@ -3936,8 +3946,8 @@ curl -s -X POST https://erp-api.<domain>/auth/v1/auth/login \
     ตัวอย่างจริง: finance-bc อ่านว่า receipt ไม่ใช่บิล POS แล้วพิมพ์ต้นฉบับโดยไม่มีส่วนชำระ · ทางที่ทำได้โดยไม่แตะ infra:
     ถามซ้ำแบบจำกัดรอบก่อนเชื่อคำตอบ "ไม่มี" **เฉพาะเมื่อข้อมูลฝั่งตัวเองยังบอกไม่ได้ว่าใช่หรือไม่** (ที่นี่ `delivery_note_id`
     พิสูจน์ได้ว่าไม่ใช่ counter sale จึงไม่รอ) · `sendWithContext` retry เรื่อง transport ให้อยู่แล้ว — retry นี้เป็นอีกเรื่อง
-    (คำตอบที่ถูกต้องแต่เก่า) · ถ้าต้องการรับประกันจริงต้องเป็นระดับ infra (`allow_sql_comments = on` + `/*NO LOAD BALANCE*/`
-    หรือ `load_balance_mode = off`) ตาม `HANDOFF-Infra-Durability-Replication`
+    (คำตอบที่ถูกต้องแต่เก่า) · ถ้าต้องอ่านค่าล่าสุดให้ใส่ `PRIMARY_READ_COMMENT` ที่ query ฝั่งเจ้าของข้อมูล (ทำแล้วที่นี่ 2026-12-26, #33) ·
+    ใช้ได้เมื่อ `allow_sql_comments = off` เท่านั้น ดูข้อ 21
 26. **(จาก 2026-11-17) `migration:generate` เปลี่ยน type คอลัมน์ = DROP + ADD — ข้อมูลหายทั้งคอลัมน์** —
     TypeORM สร้างคอลัมน์ใหม่เมื่อ type เปลี่ยน (`int` → `numeric(18,4)` ได้ `DROP COLUMN "qty"` + `ADD "qty"
     numeric(18,4) NOT NULL`) · บนตารางที่มีแถว `ADD … NOT NULL` ล้มทันที ถ้าผ่านได้จำนวนทุกแถวหาย · ข้อยกเว้นที่ผู้ใช้
