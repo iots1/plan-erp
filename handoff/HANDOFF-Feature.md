@@ -217,6 +217,12 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-26 · access key ไม่ถูกนับว่าลายเซ็นผิดเมื่อ iam ไม่ตอบ (#179, `fix/access-key-iam-outage` จาก main `15c3c70f`) — 🟡 **`pnpm verify` iam ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
+
+- **แก้:** `AccessKeyGuard` ตอบ 503 เมื่อ iam ติดต่อไม่ได้หรือตอบ 5xx และไม่แตะตัวนับครั้งที่ล้มเหลว · iam ตอบว่าลายเซ็นไม่ผ่าน ยังเป็น 401 และนับตามเดิม
+- **ผลวันนี้:** ยังไม่มี route ไหนติด `@UseAccessKey()` จึงไม่มีใครเจออาการนี้ · route แรกที่ใช้ต้องมี smoke ของตัวเอง เพราะ guard นี้มีแค่ unit test
+- **บทเรียน:** `null` จาก `sendWithContext` แปลว่าไม่มีคำตอบ ห้ามตีความเป็นคำตอบปฏิเสธ (เรื่องเดียวกับ #166)
+
 ### 2026-12-26 · อัปเดต Fastify / Nest ที่มีช่องโหว่ระดับ high (#155, `chore/deps-fastify-nest`) — 🟡 **ยังไม่ merge · `pnpm verify` ครบ 6 ขั้นผ่านบน local ทั้ง 8 BC บนฐาน main `4318e4d9` (2026-12-27) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · lockfile เปลี่ยน = redeploy + migrate ทุก BC**
 
 - **`pnpm audit --prod`:** critical 1 · high 51 · moderate 40 · low 9 → critical 0 · high 8 · moderate 15 · low 0
@@ -271,7 +277,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **auth:** iam ติดต่อไม่ได้หรือตอบ 5xx ทั้งขั้นดึงผู้ใช้และดึงสิทธิ์ → 503 · ไม่ออก session ไม่ใช้ refresh token ใบเดิม ไม่นับเป็นรหัสผิด · คำตอบ 4xx ของ iam ส่งต่อตามเดิม · ถ้า iam ปิดอยู่ทั้งตัว 503 มาหลังรอราว 30 วินาที
 - **ผู้ใช้ที่ไม่มี role จริง** ยัง login ได้ และได้ session ที่ไม่มีสิทธิ์ตามเดิม
 - **หน้า admin:** refresh ได้ 5xx หรือไม่มีคำตอบ ไม่ล้าง session แล้ว · เฉพาะ 4xx ที่ถือว่า session หมดอายุ
-- **frontend:** refresh ที่ได้ 5xx ไม่ล้าง cookie อยู่แล้ว (erp-frontend #153) · ถ้าเปิดหน้าใหม่ตอน access token หมดอายุ จะถูกพาไปหน้า login แต่ session เดิมใช้ต่อได้เมื่อ iam กลับมา · ยังไม่มีข้อความ TH/EN ของ 503 ในหน้า login
+- **frontend:** refresh ที่ได้ 5xx ไม่ล้าง cookie อยู่แล้ว (erp-frontend #153) · ถ้าเปิดหน้าใหม่ตอน access token หมดอายุ จะถูกพาไปหน้า login แต่ session เดิมใช้ต่อได้เมื่อ iam กลับมา · ข้อความ TH/EN ของ 5xx ในหน้า login อยู่ใน erp-frontend #157
 - **บทเรียน:** อย่าใช้ค่าว่างเป็นค่าสำรองของ `sendWithContext` ถ้าค่าว่างเป็นคำตอบที่ถูกต้องได้
 
 ### 2026-12-26 · finance ตอบช้าแล้วใบรับคืน/การแก้บิล POS ไม่ถูกย้อนทิ้งอีก (#168, `fix/pos-finance-timeout-replay` จาก main `6cd911e5`) — 🟡 **`pnpm verify` finance-bc ผ่านบน local ครบ 6 ขั้น · sales-bc แดง 1 smoke ที่แก้แล้วบน main (`pos-credit-note-print-details`) · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
