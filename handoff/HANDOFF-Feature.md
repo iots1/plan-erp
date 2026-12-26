@@ -217,7 +217,14 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-12-26 · ความปลอดภัยของ login/refresh และถอด route ทดสอบ (#153 · #156 · #158, `fix/auth-iam-hardening`) — 🟡 **`pnpm verify` auth · iam ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
+### 2026-12-26 · การล็อก login ใช้กติกาเดียวกับทุก username (#164, `fix/auth-lockout-uniform`) — 🟡 **`pnpm verify` auth · iam ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
+
+- **กติกาเดิม ใช้ครบทุก username:** ผิด 5 ครั้งต่อแหล่ง หรือ 100 ครั้งรวมทุกแหล่ง ล็อก 30 นาที ไม่ว่ามีบัญชีหรือไม่ · นับจาก `login_histories.username` แทน `user_id`
+- **ผู้ใช้ที่ถูกล็อกยังรู้ตัว:** คำตอบ 403 เดิมไม่เปลี่ยน frontend จึงไม่ต้องแก้ · เพดาน 30 ครั้งต่อแหล่ง (429) เหมือนเดิม
+- **ผู้ดูแล:** `security_logs` ระบุ username ที่ถูกล็อก · `user_id` เป็น null เมื่อไม่มีบัญชี · แถวใน `blocked_users` ของ username แบบนี้ใช้ UUIDv8 ที่คำนวณจาก username จึงไม่ตรงกับผู้ใช้คนใด
+- **บทเรียน:** ทำคำตอบแรกให้เหมือนกันยังไม่พอ ต้องเทียบทุกครั้งที่ลองจนเลยจุดล็อก
+
+### 2026-12-26 · ความปลอดภัยของ login/refresh และถอด route ทดสอบ (#153 · #156 · #158, `fix/auth-iam-hardening`) — 🟢 **PR #163 merge แล้ว 2026-12-26 · `pnpm verify` auth · iam ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
 
 - **#153:** refresh token หนึ่งใบแลกได้ครั้งเดียวแม้คำขอมาพร้อมกัน — `AuthService` เพิกถอนใบเดิมด้วย UPDATE แบบมีเงื่อนไขในทรานแซกชันเดียวกับการออกใบใหม่ · ตรวจ iam และเซ็น token ก่อนเพิกถอน iam ล่มชั่วคราวจึงไม่ทำให้ผู้ใช้หลุด
 - **หน้า admin:** แท็บที่ refresh ไม่ทันใช้ session ที่อีกแท็บเพิ่งได้ ไม่เด้งออก · frontend ต้องทำแบบเดียวกัน
