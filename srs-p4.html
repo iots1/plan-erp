@@ -742,6 +742,7 @@ sequenceDiagram
     Note over MGR,DB: M1 · อนุมัติ — implement แล้ว
     MGR->>SUP: POST /purchase-orders/{id}/approve
     SUP->>DB: FOR UPDATE header + ตรวจ transition DRAFT → APPROVED
+    Note over SUP,DB: document_date เกินวันนี้ (ปฏิทินไทย) → 400 (#167)<br/>เพราะหลังอนุมัติแก้วันที่ไม่ได้ · expected_date เป็นวันข้างหน้าได้
     SUP->>DB: UPDATE status, approved_by, approved_at
     SUP-->>MGR: 200 · APPROVED (approve ซ้ำ → 409)
 
