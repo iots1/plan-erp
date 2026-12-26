@@ -223,7 +223,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **ผลวันนี้:** ยังไม่มี route ไหนติด `@UseAccessKey()` จึงไม่มีใครเจออาการนี้ · route แรกที่ใช้ต้องมี smoke ของตัวเอง เพราะ guard นี้มีแค่ unit test
 - **บทเรียน:** `null` จาก `sendWithContext` แปลว่าไม่มีคำตอบ ห้ามตีความเป็นคำตอบปฏิเสธ (เรื่องเดียวกับ #166)
 
-### 2026-12-26 · อัปเดต Fastify / Nest ที่มีช่องโหว่ระดับ high (#155, `chore/deps-fastify-nest`) — 🟡 **ยังไม่ merge · `pnpm verify` ครบ 6 ขั้นผ่านบน local ทั้ง 8 BC บนฐาน main `4318e4d9` (2026-12-27) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · lockfile เปลี่ยน = redeploy + migrate ทุก BC**
+### 2026-12-26 · อัปเดต Fastify / Nest ที่มีช่องโหว่ระดับ high (#155, `chore/deps-fastify-nest`) — ✅ **merge และ deploy แล้ว 2026-12-27 (PR #184) · `pnpm verify` ครบ 6 ขั้นผ่านบน local ทั้ง 8 BC บนฐาน main `4318e4d9` (2026-12-27) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · lockfile เปลี่ยน = redeploy + migrate ทุก BC**
 
 - **`pnpm audit --prod`:** critical 1 · high 51 · moderate 40 · low 9 → critical 0 · high 8 · moderate 15 · low 0
 - **อัปเดต:** กลุ่ม Nest 11.1.28 → 11.2.15 · `fastify` 5.10.0 → 5.12.10 · `@fastify/static` 9.3.0 → 10.1.12 · `find-my-way` → 9.10.1/9.11.0 · `engine.io` → 6.6.13 · `ws` (socket.io) → 8.23.4 · `cross-spawn` → 7.1.2 · ตัวที่มากับแพ็กเกจอื่นและมีรุ่นแก้ในช่วงเดิม (`fast-uri`, `joi`, `@grpc/grpc-js` ฯลฯ) · ไม่ใช้ override
