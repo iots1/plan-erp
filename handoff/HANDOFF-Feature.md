@@ -217,6 +217,22 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-26 · อัปเดต Fastify / Nest ที่มีช่องโหว่ระดับ high (#155, `chore/deps-fastify-nest`) — 🟡 **ยังไม่ merge · `pnpm verify` ครบ 6 ขั้นผ่านบน local ทั้ง 8 BC บนฐาน main `4318e4d9` (2026-12-27) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · lockfile เปลี่ยน = redeploy + migrate ทุก BC**
+
+- **`pnpm audit --prod`:** critical 1 · high 51 · moderate 40 · low 9 → critical 0 · high 8 · moderate 15 · low 0
+- **อัปเดต:** กลุ่ม Nest 11.1.28 → 11.2.15 · `fastify` 5.10.0 → 5.12.10 · `@fastify/static` 9.3.0 → 10.1.12 · `find-my-way` → 9.10.1/9.11.0 · `engine.io` → 6.6.13 · `ws` (socket.io) → 8.23.4 · `cross-spawn` → 7.1.2 · ตัวที่มากับแพ็กเกจอื่นและมีรุ่นแก้ในช่วงเดิม (`fast-uri`, `joi`, `@grpc/grpc-js` ฯลฯ) · ไม่ใช้ override
+- **`TRUST_PROXY` เป็นตัวเลขไม่ได้แล้ว:** Fastify รุ่นนี้รับตัวเลขแต่ไม่เชื่อ proxy ตัวใดเลย ผู้ใช้ทุกคนจะได้ IP เดียวกัน (ล็อกบัญชีและ rate limit รวมกัน) จึงให้ service **ไม่ยอมเริ่มทำงาน**พร้อมข้อความบอก (`trust-proxy.util.ts`) · ใส่เป็นรายการ IP/CIDR เท่านั้น
+- **broker หลุดระหว่างรอ RPC:** Nest ตอบ `Connection closed` ทันทีแทนที่จะเงียบจน timeout — เพิ่มข้อความนี้ในกลุ่มที่ retry ได้ ไม่งั้นการเรียกข้าม BC จะเลิก retry
+- **ค่าที่เปลี่ยนตาม framework:** body ที่ควรเป็น object แต่ส่ง array มา ตอบ 400 · preflight ของ CORS ถูกตอบก่อน access log จึงไม่มีบรรทัด `OPTIONS` ใน log · ข้อความ RMQ เกิน 16 MiB ถูกปฏิเสธ (ก้อนใหญ่สุดของเราคือไฟล์ 5 MB)
+- **กับดัก Jest:** `@fastify/middie` เรียก `path-to-regexp` 9 ที่เป็น ESM ล้วน Node โหลดได้แต่ Jest ไม่ได้ → `libs/common/test/jest-esm-dependency-transform.js` · ใส่เป็นไฟล์ เพราะ `@nx/jest` สร้าง project graph จาก `['ts-jest', options]` ไม่ได้
+- **smoke ใหม่:** `request-targets.smoke.mjs` (iam) — path ผิดรูปต้องไม่ผ่าน guard และไม่ตอบ 500 · ไฟล์ static ยังมี ETag/304/HEAD
+- **ยอมรับไว้ (ไม่อยู่ในเส้นทางรับ request ของ API):**
+    - `pm2` 7.0.3 (`ws`, `js-yaml`, `semver`, `basic-ftp`) — เป็นตัวคุม process บนเครื่องจริง ต้องอัปเดตพร้อม daemon แยกงาน
+    - `@scalar/nestjs-api-reference` 1.0.15 (`nanoid`, `zod`) — ใช้เฉพาะหน้าเอกสาร และ pin รุ่นไว้
+    - `typeorm` 0.3 (`glob`, `minimatch`) — แก้ได้เมื่อย้ายไป typeorm 1.x · pattern มาจากโค้ดเรา ไม่ได้มาจากผู้ใช้
+    - `@opentelemetry/*` instrumentation (moderate) — ต้องยกทั้งชุด SDK
+- **ยังค้าง:** เครื่องมือ dev (`nx`, `concurrently`, `ts-jest` ฯลฯ) ยังมี critical 3 · high 22 · ไม่ถูก import ตอนรันจริง ควรแยกเป็นงานอัปเดต tooling
+
 ### 2026-12-26 · บรรทัดเอกสารทุกประเภทเรียงตามที่กรอก (#174, `fix/document-line-order`) — 🟡 **`pnpm verify` sales-bc · finance-bc · supplier-bc · inventory-bc ผ่านบน local ครบ 6 ขั้น · migration erp_sales · erp_finance · erp_supplier · erp_inventory (เพิ่มคอลัมน์ + backfill) รันบนฐานข้อมูลร่วมแล้ว 2026-12-26 · ไม่มีสิทธิ์ใหม่ · frontend ไม่ต้องแก้**
 
 - **อาการ:** แก้ใบเสนอราคา ใบสั่งซื้อ หรือใบกำกับแล้วบรรทัดสลับ ทั้งบนจอและตอนพิมพ์ เพราะไม่มีคอลัมน์บอกลำดับ และการแก้เก็บแถวเดิมไว้
