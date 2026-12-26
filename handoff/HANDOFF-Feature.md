@@ -217,6 +217,15 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-26 · บรรทัดเอกสารทุกประเภทเรียงตามที่กรอก (#174, `fix/document-line-order`) — 🟡 **`pnpm verify` sales-bc · finance-bc · supplier-bc · inventory-bc ผ่านบน local ครบ 6 ขั้น · migration erp_sales · erp_finance · erp_supplier · erp_inventory (เพิ่มคอลัมน์ + backfill) รันบนฐานข้อมูลร่วมแล้ว 2026-12-26 · ไม่มีสิทธิ์ใหม่ · frontend ไม่ต้องแก้**
+
+- **อาการ:** แก้ใบเสนอราคา ใบสั่งซื้อ หรือใบกำกับแล้วบรรทัดสลับ ทั้งบนจอและตอนพิมพ์ เพราะไม่มีคอลัมน์บอกลำดับ และการแก้เก็บแถวเดิมไว้
+- **แก้:** `line_no` อยู่ที่ `DocumentLineItemEntity` ตัวเดียว ครบ 13 ตาราง · server ใส่เลขตามลำดับ `items` ที่ส่งมา · `BaseServiceOperations` เรียงให้ทุกทางที่อ่าน จึงไม่ต้องเรียงเองในแต่ละ service
+- **แถวเก่า:** backfill ตามลำดับที่ถูกบันทึก · ใบที่เคยสลับบรรทัดมาก่อนกู้ลำดับเดิมไม่ได้
+- **ช่วงที่โค้ดเก่ายังรันบนฐานเดียวกัน:** แถวที่โค้ดเก่าเขียนได้ `line_no = 0` และอ่านต่อท้ายใบตาม `id`
+- **กับดัก:** service ที่อ่านบรรทัดด้วย `manager.find()` เองไม่ผ่าน base ต้องเรียก `sortDocumentLines()` · ตารางบรรทัดใหม่ต้องใส่ `line_no` ตอนเขียน ไม่อย่างนั้นได้ 0
+- **กติกา:** `api-workflow-guide.html#document-line-order`
+
 ### 2026-12-26 · เอกสารสต็อกและใบสั่งซื้อลงวันที่ล่วงหน้าแล้วยืนยันไม่ได้ (#167, `fix/stock-purchase-future-dates`) — 🟡 **ไม่มี migration · ไม่มีสิทธิ์ใหม่**
 
 - **อาการ:** สต็อกขยับทันทีที่ยืนยัน แต่เอกสารบอกวันที่ยังไม่ถึง และผ่านการล็อกงวดสต็อกได้เสมอ
@@ -263,7 +272,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **สาเหตุ:** query builder กลางโหลด relation ด้วย query แยก ซึ่ง TypeORM ทำ**หลัง** `@AfterLoad` การเรียงบน entity จึงไม่เห็นบรรทัด
 - **แก้:** `PosSalesService.findOneOrQuery()` และ `findPaginated()` เรียงซ้ำหลังโหลดเสร็จ
 - **กับดัก:** อย่าใช้ `@AfterLoad` กับ relation ที่มาจาก `?relations=`
-- **ยังค้าง:** บรรทัดของเอกสารอื่นไม่มีคอลัมน์ลำดับ `?relations=items` จึงไม่รับประกันลำดับ
+- **ต่อยอดแล้ว:** บรรทัดของเอกสารอื่นใช้กติกาเดียวกันใน #174 (รายการข้างบน) และย้ายการเรียงไปไว้ที่ base service
 
 ### 2026-12-26 · การล็อก login ใช้กติกาเดียวกับทุก username (#164, `fix/auth-lockout-uniform`) — 🟡 **`pnpm verify` auth · iam ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
 
