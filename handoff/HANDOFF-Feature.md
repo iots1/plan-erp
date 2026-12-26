@@ -231,7 +231,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **auth:** iam ติดต่อไม่ได้หรือตอบ 5xx ทั้งขั้นดึงผู้ใช้และดึงสิทธิ์ → 503 · ไม่ออก session ไม่ใช้ refresh token ใบเดิม ไม่นับเป็นรหัสผิด · คำตอบ 4xx ของ iam ส่งต่อตามเดิม · ถ้า iam ปิดอยู่ทั้งตัว 503 มาหลังรอราว 30 วินาที
 - **ผู้ใช้ที่ไม่มี role จริง** ยัง login ได้ และได้ session ที่ไม่มีสิทธิ์ตามเดิม
 - **หน้า admin:** refresh ได้ 5xx หรือไม่มีคำตอบ ไม่ล้าง session แล้ว · เฉพาะ 4xx ที่ถือว่า session หมดอายุ
-- **frontend ต้องทำแบบเดียวกัน:** วันนี้ refresh ที่พลาดทุกแบบล้าง cookie ผู้ใช้จึงหลุดทั้งที่ token ยังใช้ได้
+- **frontend:** refresh ที่ได้ 5xx ไม่ล้าง cookie อยู่แล้ว (erp-frontend #153) · ถ้าเปิดหน้าใหม่ตอน access token หมดอายุ จะถูกพาไปหน้า login แต่ session เดิมใช้ต่อได้เมื่อ iam กลับมา · ยังไม่มีข้อความ TH/EN ของ 503 ในหน้า login
 - **บทเรียน:** อย่าใช้ค่าว่างเป็นค่าสำรองของ `sendWithContext` ถ้าค่าว่างเป็นคำตอบที่ถูกต้องได้
 
 ### 2026-12-26 · finance ตอบช้าแล้วใบรับคืน/การแก้บิล POS ไม่ถูกย้อนทิ้งอีก (#168, `fix/pos-finance-timeout-replay` จาก main `6cd911e5`) — 🟡 **`pnpm verify` finance-bc ผ่านบน local ครบ 6 ขั้น · sales-bc แดง 1 smoke ที่แก้แล้วบน main (`pos-credit-note-print-details`) · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
