@@ -217,6 +217,14 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
+### 2026-12-26 · บรรทัดบิล POS เรียงตามที่ขายทุกครั้งที่อ่าน (#172, `fix/pos-sale-line-order`) — 🟡 **ไม่มี migration · ไม่มีสิทธิ์ใหม่**
+
+- **อาการ:** `GET /pos-sales` ที่ขอ `relations=items` คืนบรรทัดสลับได้เป็นบางครั้ง และทำให้ smoke BE-81 แดงบน branch ใดก็ได้
+- **สาเหตุ:** query builder กลางโหลด relation ด้วย query แยก ซึ่ง TypeORM ทำ**หลัง** `@AfterLoad` การเรียงบน entity จึงไม่เห็นบรรทัด
+- **แก้:** `PosSalesService.findOneOrQuery()` และ `findPaginated()` เรียงซ้ำหลังโหลดเสร็จ
+- **กับดัก:** อย่าใช้ `@AfterLoad` กับ relation ที่มาจาก `?relations=`
+- **ยังค้าง:** บรรทัดของเอกสารอื่นไม่มีคอลัมน์ลำดับ `?relations=items` จึงไม่รับประกันลำดับ
+
 ### 2026-12-26 · การล็อก login ใช้กติกาเดียวกับทุก username (#164, `fix/auth-lockout-uniform`) — 🟡 **`pnpm verify` auth · iam ผ่านบน local ครบ 6 ขั้น · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
 
 - **กติกาเดิม ใช้ครบทุก username:** ผิด 5 ครั้งต่อแหล่ง หรือ 100 ครั้งรวมทุกแหล่ง ล็อก 30 นาที ไม่ว่ามีบัญชีหรือไม่ · นับจาก `login_histories.username` แทน `user_id`
