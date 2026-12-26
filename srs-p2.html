@@ -283,7 +283,7 @@
                 <tr><td>name_th · name_en</td><td><span style="color:#15803D">✓</span></td><td>ชื่อประเภทภาษี — unique ที่ name_en (เมื่อระบุ — <span class="mono text-[12px]">NULL</span> ซ้ำกันได้) · <span class="mono text-[12px]">name_en</span> <b>ไม่บังคับ</b> (2026-10-26) · ไม่ส่ง/ส่ง <span class="mono text-[12px]">null</span> = เก็บ <span class="mono text-[12px]">NULL</span></td></tr>
                 <tr><td>vat_treatment</td><td><span style="color:#15803D">✓</span></td><td><span class="mono text-[12px]">standard</span> (7%) | <span class="mono text-[12px]">zero_rated</span> (ส่งออก/เขตปลอดอากร มาตรา 80/1) | <span class="mono text-[12px]">exempt</span> (ยกเว้นตามมาตรา 81)</td></tr>
                 <tr><td>rate</td><td><span style="color:#15803D">✓</span></td><td>อัตราภาษี % (0-100) — เก็บแยกจาก vat_treatment เผื่ออัตรามาตรฐานเปลี่ยนในอนาคต</td></tr>
-                <tr><td>legal_reference</td><td><span style="color:var(--muted)">–</span></td><td>อ้างอิงข้อกฎหมาย เช่น "มาตรา 81(1)(ก)" ไว้ตอบผู้ตรวจสอบบัญชี</td></tr>
+                <tr><td>legal_reference</td><td><span style="color:var(--muted)">–</span></td><td>อ้างอิงข้อกฎหมาย เช่น "มาตรา 81(1)(ก)" ไว้ตอบผู้ตรวจสอบบัญชี · ประเภทยกเว้นที่มีให้ตั้งต้น (BE-75, 2026-12-26): (ก) ผลิตผลเกษตรยังไม่แปรรูป · (ค), (ง) ปุ๋ยและอาหารสัตว์ · (จ) ยาและเคมีภัณฑ์สำหรับพืชหรือสัตว์</td></tr>
                 <tr><td>is_active</td><td><span style="color:var(--muted)">–</span></td><td>เปิดใช้งาน (ค่าเริ่มต้น true)</td></tr>
               </tbody>
             </table>
