@@ -176,6 +176,14 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 
 ## 2 · งานที่ค้าง — เรียงตามที่แนะนำให้ทำ
 
+### 2026-12-27 · อัปเดตเครื่องมือ dev ที่มีช่องโหว่ (`chore/dev-tooling-audit`) — 🟡 **ยังไม่ merge · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · แพ็กเกจที่รันบนเซิร์ฟเวอร์ไม่เปลี่ยน แต่ lockfile เปลี่ยน = redeploy + migrate ทุก BC**
+
+- **`pnpm audit` (รวม dev):** critical 3 · high 30 · moderate 42 → critical 0 · high 8 · moderate 22
+- **อัปเดต:** `nx` และ `@nx/*` 23.0.1 → 23.3.3 · `concurrently` → 9.2.5 · `ts-jest` → 29.4.15 · `browserslist`, `source-map-js` ในช่วงเดิม
+- **override หนึ่งตัว:** `nx>undici` = 7.30.1 ใน `pnpm-workspace.yaml` เพราะ nx 23.3.3 ล็อก 7.29.0 ที่มีช่องโหว่ · ลบออกได้เมื่อย้ายไป nx 24.2.1 ขึ้นไป
+- **กับดัก:** nx 23.3 ที่ AI agent เป็นคนรันจะไม่พิมพ์ข้อความของ task ที่ล้ม ให้แค่ path ของ log (CI และเทอร์มินัลปกติยังพิมพ์ครบ) → `scripts/verify.mjs` ตั้ง `NX_DEFAULT_OUTPUT_STYLE=static` · รัน `nx` เองใน agent ให้ใส่ `--output-style=static`
+- **high ที่เหลือ 8:** มาจาก `pm2` และ `@scalar/nestjs-api-reference` ซึ่งใช้บนเซิร์ฟเวอร์จริง แยกเป็นอีกงาน
+
 ### 📌 ส่งต่อ session — 2026-09-27 → 29 (อ่านอันนี้ก่อน)
 
 **ขึ้น main + deploy + ทดสอบบนโดเมนแล้วทั้งหมด** (erp-api เก่า → ใหม่): `0c48cd1` submit ลูกบนแม่ที่ยกเลิก + ยกเลิก GR ใต้ใบแจ้งหนี้ SUBMITTED ·
@@ -237,7 +245,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
     - `@scalar/nestjs-api-reference` 1.0.15 (`nanoid`, `zod`) — ใช้เฉพาะหน้าเอกสาร และ pin รุ่นไว้
     - `typeorm` 0.3 (`glob`, `minimatch`) — แก้ได้เมื่อย้ายไป typeorm 1.x · pattern มาจากโค้ดเรา ไม่ได้มาจากผู้ใช้
     - `@opentelemetry/*` instrumentation (moderate) — ต้องยกทั้งชุด SDK
-- **ยังค้าง:** เครื่องมือ dev (`nx`, `concurrently`, `ts-jest` ฯลฯ) ยังมี critical 3 · high 22 · ไม่ถูก import ตอนรันจริง ควรแยกเป็นงานอัปเดต tooling
+- **เครื่องมือ dev** (`nx`, `concurrently`, `ts-jest`) แยกไปทำใน `chore/dev-tooling-audit` (2026-12-27)
 
 ### 2026-12-26 · บรรทัดเอกสารทุกประเภทเรียงตามที่กรอก (#174, `fix/document-line-order`) — 🟡 **`pnpm verify` sales-bc · finance-bc · supplier-bc · inventory-bc ผ่านบน local ครบ 6 ขั้น · migration erp_sales · erp_finance · erp_supplier · erp_inventory (เพิ่มคอลัมน์ + backfill) รันบนฐานข้อมูลร่วมแล้ว 2026-12-26 · ไม่มีสิทธิ์ใหม่ · frontend ไม่ต้องแก้**
 
