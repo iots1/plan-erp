@@ -176,7 +176,12 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 
 ## 2 · งานที่ค้าง — เรียงตามที่แนะนำให้ทำ
 
-### 2026-12-27 · อัปเดต pm2 และ Scalar (`chore/deps-scalar-pm2`) — 🟡 **ยังไม่ merge · pm2 บนเซิร์ฟเวอร์อัปเดตแล้ว 2026-12-27 · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · lockfile เปลี่ยน = redeploy + migrate ทุก BC**
+### 2026-12-27 · ปิดโฆษณาและปุ่มของ Scalar ในหน้าเอกสาร API (`fix/api-docs-promo`) — 🟡 **ยังไม่ merge · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · แก้ `libs/common` = redeploy ทุก BC**
+
+- **อาการ:** เปิด `/api-docs` ผ่าน localhost แล้วมีป๊อปอัปโฆษณาบังหน้า และมีปุ่ม Share · Generate SDK · Ask AI (มาจาก bundle บน CDN ที่เป็นรุ่นล่าสุดเสมอ จึงโผล่มาเองโดยเราไม่ได้อัปเดต)
+- **แก้:** `showDeveloperTools: 'never'` และ `agent: { disabled: true }` ใน `setupApiDocs()` (`bootstrap.util.ts`) · smoke `security-headers` ตรวจว่าค่านี้ยังอยู่
+
+### 2026-12-27 · อัปเดต pm2 และ Scalar (`chore/deps-scalar-pm2`) — ✅ **merge และ deploy แล้ว 2026-12-27 (PR #186) · pm2 บนเซิร์ฟเวอร์อัปเดตแล้ว 2026-12-27 · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · lockfile เปลี่ยน = redeploy + migrate ทุก BC**
 
 - **`pnpm audit`:** high 8 → 0 · critical 0 · moderate 20 (เฉพาะ production 13)
 - **Scalar:** `@scalar/nestjs-api-reference` 1.0.15 → 1.2.51 (ยัง pin รุ่น) · โค้ดเราไม่ต้องแก้ · หน้า `/api-docs` โหลด bundle แบบ ES module จาก CDN เดิม จึงต้องใช้เบราว์เซอร์ที่ต่ออินเทอร์เน็ตได้เหมือนเดิม
