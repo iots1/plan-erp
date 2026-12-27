@@ -176,13 +176,23 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 
 ## 2 · งานที่ค้าง — เรียงตามที่แนะนำให้ทำ
 
-### 2026-12-27 · อัปเดตเครื่องมือ dev ที่มีช่องโหว่ (`chore/dev-tooling-audit`) — 🟡 **ยังไม่ merge · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · แพ็กเกจที่รันบนเซิร์ฟเวอร์ไม่เปลี่ยน แต่ lockfile เปลี่ยน = redeploy + migrate ทุก BC**
+### 2026-12-27 · อัปเดต pm2 และ Scalar (`chore/deps-scalar-pm2`) — 🟡 **ยังไม่ merge · pm2 บนเซิร์ฟเวอร์อัปเดตแล้ว 2026-12-27 · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · lockfile เปลี่ยน = redeploy + migrate ทุก BC**
+
+- **`pnpm audit`:** high 8 → 0 · critical 0 · moderate 20 (เฉพาะ production 13)
+- **Scalar:** `@scalar/nestjs-api-reference` 1.0.15 → 1.2.51 (ยัง pin รุ่น) · โค้ดเราไม่ต้องแก้ · หน้า `/api-docs` โหลด bundle แบบ ES module จาก CDN เดิม จึงต้องใช้เบราว์เซอร์ที่ต่ออินเทอร์เน็ตได้เหมือนเดิม
+- **pm2:** 7.0.3 → 7.1.4 ทั้งใน `package.json` และตัว global บนเซิร์ฟเวอร์ (daemon ใช้ตัว global ไม่ใช่ตัวใน repo ดังนั้น deploy ไม่ได้อัปเดตให้)
+- **systemd `pm2-root`:** เดิมผูก path ของรุ่น 7.0.3 ใน pnpm store ถ้าลบรุ่นนั้นออก หลัง reboot service จะไม่กลับมา → เปลี่ยนเป็น `/root/.local/share/pnpm/bin/pm2` ซึ่งไม่ผูกกับรุ่น · รัน `pm2 startup` ใหม่เมื่อไร path จะกลับไปผูกรุ่นอีก · ยังไม่ได้ทดสอบด้วยการ reboot จริง
+- **วิธีที่ใช้:** จับ lock ของ deploy (`/tmp/ovh-dev-pm2-deploy.lock`) → `pm2 save` + สำรอง dump และ unit → `pnpm add -g pm2@7.1.4` → `pm2 update` → เช็ก `/health/ready` ครบ 8 BC → `pm2 save` · รอบนี้ `pm2 update` ไม่ค้างเหมือนตอนสลับ Node (2026-10-26) แต่ให้เตรียม dump สำรองไว้เสมอ
+- **กับดัก:** ถ้ายืม environment ของ daemon เดิมมารัน `pm2` ต้องตัด `NODE_CHANNEL_FD` ออก
+- **ลบออกจาก pm2:** `system-admin-bc` ของอีกระบบ ซึ่งล้มวนซ้ำกว่า 200,000 ครั้งเพราะต่อฐานข้อมูลไม่ได้ (โค้ดบนเครื่องยังอยู่)
+
+### 2026-12-27 · อัปเดตเครื่องมือ dev ที่มีช่องโหว่ (`chore/dev-tooling-audit`) — ✅ **merge และ deploy แล้ว 2026-12-27 (PR #185) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · แพ็กเกจที่รันบนเซิร์ฟเวอร์ไม่เปลี่ยน แต่ lockfile เปลี่ยน = redeploy + migrate ทุก BC**
 
 - **`pnpm audit` (รวม dev):** critical 3 · high 30 · moderate 42 → critical 0 · high 8 · moderate 22
 - **อัปเดต:** `nx` และ `@nx/*` 23.0.1 → 23.3.3 · `concurrently` → 9.2.5 · `ts-jest` → 29.4.15 · `browserslist`, `source-map-js` ในช่วงเดิม
 - **override หนึ่งตัว:** `nx>undici` = 7.30.1 ใน `pnpm-workspace.yaml` เพราะ nx 23.3.3 ล็อก 7.29.0 ที่มีช่องโหว่ · ลบออกได้เมื่อย้ายไป nx 24.2.1 ขึ้นไป
 - **กับดัก:** nx 23.3 ที่ AI agent เป็นคนรันจะไม่พิมพ์ข้อความของ task ที่ล้ม ให้แค่ path ของ log (CI และเทอร์มินัลปกติยังพิมพ์ครบ) → `scripts/verify.mjs` ตั้ง `NX_DEFAULT_OUTPUT_STYLE=static` · รัน `nx` เองใน agent ให้ใส่ `--output-style=static`
-- **high ที่เหลือ 8:** มาจาก `pm2` และ `@scalar/nestjs-api-reference` ซึ่งใช้บนเซิร์ฟเวอร์จริง แยกเป็นอีกงาน
+- **high ที่เหลือ 8:** มาจาก `pm2` และ `@scalar/nestjs-api-reference` แก้ใน `chore/deps-scalar-pm2`
 
 ### 📌 ส่งต่อ session — 2026-09-27 → 29 (อ่านอันนี้ก่อน)
 

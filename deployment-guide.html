@@ -1430,6 +1430,13 @@ systemctl is-enabled pm2-root</pre>
             <span class="mono text-[12px]">dump.pm2</span> — <b>ไม่ใช่</b> จาก
             <span class="mono text-[12px]">ecosystem.config.js</span> ของ repo ไหนเลย
           </p>
+          <p class="text-sm mt-3" style="color:var(--ink-soft)">
+            <b>หลังอัปเดต pm2 ให้ดู <span class="mono text-[12px]">ExecStart</span></b> —
+            <span class="mono text-[12px]">pm2 startup</span> เขียน path ของรุ่นที่ใช้ตอนนั้นลงใน unit ถ้ารุ่นนั้นถูกลบ
+            หลัง reboot จะไม่มี process ไหนกลับมา ให้แก้เป็น path กลางของ pnpm
+            (<span class="mono text-[12px]">/root/.local/share/pnpm/bin/pm2</span>) แล้วรัน
+            <span class="mono text-[12px]">systemctl daemon-reload</span>
+          </p>
         </div>
 
         <div class="rulebox mt-2 mb-8">
