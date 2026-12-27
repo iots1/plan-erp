@@ -176,6 +176,14 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 
 ## 2 · งานที่ค้าง — เรียงตามที่แนะนำให้ทำ
 
+### 2026-12-27 · แก้ประเภทภาษีของใบเสร็จธรรมดาเก่า 6 ใบ (BE-89, `fix/be-89-old-plain-receipts` จาก main `7f5e8b24`) — 🟡 **data migration 2 ตัว · ไม่มี schema เปลี่ยน · ไม่มีสิทธิ์ใหม่ · สถานะ deploy เติมหลัง merge**
+
+- ใบเสร็จธรรมดาที่ออกก่อน BE-89 เก็บทุกบรรทัดเป็น `standard` · 6 ใบมีของยกเว้นภาษี: RCPT-2026-00002, 00003, 00004, 00061, 00074, 00077
+- erp_finance `ExemptLinesOnOldPlainReceipts` แก้ `receipt_items.vat_treatment` · erp_sales `ExemptLinesOnOldPlainReceiptSales` แก้ `pos_sale_items.vat_treatment` แล้วรวม `pos_sales.total_standard_vat_price` / `total_exempt_vat_price` ใหม่จากบรรทัด
+- ยอดเงินของใบ, `vat_amount` และ ภ.พ.30 ไม่เปลี่ยน · ยอดสุทธิที่ย้ายจากฝั่งเสียภาษีไปไม่เสียภาษีในรายงานขายคือ 1,170 (พ.ย. 35 · ธ.ค. 1,135)
+- ระบุเลขใบและ SKU ตรงตัว ฐานที่ไม่มีใบเหล่านี้ไม่ถูกแตะ · รันซ้ำไม่มีผล · มี `down()`
+- งานต่อที่เปิดใบไว้ (hand-off `pos-2026-11`): BE-97 กันใบเสร็จธรรมดากับของเสีย VAT · BE-98 ใบเต็มรูปที่ออกแทนใบย่อใช้วันที่ใบเดิม
+
 ### 2026-12-27 · ปิดโฆษณาและปุ่มของ Scalar ในหน้าเอกสาร API (`fix/api-docs-promo`) — 🟡 **ยังไม่ merge · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · แก้ `libs/common` = redeploy ทุก BC**
 
 - **อาการ:** เปิด `/api-docs` ผ่าน localhost แล้วมีป๊อปอัปโฆษณาบังหน้า และมีปุ่ม Share · Generate SDK · Ask AI (มาจาก bundle บน CDN ที่เป็นรุ่นล่าสุดเสมอ จึงโผล่มาเองโดยเราไม่ได้อัปเดต)
@@ -240,7 +248,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 4. ~~`api-workflow-guide.html` ยังไม่บอกเรื่อง COGS ผูกกับรายการใบส่งของ~~ ✅ 2026-09-27 กล่อง `#cogs-per-delivery-line` ใต้ B3
 5. เลข SKU ที่ smoke/curl ใช้ไป: `product_sku_counters` ต้อง reset ก่อน go-live (วิธีอยู่ในรายการ "SKU ไม่บังคับกรอก")
 
-### 2026-12-26 · พรีวิวใบพิมพ์ของแม่แบบจากระบบอื่นไม่มีช่องว่าง + ตรวจ 503 ตอนยิงพร้อมกัน (BE-77, `fix/be-77-print-preview-gaps`) — 🟡 **ไม่มี migration · ไม่มีสิทธิ์ใหม่ · frontend ไม่ต้องแก้**
+### 2026-12-26 · พรีวิวใบพิมพ์ของแม่แบบจากระบบอื่นไม่มีช่องว่าง + ตรวจ 503 ตอนยิงพร้อมกัน (BE-77, `fix/be-77-print-preview-gaps`) — 🟡 **merge + deploy แล้ว 2026-12-27 10:55 (erp-api #187 · plan-erp #108 · `bddfde42`) · ทดสอบซ้ำบนจอผ่าน 2026-12-27 · ค้าง: สาเหตุ 503 ยังไม่ยืนยัน · ข้อมูลตัวอย่างของแม่แบบ `PAYMENT_RECEIPT` แทนด้วยข้อมูลสมมติแล้ว 2026-12-27 เหลือสำเนาเดิมในประวัติเวอร์ชัน · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · frontend ไม่ต้องแก้**
 
 - **อาการ 1:** พรีวิวประเภท `invoice` (แม่แบบ `PAYMENT_RECEIPT`) ว่างทั้งลูกค้า เลขที่ รายการ และยอดรวม เพราะแม่แบบมาจากระบบ POS อื่นและใช้ชื่อฟิลด์ของตัวเอง ข้อมูลตัวอย่างในโค้ดจึงไม่ตรง
 - **แก้ 1:** ประเภทและแม่แบบที่โค้ดไม่รู้จัก ใช้ `print_templates.mock_data` ทับข้อมูลตัวอย่างทั่วไป · ประเภทที่รู้จักไม่เปลี่ยน · แม่แบบนี้ไม่มีใน local จึงต้องดูบน env หลัง deploy ว่า `mock_data` กรอกครบ
@@ -404,7 +412,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **ยังค้าง:** บังคับ header, เปิดใช้กับ endpoint อื่น, แยกคิวพิมพ์, event ที่ล้มแล้วหาย (§6.6) · smoke อย่างน้อย 3 ชุด
   (BE-43 สองชุด, submit guard) ลบสินค้าชั่วคราวแต่ทิ้งใบเสนอราคา APPROVED ไว้ ชุดอื่นที่หยิบใบล่าสุดจึงแดงได้
 
-### 2026-12-26 · ประเภทภาษียกเว้นอ้างมาตราถูกข้อ และเพิ่มยา/เคมีภัณฑ์พืชสัตว์ (BE-75, `fix/be-75-tax-category-legal-reference` จาก main `4318e4d9`) — 🟡 **`pnpm verify inventory-bc` ผ่านบน local ครบ 6 ขั้น · data migration erp_inventory `FixExemptTaxCategoryLegalReferences` · ยังไม่ commit/deploy**
+### 2026-12-26 · ประเภทภาษียกเว้นอ้างมาตราถูกข้อ และเพิ่มยา/เคมีภัณฑ์พืชสัตว์ (BE-75, `fix/be-75-tax-category-legal-reference` จาก main `4318e4d9`) — ✅ **merge + deploy แล้ว 2026-12-26 22:58 (erp-api #183 · plan-erp #107 · `b119e29e`) · ทดสอบซ้ำบนจอผ่าน 2026-12-27 · data migration erp_inventory `FixExemptTaxCategoryLegalReferences`**
 
 ที่มา: hand-off `pos-2026-11/BE-75` (พบใน MAN-03)
 
@@ -412,7 +420,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - เพิ่ม "ยกเว้นภาษี — ยาและเคมีภัณฑ์สำหรับพืชหรือสัตว์" `81(1)(จ)` (migration + seed)
 - ไม่เปลี่ยนประเภทภาษีของสินค้าตัวไหน: ตัวไหนยกเว้นให้ร้านกับนักบัญชีตัดสิน และยังไม่มีเครื่องมือตั้งทีละหลายตัว
 
-### 2026-12-25 · เลขผู้เสียภาษีผิดรูปแบบของผู้ขายและลูกค้าถูกปฏิเสธที่ API (BE-74, `fix/be-74-party-tax-id` จาก main `e0d4f5fd`) — 🟡 **`pnpm verify` supplier-bc · sales-bc · finance-bc · inventory-bc ผ่านบน local ครบ 6 ขั้น (2026-12-25) · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
+### 2026-12-25 · เลขผู้เสียภาษีผิดรูปแบบของผู้ขายและลูกค้าถูกปฏิเสธที่ API (BE-74, `fix/be-74-party-tax-id` จาก main `e0d4f5fd`) — ✅ **merge + deploy แล้ว 2026-12-25 12:10 (erp-api #148 · plan-erp #106 · `8c1baca2`) · ทดสอบซ้ำผ่าน 2026-12-27 (ยิง API · ไม่ได้ลองแก้ไขรายเดิม) · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
 
 ที่มา: hand-off `pos-2026-11/BE-74` (พบใน MAN-02) · คู่กับ FE-82
 
@@ -477,7 +485,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - กติกา: `srs-p5.html#be92-cancel-credited-return` · payload: `api-workflow-guide.html#be92-cancel-return`
 - smoke ใหม่: `inventory-bc/test/smoke/purchase-return-cancel-credited.smoke.mjs`
 
-### 2026-12-24 · ส่งคืนผู้ขายแล้วใบสั่งซื้อยังปิดอยู่ ค้างรับไม่เพิ่ม (BE-76, `fix/be-76-po-stays-closed-after-return` จาก main `8fb6680b`) — 🟡 **`pnpm verify` supplier-bc · inventory-bc ผ่านบน local ครบ 6 ขั้น (2026-12-24) · migration comment `purchase_order_items` (erp_supplier) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · ไม่ต้องแก้โค้ด frontend · ใบเก่ายังไม่แก้ รอผู้ใช้ตัดสิน**
+### 2026-12-24 · ส่งคืนผู้ขายแล้วใบสั่งซื้อยังปิดอยู่ ค้างรับไม่เพิ่ม (BE-76, `fix/be-76-po-stays-closed-after-return` จาก main `8fb6680b`) — 🟡 **merge + deploy แล้ว 2026-12-24 11:32 (erp-api #142 · plan-erp #101 · `fd540d26`) · ทดสอบซ้ำ 2026-12-27 ผ่านส่วนรายงาน ยังไม่ได้ลองคืนของด้วยใบใหม่ · ใบเก่า 2 ใบแก้สถานะแล้ว 2026-12-27 ผ่าน `sync-purchase-order` · migration comment `purchase_order_items` (erp_supplier) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องแก้โค้ด frontend**
 
 ที่มา: hand-off `pos-2026-11/BE-76` (พบใน MAN-04 / MAN-13)
 
@@ -503,7 +511,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - หลัง deploy: ค้นแบบอ่านอย่างเดียวว่ามี `grn_item_id` ที่ลดหนี้รวมเกินจำนวนคืนแล้วไหม
 - ยังไม่แก้ (นอกขอบเขต · จดในใบ BE-91): ยกเลิกใบส่งคืนได้แม้ของนั้นลดหนี้ไปแล้ว · ด่านตามใบตั้งหนี้ลบทศนิยมโดยไม่ปัด
 
-### 2026-12-22 · บิลเปลี่ยนสินค้า: ยอดของภาษีประเภทใดก็ห้ามติดลบ ปฏิเสธก่อนตัดสต็อก (BE-88, `fix/be-88-exchange-tax-group-guard` จาก main `9e42d2c6`) — 🟡 **unit ของไฟล์ที่แก้ผ่าน · `tsc` + eslint ผ่าน · smoke ทั้งชุดของ finance-bc (61) · sales-bc (51) ผ่านบน local 2026-12-22 · ขั้นอื่นของ `pnpm verify` ให้ CI ตรวจ · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · บิลเก่ายังไม่แก้ รอผู้ใช้ตัดสิน**
+### 2026-12-22 · บิลเปลี่ยนสินค้า: ยอดของภาษีประเภทใดก็ห้ามติดลบ ปฏิเสธก่อนตัดสต็อก (BE-88, `fix/be-88-exchange-tax-group-guard` จาก main `9e42d2c6`) — ✅ **merge + deploy แล้ว 2026-12-24 09:42 (erp-api #140 · plan-erp #99 · `a664d455`) · ทดสอบซ้ำผ่าน 2026-12-27 (ยิง API) · ใบเก่า 1 ใบ VAT ถูกแล้ว รอนักบัญชียืนยันว่าคงไว้ได้ · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
 
 ที่มา: hand-off `pos-2026-11/BE-88` (BUGS #55) · คู่กับ FE-108 ที่กันบนจอแล้ว
 
@@ -513,7 +521,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - ไม่กระทบ: บรรทัดที่อ้างบิลเดิมบนใบย่อ (ออกใบลดหนี้แยก) · ใบเสร็จรับเงินธรรมดา · ตอนพักบิล
 - smoke ที่เพิ่มข้อ: `sales-bc/…/pos-exchange-credit-note` (ขายทันที + ปิดบิลพัก · ไม่มี movement) · `finance-bc/…/counter-sale-return-lines` (ไม่มีใบเสร็จเกิด)
 
-### 2026-12-22 · ใบเสร็จรับเงินธรรมดาเก็บประเภทภาษีจริงของสินค้า รายงานขายแบ่งเสีย/ไม่เสียภาษีถูก (BE-89, `fix/be-89-receipt-tax-treatment` จาก main `ef9b23e0`) — 🟡 **`pnpm verify` finance-bc · sales-bc ผ่านบน local ครบ 6 ขั้น (2026-12-22) · migration comment `receipt_items.vat_treatment` (erp_finance) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · ไม่ต้องแก้โค้ด frontend · บิลเก่ายังไม่แก้ รอผู้ใช้ตัดสิน**
+### 2026-12-22 · ใบเสร็จรับเงินธรรมดาเก็บประเภทภาษีจริงของสินค้า รายงานขายแบ่งเสีย/ไม่เสียภาษีถูก (BE-89, `fix/be-89-receipt-tax-treatment` จาก main `ef9b23e0`) — ✅ **merge + deploy แล้ว 2026-12-22 16:13 (erp-api #138 · plan-erp #97 · `9e42d2c6`) · ทดสอบซ้ำบนจอผ่าน 2026-12-27 · ใบเก่า 6 ใบมี migration แล้ว ยังไม่ merge · migration comment `receipt_items.vat_treatment` (erp_finance) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ · ไม่ต้องแก้โค้ด frontend**
 
 ที่มา: hand-off `pos-2026-11/BE-89` (BUGS #33) · ผู้ใช้ตัดสิน 2026-12-22 ให้แบ่งตามประเภทภาษีของสินค้า ไม่เพิ่มช่อง "ไม่ออกใบกำกับ"
 
@@ -569,7 +577,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **กับดัก:** อ่าน `pos_sale_items` โดยไม่สั่ง `ORDER BY` ได้ลำดับตาม heap — แถวที่ถูก UPDATE (รับคืน) ย้ายไปท้าย · `created_at` ใช้เรียงไม่ได้เพราะทุกบรรทัดของบิลเท่ากัน
 - **ข้อจำกัด:** บิลที่รับคืนไปแล้วก่อน deploy (เช่น POS-2026-00889) ยังเรียงสลับ — ทดสอบซ้ำบนจอให้ใช้บิลใหม่
 
-### 2026-12-15 · ใบพิมพ์: ใบที่จ่ายครบไม่มีวันครบกำหนด · จำนวนเงิน A4 ฐานเดียวกับราคา · ใบลดหนี้สองฐาน (BE-80 ข้อ 2–4, `feat/be-80-print-invoice-details` จาก main `e602aac6`) — 🟡 **`pnpm verify` finance · sales · report ครบ 6 ขั้นใน worktree (พอร์ต 32xx) · smoke ใหม่ 2 ไฟล์ผ่าน · เปิด PDF ดูแล้ว (เต็มรูปจ่ายเงินสดครบ + ใบลดหนี้ POS) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ต้องอัปโหลดแม่แบบ A4 3 ไฟล์หลัง deploy · rebase บน main `9e42d2c6` 2026-12-22**
+### 2026-12-15 · ใบพิมพ์: ใบที่จ่ายครบไม่มีวันครบกำหนด · จำนวนเงิน A4 ฐานเดียวกับราคา · ใบลดหนี้สองฐาน (BE-80 ข้อ 2–4, `feat/be-80-print-invoice-details` จาก main `e602aac6`) — ✅ **merge + deploy แล้ว 2026-12-24 09:37 (erp-api #139 · plan-erp #98 · `960c39d8`) · อัปโหลดแม่แบบ A4 3 ไฟล์แล้ว 2026-12-25 11:14 (BE-96) · ทดสอบซ้ำบนจอผ่าน 2026-12-27 · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
 
 ที่มา: hand-off `pos-2026-11/BE-80` (MAN-07) · ข้อ 1 ย้ายไป BE-82 แล้ว · มติผู้ใช้ 2026-12-15: ข้อ 3 ฐานเดียวกับราคา + หัวคอลัมน์บอกฐาน ·
 ข้อ 4 แสดงมูลค่าเดิม/ที่ถูกต้องทั้งสองฐาน + ช่องส่วนลดใบลดหนี้ POS แสดงยอดที่ปันมา
@@ -625,7 +633,7 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 - **หน้าจอแบบ ribbon (U1, iam เท่านั้น) · PR #143 → `3e2a1952` (2026-12-24) ✅:** deploy run สำเร็จ · iam ตอบ version `3e2a1952` (report-bc/auth ไม่ถูก deploy ใหม่ — ไม่มีไฟล์ของมันเปลี่ยน) · หน้า print-templates/new ตอบ 200 และมี ribbon ครบ 8 แท็บ · bundle และ `layout.css` ที่เสิร์ฟมีโค้ดใหม่ · `GET /print-templates` ไม่มี token **401** ตามเดิม · ไม่มี migration/สิทธิ์ใหม่ · ยังไม่ได้ลองออกแบบผ่านโดเมน (ต้อง login) — smoke บน local ครอบด้วยเมาส์จริง · ต่อ: U2/U3 ใน handoff ของฟีเจอร์ §9 "UX"
 - **⏸ P5 ค้างไว้ (2026-12-15):** ย้ายเทมเพลตเดิมเป็น design, ทำสำเนา/นำเข้า-ส่งออก, คู่มือผู้ใช้ — ยังไม่เริ่ม รอเจ้าของงานสั่ง · รายการที่ค้างทั้งหมดอยู่ใน `features/HANDOFF-Print-Template-Visual-Designer.md` §9 "P5"
 
-### 2026-12-13 · พรีวิวใบพิมพ์ด้วยค่าตั้งที่ยังไม่บันทึก (BE-77, `feat/be-77-print-settings-preview` จาก main `13abf4e7`) — 🟡 **`pnpm verify report-bc` ครบ 6 ขั้นบน local (smoke ใหม่ `print-settings-preview`) · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · เปิด PR แล้ว · สถานะ deploy เติมหลัง merge**
+### 2026-12-13 · พรีวิวใบพิมพ์ด้วยค่าตั้งที่ยังไม่บันทึก (BE-77, `feat/be-77-print-settings-preview` จาก main `13abf4e7`) — ✅ **merge + deploy แล้ว 2026-12-13 17:25 (erp-api #120 · plan-erp #89) · งานต่อยอดอยู่ที่หัวข้อ 2026-12-26 (BE-77) · ไม่มี migration · ไม่มีสิทธิ์ใหม่**
 
 ที่มา: hand-off `pos-2026-11/BE-77` (คู่ FE-94) — ผู้ใช้ตั้งขนาดตัวหนังสือผิดแถวเพราะไม่เห็นว่ากำลังแก้ใบไหน
 
