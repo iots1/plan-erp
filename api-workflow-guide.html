@@ -2833,7 +2833,8 @@ sequenceDiagram
             ช่องใหม่ <span class="mono text-[12px]">line_amount_heading</span> ("จำนวนเงิน (รวม VAT)" / "(ก่อน VAT)" / "จำนวนเงิน") · แม่แบบ A4 ใช้ <span class="mono text-[12px]">items[].priced_line_total</span> แทน <span class="mono text-[12px]">items[].line_total</span> ในคอลัมน์จำนวนเงิน (<span class="mono text-[12px]">line_total</span> ยังส่งค่าเดิม) ·
             ใบลดหนี้/เพิ่มหนี้เพิ่ม <span class="mono text-[12px]">original_net_amount</span> และ <span class="mono text-[12px]">corrected_net_amount</span> (ก่อนภาษี) คู่กับ <span class="mono text-[12px]">original_total</span> / <span class="mono text-[12px]">corrected_total</span> (รวมภาษี) ·
             ใบลดหนี้ POS: <span class="mono text-[12px]">items[].discount</span> เป็นยอดส่วนลดที่บรรทัดได้ (เดิมว่างเสมอ) และมี <span class="mono text-[12px]">items[].priced_line_total</span> ·
-            <b>ต้องอัปโหลดแม่แบบ A4 สามไฟล์หลัง deploy</b> — กติกาเต็ม: <a href="srs-p5.html#p5-print-invoice-details" style="color:var(--blueprint);text-decoration:underline">srs-p5 BE-80</a>
+            <b>ต้องอัปโหลดแม่แบบ A4 สามไฟล์หลัง deploy</b> — กติกาเต็ม: <a href="srs-p5.html#p5-print-invoice-details" style="color:var(--blueprint);text-decoration:underline">srs-p5 BE-80</a> ·
+            สลิปใบลดหนี้ (<span class="mono text-[12px]">format: slip</span>) พิมพ์มูลค่าเดิม มูลค่าที่ถูกต้อง และผลต่าง<b>ก่อนภาษี</b>ทั้งสามช่อง (BE-104 · 2026-12-29) request และ params ไม่เปลี่ยน ต้องอัปโหลด <span class="mono text-[12px]">pos-credit-note-slip.html</span> หลัง deploy
           </p>
         </div>
         <div class="rulebox mb-4" id="print-revision-label">

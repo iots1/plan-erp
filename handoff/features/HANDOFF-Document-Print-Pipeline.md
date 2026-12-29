@@ -325,6 +325,10 @@ export class CompanyBranch extends BaseEntity {
   `sumExchangeCreditTotalAgainst` → `sumExchangeCreditAgainst` คืนทั้งสองฐาน · ช่องส่วนลดของใบลดหนี้ POS =
   `qty × unit_price − ยอดบรรทัด` (เดิม hardcode `''`)
 - `line_total` ของทุก mapper ยังส่งค่าเดิม (สลิป `pos-credit-note-slip.html` ใช้อยู่) — แม่แบบ A4 เท่านั้นที่เปลี่ยนไปใช้คีย์ใหม่
+- **สลิปใบลดหนี้ใช้ฐานก่อนภาษีทุกช่อง (BE-104 · 2026-12-29)** — `pos-credit-note-slip.html` เปลี่ยนจาก `*_total` เป็น
+  `original_net_amount` / `corrected_net_amount` · แก้แม่แบบไฟล์เดียว · แถวเป็น flex ที่ตัดบรรทัดได้ (`.split-row`) เพราะตาราง
+  คอลัมน์ตายตัวล้นที่ 32px เมื่อยอดหลักล้าน · **Chromium ไม่ตัดส่วนที่ล้น แต่ย่อทั้งหน้า** — smoke จับจาก matrix ต้นหน้าของ PDF
+  (`pageScale()` ใน `pos-credit-note-print.smoke.mjs`) ค่า `Tf` ไม่เปลี่ยนจึงใช้จับไม่ได้
 - **ลำดับ deploy:** โค้ดก่อน แล้วค่อยอัปโหลดแม่แบบ A4 สามไฟล์ (แม่แบบใหม่ + mapper เก่า = หัวคอลัมน์ว่าง
   และใบลดหนี้ช่องก่อนภาษีว่าง) · หัว "จำนวนเงิน (รวม VAT)" ขึ้นสองบรรทัดในคอลัมน์แคบของ `receipt-tax-invoice.html`
   (อ่านได้ ไม่ล้น)
