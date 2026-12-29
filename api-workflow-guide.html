@@ -1764,10 +1764,23 @@ sequenceDiagram
           <table class="d">
             <thead><tr><th>Method · Endpoint</th><th>สิทธิ์</th><th>ผลที่เกิด</th></tr></thead>
             <tbody>
+              <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/open-receipts?customer_id=…</td><td class="mono text-[11px]">receipt:view</td><td>ใบที่ลูกค้ายังค้าง รายใบ พร้อม <span class="mono">outstanding</span> และ <span class="mono">wht_remaining</span> (BE-99) · <span class="mono">customer_id</span> บังคับ · ไม่แบ่งหน้า · ครบกำหนดเก่าสุดก่อน ไม่มีวันครบกำหนดอยู่ท้าย · รวมกันเท่ากับ <span class="mono">total</span> ของลูกค้าใน <span class="mono">receipt-agings</span> · ยอดทุกช่องเป็น THB · ห้ามคำนวณยอดค้างเองที่หน้าจอ</td></tr>
+              <tr><td class="mono text-[11.5px]">GET /finance-bc/v1/payment-entries</td><td class="mono text-[11px]">payment_entry:view</td><td>รวมเงินของบิล POS ด้วย · เฉพาะรับชำระหนี้: <span class="mono">filter=is_counter_sale||$eq||false</span></td></tr>
               <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/payment-entries</td><td class="mono text-[11px]">payment_entry:create</td><td><b>DRAFT</b> · ยังไม่ถือว่าใบกำกับถูกชำระ · ส่ง header <span class="mono text-[12px]">Idempotency-Key</span> ได้ (ไม่บังคับ) — ส่งซ้ำด้วยค่าเดิมได้ใบเดิม (<a href="srs-p3.html#p3-idempotent-requests">กติกา</a>)</td></tr>
               <tr><td class="mono text-[11.5px]">PATCH /finance-bc/v1/payment-entries/{id}</td><td class="mono text-[11px]">payment_entry:update</td><td>แก้ยอด/ใบที่ตัด (DRAFT เท่านั้น)</td></tr>
               <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/payment-entries/{id}/submit</td><td class="mono text-[11px]">payment_entry:submit</td><td>ออกเลข <span class="mono">PMT-…</span> + <b>ลงบัญชีเงินสด</b> + ตัดหนี้จริง · <span class="mono">payment_date</span> เกินวันนี้ → 400 ก่อนดึงเลข (เช็คลงวันที่ล่วงหน้าเก็บเป็นร่างไว้ก่อน)</td></tr>
-              <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/payment-entries/{id}/cancel</td><td class="mono text-[11px]">payment_entry:cancel</td><td>กลับรายการบัญชี + ปล่อยยอดที่ตัดคืน</td></tr>
+              <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/payment-entries/{id}/cancel</td><td class="mono text-[11px]">payment_entry:cancel</td><td>กลับรายการบัญชี + ปล่อยยอดที่ตัดคืน · เงินของบิล POS ยกเลิกที่นี่ไม่ได้ → 409</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card overflow-hidden mb-5">
+          <table class="d">
+            <thead><tr><th>errors[].code</th><th>HTTP</th><th>เกิดเมื่อ</th><th>meta</th></tr></thead>
+            <tbody>
+              <tr><td class="mono text-[11.5px]">PAYMENT_EXCEEDS_OUTSTANDING</td><td>400</td><td>ตัดเกินยอดค้าง มักเพราะอีกเครื่องรับเงินใบนี้ไปก่อน — โหลดใบค้างใหม่</td><td class="mono text-[11px]">receipt_id, document_number, outstanding</td></tr>
+              <tr><td class="mono text-[11.5px]">RECEIPT_NOT_SETTLEABLE</td><td>400</td><td>ใบถูกยกเลิกไปแล้ว หรือเป็นประเภทที่ไม่ก่อหนี้</td><td class="mono text-[11px]">receipt_id, document_number, document_type, status</td></tr>
+              <tr><td class="mono text-[11.5px]">PAYMENT_CREDIT_IN_USE</td><td>409</td><td>ยกเลิกไม่ได้ เครดิตที่เกิดจากใบนี้ถูกใช้หรือคืนเงินไปแล้ว</td><td class="mono text-[11px]">holders[]</td></tr>
+              <tr><td class="mono text-[11.5px]">PAYMENT_ENTRY_OWNED_BY_POS_SALE</td><td>409</td><td>เป็นเงินของบิล POS — ยกเลิก แก้ หรือรับคืนที่บิลแทน</td><td class="mono text-[11px]">payment_entry_id, payment_number</td></tr>
             </tbody>
           </table>
         </div>
@@ -3624,6 +3637,7 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/fx-revaluations/{id}</td><td class="mono text-[11px]">fx_revaluation:view</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/ledger-entries</td><td class="mono text-[11px]">ledger_entry:view</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/ledger-entries/{id}</td><td class="mono text-[11px]">ledger_entry:view</td></tr>
+              <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/open-receipts</td><td class="mono text-[11px]">receipt:view</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/payment-entries</td><td class="mono text-[11px]">payment_entry:view</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/finance-bc/v1/payment-entries</td><td class="mono text-[11px]">payment_entry:create</td></tr>
               <tr><td class="mono text-[11.5px]">DELETE</td><td class="mono text-[11.5px]">/finance-bc/v1/payment-entries/{id}</td><td class="mono text-[11px]">payment_entry:delete</td></tr>
