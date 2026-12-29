@@ -176,6 +176,14 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 
 ## 2 · งานที่ค้าง — เรียงตามที่แนะนำให้ทำ
 
+### 2026-12-28 · รับชำระหนี้ลูกค้า: ใบค้างรายใบ + แยกเงินของบิล POS (BE-99, `feat/be-99-open-receipts` จาก main `cde26275`) — 🟡 **ยังไม่ merge · migration erp_finance `AddPaymentEntryIsCounterSale` · สิทธิ์หน้าใหม่ `page:view_receivables` · ต้องขึ้นก่อน FE-121**
+
+- `GET /open-receipts?customer_id=` ใช้สูตรยอดค้างเดียวกับตัวกันตัดเกิน (`resolveReceiptSettlements()`) หน้าจอจึงไม่เสนอยอดที่ยืนยันแล้วถูกปฏิเสธ · อ่านจาก primary เพราะหน้าจอโหลดใหม่ทันทีหลังยืนยัน
+- `payment_entries.is_counter_sale` ตั้งที่ facade ของ POS สองจุด (เงินที่รับ และการชำระด้วยใบลดหนี้ของบิลเปลี่ยนสินค้า) · ด่านห้ามยกเลิกอยู่ที่ `cancelByUser()` ไม่ใช่ `cancel()` เพราะการยกเลิกบิล POS เรียก `cancel()` กับแถวเดียวกัน
+- error code ใหม่ 4 ตัวใน `PaymentErrorCode` · HTTP status เดิมไม่เปลี่ยน
+- **ข้อมูลเก่ายังเป็น `false` จนกว่าจะรัน SQL เติมข้อมูล** หลักฐานอยู่คนละฐาน (`erp_sales`) จึงไม่ทำใน migration · ระหว่างนั้นเงินของบิล POS เก่ายังยกเลิกตรง ๆ ได้ และยังปนในรายการรับชำระหนี้
+- หลัง deploy: `permissions:sync` แล้วผู้ดูแลให้สิทธิ์เองใน iam · อย่าให้ `page:view_receivables` กับพนักงานก่อน FE-122 ขึ้น
+
 ### 2026-12-27 · ใบเสร็จรับเงินธรรมดาขายได้เฉพาะสินค้ายกเว้น VAT (BE-97, `feat/be-97-plain-receipt-taxable-guard` จาก main `7f5e8b24`) — 🟡 **migration erp_sales `PosPlainReceiptTaxableSwitch` · ไม่มีสิทธิ์ใหม่ · ⚠️ frontend ต้องขึ้นก่อนหรือพร้อมกัน (hand-off FE-120)**
 
 - ใบเสร็จธรรมดาไม่คิด VAT และไม่เข้า ภ.พ.30 การขายสินค้าเสีย VAT บนใบนี้จึงทำให้ภาษีขายหาย · ผู้ใช้ตัดสินให้กันที่ระบบ แทนมติ BE-36
