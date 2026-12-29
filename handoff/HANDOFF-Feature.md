@@ -176,12 +176,20 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 
 ## 2 · งานที่ค้าง — เรียงตามที่แนะนำให้ทำ
 
-### 2026-12-29 · สินค้ายกเว้น VAT บนใบเสร็จธรรมดาเข้า ภ.พ.30 (BE-106 ส่วนที่ 1, `fix/be-106-exempt-sales-in-vat-return` จาก main `43977e72`) — 🟡 **ยังไม่ merge · migration erp_finance 2 ตัว (คอลัมน์ `customer_refunds.exempt_vat_price` + เติมยอดเดือนที่ยังไม่ปิด) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องรอ FE**
+### 2026-12-29 · ยกเลิกบิลของเดือนภาษีก่อน: ให้ใช้รับคืน (BE-102, `fix/be-102-void-prior-period` จาก main `8e38b991`) — 🟡 **ยังไม่ merge · migration erp_sales 1 ตัว (`pos_sales.void_started_at`) · สิทธิ์ใหม่ `pos_sale:void_prior_period` (ไม่มี grant migration) · ⚠️ FE-125 ต้องขึ้นก่อนหรือพร้อมกัน**
+
+- `POST /pos-sales/{id}/void` ของใบกำกับเดือนก่อน → 409 `POS_SALE_VOID_PRIOR_PERIOD` ก่อนคืนสต็อก · รายละเอียด `srs-p4.html#p4-pos-void-prior-period`
+- ใบที่ออกผิดใช้ `POST /pos-sales/{id}/void-prior-period` แทนการส่ง flag ใน body: `PermissionGuard` ตรวจสิทธิ์ให้ และ `permissions:sync` เห็นสิทธิ์เองจาก decorator
+- **กับดัก:** บิลเปลี่ยนสินค้าที่หักกลบในใบเดียว (BE-41 ไม่อ้างบิลเดิม) รับคืนทั้งบิลไม่ได้ จึงเว้นจากด่านนี้ ถ้ากันไว้จะไม่มีทางออก
+- **กับดัก:** `void()` คืนสต็อกก่อนแล้วค่อยเรียก finance-bc ถ้าค้างแล้วข้ามเดือน ด่านนี้จะขวางการทำต่อ จึงต้องมี `void_started_at`
+- smoke: `apps/sales-bc/test/smoke/pos-void-prior-period.smoke.mjs`
+
+### 2026-12-29 · สินค้ายกเว้น VAT บนใบเสร็จธรรมดาเข้า ภ.พ.30 (BE-106 ส่วนที่ 1, `fix/be-106-exempt-sales-in-vat-return` จาก main `43977e72`) — 🟡 **merge + deploy แล้ว 2026-12-29 18:29 (erp-api #197) ตรวจบนระบบแล้ว · migration erp_finance 2 ตัว (คอลัมน์ `customer_refunds.exempt_vat_price` + เติมยอดเดือนที่ยังไม่ปิด) · ไม่มีสิทธิ์ใหม่ · ไม่ต้องรอ FE**
 
 - กติกา: `srs-p5.html#p5-exempt-plain-receipt` · เก็บยอดบนใบตอนออก ไม่คำนวณตอนทำรายงาน เดือนที่ยื่นแล้วจึงไม่ขยับและไม่ขึ้น `has_drift`
 - บิลยกเว้นล้วนขายด้วยใบเสร็จธรรมดาได้แม้ปิด `pos_allow_plain_receipt`
 - ⚠️ กับดัก: `RECEIPT` มีสองความหมาย ใบจากหน้าร้านคือการขาย ใบจาก `POST /receipts` คือหลักฐานรับชำระหนี้ นับใบหลังด้วยจะซ้ำ
-- **ส่วนที่ 2 (`feat/be-106-exempt-only-bill-guard` จาก main `8e38b991`) — 🟡 ยังไม่ merge · ⚠️ ห้ามขึ้นก่อน FE-128 · ไม่มี migration**: ใบกำกับที่ทุกบรรทัดเป็นของยกเว้นได้ 422 `POS_TAX_INVOICE_EXEMPT_GOODS_ONLY` ตอนขายและปิดบิลพัก · กติกา `srs-p4.html#p4-pos-plain-receipt`
+- **ส่วนที่ 2 (`feat/be-106-exempt-only-bill-guard` จาก main `8e38b991`) — 🟡 merge + deploy แล้ว 2026-12-29 23:07 (erp-api #199) ตรวจบนระบบแล้ว · ไม่มี migration**: ใบกำกับที่ทุกบรรทัดเป็นของยกเว้นได้ 422 `POS_TAX_INVOICE_EXEMPT_GOODS_ONLY` ตอนขายและปิดบิลพัก · กติกา `srs-p4.html#p4-pos-plain-receipt`
   - ⚠️ กับดัก: บรรทัดรับคืนที่อ้างใบกำกับเดิมต้องใช้บิลชนิดเดียวกับใบเดิม (`DOCUMENT_TYPE_MISMATCH`) จึงยกเว้นจากด่านนี้ ไม่เช่นนั้นเปลี่ยนของยกเว้นกับของยกเว้นจะไม่มีใบชนิดไหนออกได้
   - การปิดบิลพักทุกใบถามประเภทภาษีจาก inventory-bc เพิ่ม โดยหยุดที่สินค้าเสีย VAT ตัวแรก
 
