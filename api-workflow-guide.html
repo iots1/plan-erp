@@ -1770,6 +1770,7 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">PATCH /finance-bc/v1/payment-entries/{id}</td><td class="mono text-[11px]">payment_entry:update</td><td>แก้ยอด/ใบที่ตัด (DRAFT เท่านั้น)</td></tr>
               <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/payment-entries/{id}/submit</td><td class="mono text-[11px]">payment_entry:submit</td><td>ออกเลข <span class="mono">PMT-…</span> + <b>ลงบัญชีเงินสด</b> + ตัดหนี้จริง · <span class="mono">payment_date</span> เกินวันนี้ → 400 ก่อนดึงเลข (เช็คลงวันที่ล่วงหน้าเก็บเป็นร่างไว้ก่อน)</td></tr>
               <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/payment-entries/{id}/cancel</td><td class="mono text-[11px]">payment_entry:cancel</td><td>กลับรายการบัญชี + ปล่อยยอดที่ตัดคืน · เงินของบิล POS ยกเลิกที่นี่ไม่ได้ → 409</td></tr>
+              <tr><td class="mono text-[11.5px]">POST /finance-bc/v1/payment-entries/{id}/print-receipt</td><td class="mono text-[11px]">payment_entry:print</td><td>PDF <b>ใบเสร็จรับเงินให้ลูกค้า</b> (BE-109) · ใบสำคัญรับ/จ่ายเงิน (ภายใน) ยังอยู่ที่ <span class="mono">…/print</span> · body และ response เหมือนกันทั้งสอง endpoint</td></tr>
             </tbody>
           </table>
         </div>
@@ -1781,6 +1782,7 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">RECEIPT_NOT_SETTLEABLE</td><td>400</td><td>ใบถูกยกเลิกไปแล้ว หรือเป็นประเภทที่ไม่ก่อหนี้</td><td class="mono text-[11px]">receipt_id, document_number, document_type, status</td></tr>
               <tr><td class="mono text-[11.5px]">PAYMENT_CREDIT_IN_USE</td><td>409</td><td>ยกเลิกไม่ได้ เครดิตที่เกิดจากใบนี้ถูกใช้หรือคืนเงินไปแล้ว</td><td class="mono text-[11px]">holders[]</td></tr>
               <tr><td class="mono text-[11.5px]">PAYMENT_ENTRY_OWNED_BY_POS_SALE</td><td>409</td><td>เป็นเงินของบิล POS — ยกเลิก แก้ หรือรับคืนที่บิลแทน</td><td class="mono text-[11px]">payment_entry_id, payment_number</td></tr>
+              <tr><td class="mono text-[11.5px]">PAYMENT_RECEIPT_NOT_AVAILABLE</td><td>409</td><td>รายการนี้ไม่มีใบเสร็จให้ลูกค้า · <span class="mono">reason</span>: <span class="mono">NOT_A_RECEIVE</span> จ่ายเงินออก · <span class="mono">COUNTER_SALE</span> เงินของบิล POS · <span class="mono">NO_CUSTOMER</span> ไม่ระบุลูกค้า · <span class="mono">DRAFT</span> ยังไม่ยืนยัน · <span class="mono">CANCELLED_WITHOUT_RECEIPT</span> ยกเลิกไปก่อนมีเลขใบเสร็จ</td><td class="mono text-[11px]">payment_entry_id, payment_number, reason</td></tr>
             </tbody>
           </table>
         </div>
@@ -1802,6 +1804,15 @@ sequenceDiagram
     { <span class="s">"receipt_id"</span>: <span class="s">"eae5…"</span>, <span class="s">"allocated_amount"</span>: <span class="t">360.80</span> }
   ]
 }</pre>
+        </div>
+        <div class="rulebox mb-4" id="customer-payment-receipt">
+          <div class="rc ok mb-1">ใบเสร็จรับเงินให้ลูกค้าตอนรับชำระหนี้ (BE-109 · 2026-12-29)</div>
+          <p class="text-[13.5px]">
+            <b>เลขออกตอน <span class="mono text-[12px]">submit</span></b> — response มี <span class="mono text-[12px]">payment_receipt.document_number</span> (<span class="mono text-[12px]">RCV-2026-00001</span>) มาเลย · อ่านทีหลังด้วย <span class="mono text-[12px]">GET /payment-entries/{id}?relations=payment_receipt</span> หรือใส่ที่ list ก็ได้ ·
+            <span class="mono text-[12px]">payment_receipt</span> เป็น <span class="mono text-[12px]">null</span> = ไม่มีใบเสร็จ หรือเป็นรายการเก่าที่ยังไม่เคยพิมพ์ (ได้เลขตอนพิมพ์ครั้งแรก)<br>
+            พิมพ์ซ้ำได้เลขและข้อมูลเดิมเสมอ แม้แก้ชื่อหรือที่อยู่ลูกค้าแล้ว · รายการที่ยกเลิกพิมพ์ได้พร้อมตรายกเลิก · report-bc ล่มได้ <span class="mono text-[12px]">503</span> แต่<b>เงินบันทึกไปแล้ว ให้กดพิมพ์ใหม่ ห้ามบันทึกซ้ำ</b> ·
+            กติกาเต็ม: <a href="srs-p5.html#p5-customer-payment-receipt" style="color:var(--blueprint);text-decoration:underline">srs-p5 BE-109</a>
+          </p>
         </div>
         <div class="rulebox mb-4">
           <div class="rc mb-1">ยอดที่ตัดได้ = paid_amount + wht_amount</div>
@@ -3234,7 +3245,7 @@ sequenceDiagram
           <table class="d">
             <thead><tr><th style="width:240px">คำขอ</th><th>ทำอะไร · ตอบอะไร</th></tr></thead>
             <tbody>
-              <tr><td class="mono text-[11.5px]">GET /document-number-settings?year=</td><td>ครบ 28 ชุด เรียงตาม registry · <span class="mono text-[11.5px]">id</span> = <span class="mono text-[11.5px]">document_type</span> · <span class="mono text-[11.5px]">owner</span> · <span class="mono text-[11.5px]">name: { th, en }</span> · <span class="mono text-[11.5px]">is_statutory</span> · <span class="mono text-[11.5px]">default_prefix</span> / <span class="mono text-[11.5px]">prefix</span> / <span class="mono text-[11.5px]">is_prefix_overridden</span> · <span class="mono text-[11.5px]">year</span> · <span class="mono text-[11.5px]">last_number</span> · <span class="mono text-[11.5px]">next_number</span> · <span class="mono text-[11.5px]">next_document_number</span> · <span class="mono text-[11.5px]">max_number</span> · <span class="mono text-[11.5px]">is_past_year</span> · <span class="mono text-[11.5px]">is_editable</span> (false = ปีที่ผ่านมาแล้วและสวิตช์ปิด) · ไม่แบ่งหน้า · BC ใดไม่ตอบ → 503</td></tr>
+              <tr><td class="mono text-[11.5px]">GET /document-number-settings?year=</td><td>ครบ 29 ชุด เรียงตาม registry · <span class="mono text-[11.5px]">id</span> = <span class="mono text-[11.5px]">document_type</span> · <span class="mono text-[11.5px]">owner</span> · <span class="mono text-[11.5px]">name: { th, en }</span> · <span class="mono text-[11.5px]">is_statutory</span> · <span class="mono text-[11.5px]">default_prefix</span> / <span class="mono text-[11.5px]">prefix</span> / <span class="mono text-[11.5px]">is_prefix_overridden</span> · <span class="mono text-[11.5px]">year</span> · <span class="mono text-[11.5px]">last_number</span> · <span class="mono text-[11.5px]">next_number</span> · <span class="mono text-[11.5px]">next_document_number</span> · <span class="mono text-[11.5px]">max_number</span> · <span class="mono text-[11.5px]">is_past_year</span> · <span class="mono text-[11.5px]">is_editable</span> (false = ปีที่ผ่านมาแล้วและสวิตช์ปิด) · ไม่แบ่งหน้า · BC ใดไม่ตอบ → 503</td></tr>
               <tr><td class="mono text-[11.5px]">PATCH /document-number-settings/{document_type}</td><td>body <span class="mono text-[11.5px]">{ year?, next_number?, prefix?, reason?, is_prefix_conflict_confirmed? }</span> → แถวเดียวรูปเดียวกับ GET · ส่งเฉพาะที่แก้</td></tr>
               <tr><td class="mono text-[11.5px]">GET /document-number-settings/{document_type}/logs</td><td>ประวัติการตั้ง ใหม่สุดก่อน · <span class="mono text-[11.5px]">field_name</span> (<span class="mono text-[11.5px]">next_number</span>|<span class="mono text-[11.5px]">prefix</span>) · <span class="mono text-[11.5px]">old_value</span> → <span class="mono text-[11.5px]">new_value</span> · <span class="mono text-[11.5px]">effective_from_number</span> · <span class="mono text-[11.5px]">reason</span> · <span class="mono text-[11.5px]">is_conflict_confirmed</span> · <span class="mono text-[11.5px]">created_by</span>/<span class="mono text-[11.5px]">created_at</span></td></tr>
             </tbody>
@@ -3653,6 +3664,7 @@ sequenceDiagram
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/payment-entries/{id}</td><td class="mono text-[11px]">payment_entry:view</td></tr>
               <tr><td class="mono text-[11.5px]">PATCH</td><td class="mono text-[11.5px]">/finance-bc/v1/payment-entries/{id}</td><td class="mono text-[11px]">payment_entry:update</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/finance-bc/v1/payment-entries/{id}/cancel</td><td class="mono text-[11px]">payment_entry:cancel</td></tr>
+              <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/finance-bc/v1/payment-entries/{id}/print-receipt</td><td class="mono text-[11px]">payment_entry:print</td></tr>
               <tr><td class="mono text-[11.5px]">POST</td><td class="mono text-[11.5px]">/finance-bc/v1/payment-entries/{id}/submit</td><td class="mono text-[11px]">payment_entry:submit</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/profit-loss-records</td><td class="mono text-[11px]">profit_loss_record:view</td></tr>
               <tr><td class="mono text-[11.5px]">GET</td><td class="mono text-[11.5px]">/finance-bc/v1/profit-loss-records/{id}</td><td class="mono text-[11px]">profit_loss_record:view</td></tr>
