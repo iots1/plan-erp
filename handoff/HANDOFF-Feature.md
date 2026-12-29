@@ -176,6 +176,15 @@ print) + P2#7 (party_currency_enforcement ตั้งค่าได้) — �
 
 ## 2 · งานที่ค้าง — เรียงตามที่แนะนำให้ทำ
 
+### 2026-12-29 · ใบเสร็จรับเงินให้ลูกค้าตอนรับชำระหนี้ (BE-109, `feat/be-109-customer-payment-receipt` จาก main `e5571163`) — 🟡 **ยังไม่ merge · migration erp_finance `AddPaymentReceipts` · ไม่มีสิทธิ์ใหม่ · ⚠️ ต้องรัน SQL เติมข้อมูลของ BE-99 ก่อน และลงทะเบียนแม่แบบหลัง deploy**
+
+- `POST /payment-entries/:id/print-receipt` · เล่มเลข `RCV` แยก (ชุดที่ 29 ใน document-number-settings) · กติกาเต็มที่ `srs-p5.html#p5-customer-payment-receipt`
+- เก็บเป็นตารางแยก `payment_receipts` ไม่ใช่ `receipts` เพราะแถวใน `receipts` นับเป็นการขายและเข้า ภ.พ.30
+- `source_document_id` ที่ส่งให้ report-bc คือ id ของใบเสร็จ ไม่ใช่ของรายการรับชำระ ใบสำคัญรับเงินที่พิมพ์ก่อนจึงไม่ทำให้ใบเสร็จกลายเป็นสำเนา
+- เลขใบที่ชำระต้องคัดลอกไว้ เพราะการเปลี่ยนใบกำกับอย่างย่อเป็นเต็มรูปย้าย `payment_allocations` ไปชี้ใบใหม่ และการแก้บิล POS ทับเลขเดิมลดยอดที่ตัด
+- **ก่อนขึ้นระบบจริง:** ถ้ายังไม่รัน `BE-99-backfill-is-counter-sale.sql` เงินของบิล POS เก่ายังเป็น `is_counter_sale = false` จึงดูเหมือนการรับชำระหนี้ และจะได้เลข `RCV` ถ้ามีคนกดพิมพ์
+- **หลัง deploy:** `node scripts/print-templates/seed-print-templates.mjs --only=payment_receipt` · ก่อนลงทะเบียน การพิมพ์ล้มเหลว แต่เลขที่ออกแล้วไม่หาย
+
 ### 2026-12-29 · หมายเหตุใบที่ถูกแทนและใบที่ยกเลิกในรายงานภาษีขาย (BE-100, `feat/be-100-sales-register-notes` จาก main `b26036b1`) — 🟡 **ยังไม่ merge · ไม่มี migration · ไม่มีสิทธิ์ใหม่ · ไม่ต้องอัปโหลดแม่แบบ**
 
 - `GET /vat-returns` เพิ่ม `sales_register_notes[]` ไม่มียอดเงิน: `replaced` ในเดือนที่ออกใบใหม่ (ป.86/2542 ข้อ 25(3)) · `voided` ในเดือนของใบที่ยกเลิกก่อนเดือนปิด · กติกาเต็มที่ `srs-p5.html#p5-sales-register-notes`
